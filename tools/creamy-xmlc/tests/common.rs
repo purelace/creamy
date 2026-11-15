@@ -1,23 +1,13 @@
 #![allow(clippy::missing_errors_doc)]
 
-use creamy_protocol_model::definition::ProtocolModel;
-use creamy_utils::strpool::StringPool;
-use creamy_xmlc::error::{AstError, ProtocolError, SyntaxError};
+use creamy_xmlc::{
+    SemanticModel,
+    error::{ProtocolError, SemanticError, SyntaxError},
+};
 use miette::SourceSpan;
 
-#[must_use]
-pub fn get_xml(version: &str, access: &str, content: &str) -> String {
-    format!(
-        r#"
-<?xml version="1.0" encoding="UTF-8" ?>
-<protocol name="test" version="{version}" access="{access}">
-    {content}
-</protocol>"#
-    )
-}
-
-pub fn compile(content: &str) -> Result<ProtocolModel, Vec<ProtocolError>> {
-    match creamy_xmlc::compile(&mut StringPool::default(), content) {
+pub fn compile(content: &str) -> Result<SemanticModel, Vec<ProtocolError>> {
+    match creamy_xmlc::SemanticModel::compile(content) {
         Ok(value) => Ok(value),
         Err(err) => Err(err.into_inner()),
     }
@@ -31,24 +21,22 @@ pub const fn zero_span() -> SourceSpan {
 pub fn zeroize_span(err: &mut ProtocolError) {
     match err {
         ProtocolError::SyntaxError(syntax) => match syntax {
-            SyntaxError::Xml { span, .. }
-            | SyntaxError::UnknownTag { span }
-            | SyntaxError::MissingAttribute { span, .. }
-            | SyntaxError::InvalidVersionFormat { span }
+            SyntaxError::InvalidVersionFormat { span }
             | SyntaxError::InvalidAccess { span }
             | SyntaxError::InvalidDirection { span }
-            | SyntaxError::InvalidArraySyntax { span }
             | SyntaxError::IntParse { span, .. }
-            | SyntaxError::EmptyIdentifier { span }
-            | SyntaxError::InvalidIdentifier { span }
+            | SyntaxError::UnknownKeyword { span, .. }
+            | SyntaxError::UnexpectedToken { span, .. }
             | SyntaxError::NotANumber { span } => *span = zero_span(),
+            SyntaxError::UnexpectedEOF => (),
         },
-        ProtocolError::AstError(ast) => {
-            if let AstError::UnexpectedToken { span } = ast {
-                *span = zero_span();
-            }
-        }
-        ProtocolError::SemanticError(_) => {}
+        ProtocolError::SemanticError(e) => match e {
+            SemanticError::ForbiddenType { span }
+            | SemanticError::ZeroBitsetValueWidth { span }
+            | SemanticError::BitsetValueExceedsRepr { span, .. }
+            | SemanticError::NameDefinedMultipleTimes { span, .. } => *span = zero_span(),
+            _ => {}
+        },
     }
 }
 
@@ -60,10 +48,14 @@ pub fn zeroize_errors(errors: &mut Vec<ProtocolError>) {
 
 #[macro_export]
 macro_rules! assert_diag {
-    ($left: expr, $right: expr, $content: expr $(,)?) => {
+    (
+        $path: expr,
+        $left: expr,
+        $right: expr,
+        $content: expr $(,)?) => {
         let mut o = $left.clone();
         common::zeroize_errors(&mut o);
         pretty_assertions::assert_eq!(o, $right);
-        creamy_xmlc::Diagnostics::from($left).print($content);
+        creamy_xmlc::Diagnostics::from($left).print($path, $content);
     };
 }

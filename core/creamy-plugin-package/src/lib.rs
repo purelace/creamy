@@ -1,12 +1,9 @@
 #![cfg_attr(coverage_nightly, feature(coverage_attribute))]
-#![cfg_attr(not(feature = "compile"), no_std)]
+#![no_std]
 
 extern crate alloc;
 
 mod error;
-
-#[cfg(feature = "compile")]
-pub mod compilation;
 
 pub mod manifest {
     pub use creamy_manifest::*;
@@ -16,21 +13,11 @@ pub mod version {
     pub use semver::*;
 }
 
-pub mod pool {
-    pub use creamy_utils::strpool::*;
-}
-
-pub mod model {
-    pub use creamy_protocol_model::*;
-}
-
-use alloc::{boxed::Box, vec::Vec};
+use alloc::boxed::Box;
 
 use ::semver::Version;
 use creamy_binary::{BinRead, BinWrite};
 use creamy_manifest::Manifest;
-use creamy_protocol_model::definition::ProtocolModel;
-use creamy_utils::strpool::StringPool;
 
 pub use crate::error::Error;
 
@@ -42,10 +29,6 @@ pub struct BinaryPlugin {
     pub version: Version,
     /// The manifest containing plugin metadata.
     pub manifest: Manifest,
-    /// The string pool used for shared string references.
-    pub pool: StringPool,
-    /// A list of compiled protocol models.
-    pub models: Vec<ProtocolModel>,
     /// The raw core logic of the plugin.
     core: Box<[u8]>,
 }

@@ -7,14 +7,13 @@ pub mod package {
 
 pub mod prelude {
     pub use creamy_phf::PerfectHashTable;
-    pub use creamy_plugin_package::model::symbols::{PrimitiveRepr, VariantValue};
+    pub use creamy_xmlc::symbols::{PrimitiveRepr, SpecialType};
 
     pub use crate::{
-        CodeGenerator, Codegen, EnrichedSingleMessageSymbol, EnrichedStreamMessageSymbol,
-        EnrichedStructSymbol, GenResult, Path, ProtocolLibrary, SymbolIterator, Target,
+        CodeGenerator, Codegen, GenResult, Path, ProtocolLibrary, SymbolIterator, Target,
         proxy::{
             EnrichedBitsetSymbol, EnrichedBitsetValueSymbol, EnrichedEnumSymbol,
-            EnrichedFieldSymbol, EnrichedFieldType, EnrichedFlagsSymbol, EnrichedStreamFieldSymbol,
+            EnrichedFieldSymbol, EnrichedFieldType, EnrichedFlagsSymbol, EnrichedStructSymbol,
             EnrichedVariantSymbol, FlagUnderlyingType,
         },
     };
@@ -22,27 +21,25 @@ pub mod prelude {
 
 pub mod proxy;
 mod utils;
-use std::{borrow::Cow, collections::HashMap, path::PathBuf};
+use std::{collections::HashMap, marker::PhantomData, path::PathBuf};
 
 use creamy_phf::{PerfectHashTable, generate_perfect_hash_table};
 use creamy_plugin_package::manifest::Manifest;
 use creamy_xmlc::{
-    compile,
-    model::{
+    SemanticModel,
+    symbols::{LayoutEntry, MessageSymbolType, Type},
+    utils::{
         Direction,
-        constraints::MAX_PAYLOAD,
-        definition::{BinaryWriter, ProtocolModel},
-        strpool::{StringId, StringPool, StringPoolResolver},
-        symbols::{MessageSymbolType, Type},
+        strpool::{StringId, StringPoolResolver},
     },
 };
 pub use utils::{AbsolutePath, Path};
 
 use self::proxy::{
     BitsetValueList, EnrichedBitsetSymbol, EnrichedBitsetValueSymbol, EnrichedEnumSymbol,
-    EnrichedFieldSymbol, EnrichedFieldType, EnrichedFlagsSymbol, EnrichedStreamFieldSymbol,
-    EnrichedVariantSymbol, FieldList, FlagUnderlyingType, OptionList, SpecialFieldType,
-    StreamFieldList,
+    EnrichedFieldSymbol, EnrichedFlagsSymbol, EnrichedLayoutEntry, EnrichedMessageSymbol,
+    EnrichedObjectSymbol, EnrichedSerializationLayout, EnrichedStructSymbol, EnrichedVariantSymbol,
+    FieldList, FlagUnderlyingType, MessageType, OptionList,
 };
 
 #[derive(Clone, Copy)]
@@ -57,27 +54,14 @@ pub enum Target {
 
 pub type GenResult = anyhow::Result<()>;
 
-#[derive(Clone)]
-pub struct EnrichedStructSymbol<'s, I>
-where
-    I: Iterator<Item = EnrichedFieldSymbol<'s>>,
-{
-    pub name: &'s str,
-    pub fields: I,
-}
-
 pub trait CodeGenerator<'s> {
     //TODO: start/end namespace
     fn start_protocol(&mut self, protocol: &'s str, id: Option<u8>);
 
-    fn generate_single_message<I>(&mut self, symbol: EnrichedSingleMessageSymbol<'s, I>)
-    where
-        I: SymbolIterator<EnrichedFieldSymbol<'s>>;
-
-    fn generate_stream_message<F, C>(&mut self, symbol: EnrichedStreamMessageSymbol<'s, F, C>)
+    fn generate_message<F, C>(&mut self, symbol: EnrichedMessageSymbol<'s, F, C>)
     where
         F: SymbolIterator<EnrichedFieldSymbol<'s>>,
-        C: SymbolIterator<EnrichedStreamFieldSymbol<'s>>;
+        C: SymbolIterator<EnrichedFieldSymbol<'s>>;
 
     fn generate_bitset<I>(&mut self, symbol: EnrichedBitsetSymbol<'s, I>)
     where
@@ -92,6 +76,10 @@ pub trait CodeGenerator<'s> {
         I: SymbolIterator<EnrichedVariantSymbol<'s>>;
 
     fn generate_struct<I>(&mut self, symbol: EnrichedStructSymbol<'s, I>)
+    where
+        I: SymbolIterator<EnrichedFieldSymbol<'s>>;
+
+    fn generate_object<I>(&mut self, symbol: EnrichedObjectSymbol<'s, I>)
     where
         I: SymbolIterator<EnrichedFieldSymbol<'s>>;
 
@@ -112,9 +100,8 @@ pub trait CodeGenerator<'s> {
 }
 
 pub struct ProtocolLibrary {
-    pool: StringPool,
     manifest: Manifest,
-    inner: HashMap<String, ProtocolModel>,
+    inner: HashMap<String, SemanticModel>,
     creamy_dir: PathBuf,
 }
 
@@ -127,7 +114,6 @@ impl ProtocolLibrary {
     #[must_use]
     pub fn new(manifest: &str, creamy_dir: PathBuf) -> Self {
         Self {
-            pool: StringPool::default(),
             manifest: Manifest::read_manifest(manifest).expect("Cannot read manifest"),
             inner: HashMap::new(),
             creamy_dir,
@@ -143,7 +129,7 @@ impl ProtocolLibrary {
         result: Result<std::fs::DirEntry, std::io::Error>,
     ) -> Option<Result<std::fs::DirEntry, std::io::Error>> {
         let result = result.map(|e| {
-            if e.path().extension().is_some_and(|e| e == "xml") {
+            if e.path().extension().is_some_and(|e| e == "cmp") {
                 Some(e)
             } else {
                 None
@@ -165,20 +151,18 @@ impl ProtocolLibrary {
         &mut self,
         path: impl AsRef<std::path::Path>,
     ) -> Result<(), Box<dyn std::error::Error>> {
+        let path = path.as_ref();
         for entry in std::fs::read_dir(path)?.filter_map(Self::filter) {
             let entry = entry?;
             let content = std::fs::read_to_string(entry.path())?;
-            let definition = match compile(&mut self.pool, &content) {
+            let model = match SemanticModel::compile(&content) {
                 Ok(v) => v,
                 Err(d) => {
-                    d.print(&content);
+                    d.print(&path.as_os_str().to_string_lossy(), &content);
                     panic!();
                 }
             };
-            self.inner.insert(
-                definition.name().resolve(&self.pool).to_string(),
-                definition,
-            );
+            self.inner.insert(model.name().to_string(), model);
         }
 
         Ok(())
@@ -206,7 +190,6 @@ impl Codegen {
         let mut protocol_paths = vec![];
 
         let ProtocolLibrary {
-            pool,
             manifest,
             inner,
             creamy_dir,
@@ -215,7 +198,6 @@ impl Codegen {
         generator.start_protocol("generated", None);
 
         Self::generate_protocols(
-            pool,
             manifest,
             inner,
             self.target,
@@ -253,9 +235,8 @@ impl Codegen {
 
     #[allow(clippy::explicit_counter_loop)]
     fn generate_protocols<'s, G: CodeGenerator<'s>>(
-        pool: &'s StringPool,
         manifest: &'s Manifest,
-        library: &'s mut HashMap<String, ProtocolModel>,
+        library: &'s mut HashMap<String, SemanticModel>,
         target: Target,
         message_paths: &mut Vec<Path>,
         protocol_paths: &mut Vec<Path>,
@@ -266,44 +247,41 @@ impl Codegen {
         for (name, protocol) in manifest.requested_protocols() {
             let model = library.get(name.as_str()).unwrap();
 
-            generator.start_protocol(model.name().resolve(pool), Some(protocol_id));
+            generator.start_protocol(name, Some(protocol_id));
             protocol_paths.push(Path::from_absolute(AbsolutePath::from_iter([
                 name.as_str(),
                 "ID",
             ])));
 
             let mut dispatch_values: HashMap<StringId, (u8, u32)> = HashMap::new();
-            for message_symbol in model.messages() {
+            for message_symbol in model
+                .stable()
+                .iter()
+                .chain(model.extension())
+                .chain(model.experimental())
+            {
                 // Valid form of the dispatch value: [0x_00_FF_00_FF]
-                let dispatch_value =
-                    u32::from(protocol_id) << 16 | u32::from(message_symbol.kind());
-                dispatch_values.insert(message_symbol.ident(), (protocol_id, dispatch_value));
+                let dispatch_value = u32::from(protocol_id) << 16 | u32::from(message_symbol.kind);
+                dispatch_values.insert(message_symbol.ident, (protocol_id, dispatch_value));
 
-                let dir = message_symbol.direction();
+                let dir = message_symbol.direction;
 
-                // Условие включения:
-                // 1. Это Duplex (нужен всегда)
-                // 2. Или группа поставляется И направление Outgoing
-                // 3. Или группа НЕ поставляется И направление Incoming
                 let should_add = dir == Direction::Duplex
-                    || (protocol.provide() && dir == Direction::Outgoing)
-                    || (!protocol.provide() && dir == Direction::Incoming);
+                    || (protocol.provide() && dir == Direction::Incoming)
+                    || (!protocol.provide() && dir == Direction::Outgoing);
 
                 if should_add {
                     message_paths.push(Path::from_absolute(AbsolutePath::from_iter([
                         name.as_str(),
-                        message_symbol.ident().resolve(pool),
+                        message_symbol.ident.resolve(model.pool()),
                     ])));
                 }
             }
 
             Self::generate_protocol(
-                pool,
                 model,
                 &dispatch_values,
                 &AbsolutePath::from_iter([name.as_str()]),
-                model.types(),
-                model.messages(),
                 generator,
             );
 
@@ -314,13 +292,13 @@ impl Codegen {
     }
 
     fn generate_host_package<'s, G: CodeGenerator<'s>>(creamy_dir: PathBuf, generator: &mut G) {
-        let binary =
-            creamy_plugin_package::compilation::compile_to_binary(creamy_dir, Box::default())
-                .unwrap();
-        let mut vec = vec![];
-        binary.write_ne(&mut vec).unwrap();
+        //let binary =
+        //    creamy_plugin_package::compilation::compile_to_binary(creamy_dir, Box::default())
+        //        .unwrap();
+        //let mut vec = vec![];
+        //binary.write_ne(&mut vec).unwrap();
 
-        generator.generate_host_package(vec);
+        //generator.generate_host_package(vec);
     }
 
     fn generate_host_protocol_table<'s, G: CodeGenerator<'s>>(
@@ -358,46 +336,28 @@ impl Codegen {
     }
 
     fn generate_types<'s, G: CodeGenerator<'s>>(
-        pool: &'s StringPool,
-        model: &'s ProtocolModel,
+        model: &'s SemanticModel,
         module_path: &AbsolutePath,
-        types: &[Type],
         generator: &mut G,
     ) {
-        for ty in types {
+        for ty in model.types() {
             match ty {
-                Type::Numeric(_) | Type::Array(_) => {}
-                Type::Struct(symbol) => {
-                    let fields = model.fields_range(symbol.fields());
-                    let symbol = EnrichedStructSymbol {
-                        name: symbol.ident().resolve(pool),
-                        fields: FieldList::new(
-                            module_path.clone(),
-                            pool,
-                            model.table(),
-                            fields.iter().copied(),
-                        ),
-                    };
-                    generator.generate_struct(symbol);
-                }
-                Type::Enum(symbol) => {
+                Type::Numeric(_) => {}
+                Type::Enum(s) => {
                     let symbol = EnrichedEnumSymbol {
-                        name: symbol.ident().resolve(pool),
-                        repr: symbol.repr(),
-                        variants: model.variants_slice(symbol.variants()).iter().map(|v| {
-                            EnrichedVariantSymbol {
-                                name: v.ident().resolve(pool),
-                                value: v.value(),
-                            }
+                        name: s.ident.resolve(model.pool()),
+                        repr: s.repr,
+                        variants: s.variants.iter().map(|v| EnrichedVariantSymbol {
+                            name: v.ident.resolve(model.pool()),
+                            value: v.value,
                         }),
                     };
-
                     generator.generate_enum(symbol);
                 }
-                Type::Flags(symbol) => {
+                Type::Flags(s) => {
                     let symbol = EnrichedFlagsSymbol {
-                        name: symbol.ident().resolve(pool),
-                        underlying_type: match symbol.values().len() {
+                        name: s.ident.resolve(model.pool()),
+                        underlying_type: match s.options.len() {
                             1..=8 => FlagUnderlyingType::U8,
                             9..=16 => FlagUnderlyingType::U16,
                             17..=32 => FlagUnderlyingType::U32,
@@ -405,19 +365,40 @@ impl Codegen {
                             65..=128 => FlagUnderlyingType::U128,
                             other => unreachable!("Unreachable length: {other}"),
                         },
-                        options: OptionList::new(pool, model.options_slice(symbol.values())),
+                        options: OptionList::new(model.pool(), &s.options),
                     };
-
                     generator.generate_flags(symbol);
                 }
-                Type::Bitset(symbol) => {
-                    let slice = model.bvalues_slice(symbol.values());
+                Type::Bitset(s) => {
                     let symbol = EnrichedBitsetSymbol {
-                        name: symbol.ident().resolve(pool),
-                        values: BitsetValueList::new(pool, slice),
+                        name: s.ident.resolve(model.pool()),
+                        values: BitsetValueList::new(model.pool(), &s.values),
                     };
-
                     generator.generate_bitset(symbol);
+                }
+                Type::Struct(s) => {
+                    let symbol = EnrichedStructSymbol {
+                        name: s.ident.resolve(model.pool()),
+                        fields: FieldList::new(
+                            module_path.clone(),
+                            model.pool(),
+                            model.table(),
+                            s.fields.iter().copied(),
+                        ),
+                    };
+                    generator.generate_struct(symbol);
+                }
+                Type::Object(s) => {
+                    let symbol = EnrichedObjectSymbol {
+                        name: s.ident.resolve(model.pool()),
+                        fields: FieldList::new(
+                            module_path.clone(),
+                            model.pool(),
+                            model.table(),
+                            s.fields.iter().copied(),
+                        ),
+                    };
+                    generator.generate_object(symbol);
                 }
             }
         }
@@ -425,141 +406,76 @@ impl Codegen {
 
     #[allow(clippy::too_many_lines)]
     fn generate_protocol<'s, G: CodeGenerator<'s>>(
-        pool: &'s StringPool,
-        model: &'s ProtocolModel,
+        model: &'s SemanticModel,
         dispatch_value_table: &HashMap<StringId, (u8, u32)>, //protocol, value
         module_path: &AbsolutePath,
-        types: &[Type],
-        messages: &[MessageSymbolType],
         generator: &mut G,
     ) {
-        Self::generate_types(pool, model, module_path, types, generator);
+        Self::generate_types(model, module_path, generator);
 
-        for message in messages {
+        for symbol in model
+            .stable()
+            .iter()
+            .chain(model.extension())
+            .chain(model.experimental())
+        {
             let (protocol, dispatch_value) =
-                dispatch_value_table.get(&message.ident()).copied().unwrap();
+                dispatch_value_table.get(&symbol.ident).copied().unwrap();
 
-            match message {
-                MessageSymbolType::Single(symbol) => {
-                    let symbol = EnrichedSingleMessageSymbol {
-                        name: symbol.ident().resolve(pool),
-                        kind: symbol.kind(),
-                        protocol,
-                        dispatch_value,
-                        fields: std::iter::chain(
-                            message_header(),
-                            FieldList::new(
-                                module_path.clone(),
-                                pool,
-                                model.table(),
-                                model.fields_range(symbol.fields()).iter().copied(),
-                            ),
-                        ),
-                    };
+            let message_type = match &symbol.message_type {
+                MessageSymbolType::Single => MessageType::Single,
+                MessageSymbolType::Stream {
+                    serialization_layout,
+                    lightweight_content,
+                } => {
+                    let items = serialization_layout
+                        .items()
+                        .iter()
+                        .map(|e| match e {
+                            LayoutEntry::ArrayLength { name } => EnrichedLayoutEntry::ArrayLength {
+                                name: name.resolve(model.pool()),
+                            },
+                            LayoutEntry::ArrayWrite { name } => EnrichedLayoutEntry::ArrayWrite {
+                                name: name.resolve(model.pool()),
+                            },
+                            &LayoutEntry::Slice { to, kind } => EnrichedLayoutEntry::Slice {
+                                to,
+                                kind: model.table().get_type(kind).ident().resolve(model.pool()),
+                            },
+                            &LayoutEntry::LastSlice { to } => EnrichedLayoutEntry::LastSlice { to },
+                        })
+                        .collect::<Vec<_>>();
 
-                    generator.generate_single_message(symbol);
-                }
-                MessageSymbolType::Stream(symbol) => {
-                    let symbol = EnrichedStreamMessageSymbol {
-                        name: symbol.ident().resolve(pool),
-                        timeout: symbol.timeout(),
-
-                        protocol,
-                        kind: symbol.kind(),
-                        dispatch_value,
-
-                        message_fields: std::iter::chain(message_header(), data_array()),
-                        content_fields: StreamFieldList::new(
+                    MessageType::Stream {
+                        _phantom: PhantomData,
+                        serialization_layout: EnrichedSerializationLayout { items },
+                        content_fields: FieldList::new(
                             module_path.clone(),
-                            pool,
+                            model.pool(),
                             model.table(),
-                            model.stream_fields_range(symbol.content()).iter().copied(),
+                            lightweight_content.iter().copied(),
                         ),
-                    };
-                    generator.generate_stream_message(symbol);
+                    }
                 }
-            }
+            };
+
+            let symbol = EnrichedMessageSymbol {
+                name: symbol.ident.resolve(model.pool()),
+                kind: symbol.kind,
+                protocol,
+                dispatch_value,
+                fields: FieldList::new(
+                    module_path.clone(),
+                    model.pool(),
+                    model.table(),
+                    symbol.fields.iter().copied(),
+                ),
+                message_type,
+            };
+
+            generator.generate_message(symbol);
         }
     }
-}
-
-pub struct EnrichedSingleMessageSymbol<'s, I>
-where
-    I: SymbolIterator<EnrichedFieldSymbol<'s>>,
-{
-    pub name: &'s str,
-    /* Constant Values */
-    pub protocol: u8,
-    pub kind: u8,
-    pub dispatch_value: u32,
-
-    pub fields: I,
-}
-
-pub struct EnrichedStreamMessageSymbol<'s, F, C>
-where
-    F: SymbolIterator<EnrichedFieldSymbol<'s>>,
-    C: SymbolIterator<EnrichedStreamFieldSymbol<'s>>,
-{
-    pub name: &'s str,
-
-    /* Constant values */
-    pub kind: u8,
-    pub protocol: u8,
-    pub dispatch_value: u32,
-
-    pub timeout: u8,
-
-    pub message_fields: F,
-    pub content_fields: C,
-}
-
-fn message_header() -> [EnrichedFieldSymbol<'static>; 4] {
-    [
-        EnrichedFieldSymbol {
-            name: Cow::Borrowed("dst"),
-            kind: EnrichedFieldType::Special(SpecialFieldType::SubscriberId),
-            is_padding: false,
-        },
-        EnrichedFieldSymbol {
-            name: Cow::Borrowed("protocol"),
-            kind: EnrichedFieldType::Special(SpecialFieldType::ProtocolId),
-            is_padding: false,
-        },
-        EnrichedFieldSymbol {
-            name: Cow::Borrowed("src"),
-            kind: EnrichedFieldType::Special(SpecialFieldType::SubscriberId),
-            is_padding: false,
-        },
-        EnrichedFieldSymbol {
-            name: Cow::Borrowed("kind"),
-            kind: EnrichedFieldType::Type {
-                name: Path::from_global("u8"),
-            },
-            is_padding: false,
-        },
-    ]
-}
-
-fn data_array() -> [EnrichedFieldSymbol<'static>; 2] {
-    [
-        EnrichedFieldSymbol {
-            name: Cow::Borrowed("meta"),
-            kind: EnrichedFieldType::Type {
-                name: Path::from_global("u8"),
-            },
-            is_padding: false,
-        },
-        EnrichedFieldSymbol {
-            name: Cow::Borrowed("data"),
-            kind: EnrichedFieldType::Array {
-                kind: Cow::Borrowed("u8"),
-                #[allow(clippy::cast_possible_truncation)]
-                len: MAX_PAYLOAD as u8 - 1,
-            },
-            is_padding: false,
-        },
-    ]
 }
 
 pub trait SymbolIterator<S>: Iterator<Item = S> + Clone {}

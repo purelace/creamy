@@ -1,24 +1,19 @@
 use std::borrow::Cow;
 
-use creamy_xmlc::model::{
-    FinishedTypeTable,
-    strpool::{StringPool, StringPoolResolver},
-    symbols::{FieldSymbol, FieldType, get_builtin_type_name, is_builtin_type},
+use creamy_xmlc::{
+    symbols::{FieldSymbol, FieldType, SpecialType, get_builtin_type_name, is_builtin_type},
+    table::FinishedSymbolTable,
+    utils::strpool::{StringPool, StringPoolResolver},
 };
 
 use crate::{Path, SymbolIterator, utils::AbsolutePath};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SpecialFieldType {
-    SubscriberId,
-    ProtocolId,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EnrichedFieldType<'s> {
     Type { name: Path },
-    Array { kind: Cow<'s, str>, len: u8 },
-    Special(SpecialFieldType),
+    StaticArray { kind: Cow<'s, str>, len: u64 },
+    Special(SpecialType),
+    HeapArray { kind: Cow<'s, str> },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,7 +26,7 @@ pub struct EnrichedFieldSymbol<'s> {
 #[derive(Clone)]
 pub struct FieldList<'s, I: Iterator<Item = FieldSymbol> + Clone> {
     module_path: AbsolutePath,
-    tt: &'s FinishedTypeTable,
+    tt: &'s FinishedSymbolTable,
     pool: &'s StringPool,
     fields: I,
 }
@@ -49,13 +44,20 @@ impl<'s, I: Iterator<Item = FieldSymbol> + Clone> FieldList<'s, I> {
                 };
                 EnrichedFieldType::Type { name: path }
             }
-            FieldType::Array(symbol) => {
-                let kind = self.tt.get_type(symbol.kind()).ident().resolve(self.pool);
-                EnrichedFieldType::Array {
+            FieldType::StaticArray(s) => {
+                let kind = self.tt.get_type(s.kind).ident().resolve(self.pool);
+                EnrichedFieldType::StaticArray {
                     kind: Cow::Borrowed(kind),
-                    len: symbol.len().value(),
+                    len: s.len.value(),
                 }
             }
+            FieldType::HeapArray(s) => {
+                let kind = self.tt.get_type(s.kind).ident().resolve(self.pool);
+                EnrichedFieldType::HeapArray {
+                    kind: Cow::Borrowed(kind),
+                }
+            }
+            FieldType::Special(s) => EnrichedFieldType::Special(s),
         }
     }
 }
@@ -65,7 +67,7 @@ impl<'s, I: Iterator<Item = FieldSymbol> + Clone> FieldList<'s, I> {
     pub const fn new(
         module_path: AbsolutePath,
         pool: &'s StringPool,
-        tt: &'s FinishedTypeTable,
+        tt: &'s FinishedSymbolTable,
         fields: I,
     ) -> Self {
         Self {
@@ -83,9 +85,9 @@ impl<'s, I: Iterator<Item = FieldSymbol> + Clone> Iterator for FieldList<'s, I> 
     fn next(&mut self) -> Option<Self::Item> {
         if let Some(field) = self.fields.next() {
             Some(EnrichedFieldSymbol {
-                name: Cow::Borrowed(field.ident().resolve(self.pool)),
-                kind: self.get_field_kind(field.kind()),
-                is_padding: field.is_padding(),
+                name: Cow::Borrowed(field.ident.resolve(self.pool)),
+                kind: self.get_field_kind(field.kind),
+                is_padding: field.is_padding,
             })
         } else {
             None

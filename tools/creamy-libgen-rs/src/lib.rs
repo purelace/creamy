@@ -21,7 +21,10 @@ use std::{
 };
 
 pub use args::Args;
-use creamy_libgen::prelude::*;
+use creamy_libgen::{
+    prelude::*,
+    proxy::{EnrichedMessageSymbol, EnrichedObjectSymbol, MessageType},
+};
 use genco::{lang::rust::Tokens, quote};
 pub use libgen::Target;
 
@@ -114,21 +117,16 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
         });
     }
 
-    fn generate_single_message<I>(&mut self, symbol: EnrichedSingleMessageSymbol<'s, I>)
-    where
-        I: SymbolIterator<EnrichedFieldSymbol<'s>>,
-    {
-        self.push_tokens(symbols::generate_single_message(&self.args, &symbol));
-    }
-
-    fn generate_stream_message<F, C>(&mut self, symbol: EnrichedStreamMessageSymbol<'s, F, C>)
+    fn generate_message<F, C>(&mut self, symbol: EnrichedMessageSymbol<'s, F, C>)
     where
         F: SymbolIterator<EnrichedFieldSymbol<'s>>,
-        C: SymbolIterator<EnrichedStreamFieldSymbol<'s>>,
+        C: SymbolIterator<EnrichedFieldSymbol<'s>>,
     {
-        self.push_tokens(symbols::generate_stream_message::<F, C>(
-            &symbol, &self.args,
-        ));
+        let tokens = match &symbol.message_type {
+            MessageType::Single => symbols::generate_single_message(&self.args, &symbol),
+            MessageType::Stream { .. } => symbols::generate_stream_message(&symbol, &self.args),
+        };
+        self.push_tokens(tokens);
     }
 
     fn generate_bitset<I>(&mut self, symbol: EnrichedBitsetSymbol<'s, I>)
@@ -157,6 +155,12 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
         I: Iterator<Item = EnrichedFieldSymbol<'s>>,
     {
         self.push_tokens(symbols::generate_struct(&self.args, symbol));
+    }
+
+    fn generate_object<I>(&mut self, symbol: EnrichedObjectSymbol<'s, I>)
+    where
+        I: SymbolIterator<EnrichedFieldSymbol<'s>>,
+    {
     }
 
     fn end_protocol(&mut self) {

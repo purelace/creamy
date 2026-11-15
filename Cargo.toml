@@ -25,8 +25,6 @@ members = [
     "bus/cbus/fuzz",
     "bus/cbus-core",
 
-    "core/creamy-protocol-model-macros",
-    "core/creamy-protocol-model",
     "core/creamy-binary",
     "core/creamy-binary-derive",
     "core/creamy-plugin-package",
@@ -34,7 +32,6 @@ members = [
     "core/creamy-phf",
     "core/creamy-sdk",
     "core/creamy-sdk-wasm",
-    "core/creamy-utils",
     "core/creamy-phf",
 
     "tools/creamy-devkit-cli",
@@ -42,12 +39,13 @@ members = [
     "tools/creamy-libgen-rs",
     "tools/creamy-template",
     "tools/creamy-xmlc",
+    "tools/zed-extensions",
 
     "engine/creamy",
     "engine/creamy-engine-core",
     "engine/creamy-wasmtime",
 
-    "xtask",
+    "xtask", "tools/creamy-protocol-lsp",
 ]
 
 [workspace.dependencies]
@@ -63,11 +61,8 @@ creamy-template = { path = "tools/creamy-template" }
 # Core (no_std)
 creamy-plugin-package = { path = "core/creamy-plugin-package" }
 creamy-manifest = { path = "core/creamy-manifest" }
-creamy-utils = { path = "core/creamy-utils" }
 creamy-phf = { path = "core/creamy-phf" }
 creamy-sdk = { path = "core/creamy-sdk" }
-creamy-protocol-model = { path = "core/creamy-protocol-model" }
-creamy-protocol-model-macros = { path = "core/creamy-protocol-model-macros"}
 
 # Engine
 creamy = { path = "engine/creamy" }
@@ -91,7 +86,6 @@ criterion = { version = "0.8.2", features = ["html_reports"] }
 bitflags = "2.13.2"
 tempfile = "3.27.0"
 tracing-subscriber = "0.3.23"
-roxmltree = "0.21.2"
 inotify = "0.11.5"
 
 hashbrown = { version = "0.17.1", features = ["serde"] }
@@ -106,7 +100,7 @@ default-features = false
 features = ["derive"]
 
 [workspace.dependencies.clap]
-version = "4.6.7"
+version = "4.6.8"
 features = ["derive"]
 default-features = true
 
