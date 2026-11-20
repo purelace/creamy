@@ -9,7 +9,7 @@ use crate::{
     utils::{Direction, strpool::StringId},
 };
 
-#[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HeapArraySymbol {
     pub kind: TypeId,
 }
@@ -28,7 +28,7 @@ impl HeapArraySymbol {
     }
 }
 
-#[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(u8)]
 pub enum ApiStatus {
     Stable = 0,
@@ -42,17 +42,7 @@ impl Fallback for ApiStatus {
     }
 }
 
-#[derive(BinWrite, Debug, Clone, PartialEq, Eq, Hash)]
-pub struct MessageSymbol {
-    pub ident: StringId,
-    pub fields: Box<[FieldSymbol]>,
-    pub direction: Direction,
-    pub kind: u8,
-    pub api: ApiStatus,
-    pub message_type: MessageSymbolType,
-}
-
-#[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(BinWrite, Debug, Clone, Copy)]
 #[repr(u8)]
 pub enum LayoutEntry {
     ArrayLength { name: StringId } = 0,
@@ -61,7 +51,7 @@ pub enum LayoutEntry {
     LastSlice { to: u64 } = 3,
 }
 
-#[derive(BinWrite, Default, Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(BinWrite, Default, Debug, Clone)]
 pub struct SerializationLayout {
     items: Vec<LayoutEntry>,
 }

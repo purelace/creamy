@@ -6,8 +6,8 @@ mod field;
 mod flags;
 mod message;
 mod numeric;
-mod repr;
 mod object;
+mod repr;
 
 pub use bitset::*;
 use creamy_binary::BinWrite;
@@ -16,15 +16,15 @@ pub use field::{FieldSymbol, FieldType, SpecialType};
 pub use flags::*;
 pub use message::*;
 pub use numeric::*;
-pub use repr::PrimitiveRepr;
 pub use object::*;
+pub use repr::PrimitiveRepr;
 
 use crate::{
     table::TypeId,
     utils::{Size, strpool::StringId},
 };
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum Type {
     Numeric(NumericSymbol),
     Flags(FlagsSymbol),
@@ -63,14 +63,14 @@ impl ArraySymbol {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug)]
 pub struct StructSymbol {
     pub ident: StringId,
     pub fields: Box<[FieldSymbol]>,
     pub builtin: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug)]
 pub struct ArrayFieldSymbol {
     pub ident: StringId,
     pub kind: TypeId,

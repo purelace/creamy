@@ -3,7 +3,7 @@ use core::fmt::Display;
 use super::PrimitiveRepr;
 use crate::{error::SemanticError, table::TypeMeta, utils::strpool::StringId};
 
-#[derive(Debug, PartialEq, Eq, Clone, Copy, Hash)]
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Number {
     Signed(i64),
     Unsigned(u64),
@@ -18,13 +18,13 @@ impl Display for Number {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VariantSymbol {
     pub ident: StringId,
     pub value: Number,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnumSymbol {
     pub ident: StringId,
     pub repr: PrimitiveRepr,

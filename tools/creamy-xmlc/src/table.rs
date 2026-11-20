@@ -1,4 +1,4 @@
-use core::{fmt::Debug};
+use core::fmt::Debug;
 
 use creamy_binary::BinWrite;
 use hashbrown::HashMap;
@@ -10,7 +10,7 @@ use crate::{
     utils::{Align, Size, strpool::StringId},
 };
 
-#[derive(BinWrite, Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TypeMeta {
     align: Align,
     size: Size,
@@ -183,7 +183,7 @@ impl SymbolTable {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub struct FinishedSymbolTable {
     types: Box<[Type]>,
 }

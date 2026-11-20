@@ -4,7 +4,7 @@ use core::fmt::Display;
 use super::{Number, NumericSymbol};
 use crate::error::{Fallback, SemanticError};
 
-#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PrimitiveRepr {
     #[default]
     U8,

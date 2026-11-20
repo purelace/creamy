@@ -5,14 +5,14 @@ use creamy_binary::BinWrite;
 use super::{ArraySymbol, HeapArraySymbol, T_U8_ID};
 use crate::{table::TypeId, utils::strpool::StringId};
 
-#[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum SpecialType {
     SubscriberId = 0,
     ProtocolId = 1,
 }
 
-#[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum FieldType {
     Type(TypeId) = 0,
@@ -21,7 +21,7 @@ pub enum FieldType {
     Special(SpecialType) = 3,
 }
 
-#[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FieldSymbol {
     pub ident: StringId,
     pub kind: FieldType,
