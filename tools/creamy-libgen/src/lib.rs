@@ -105,8 +105,6 @@ pub trait CodeGenerator<'s> {
 
     fn generate_link_section(&mut self, data: LinkSections);
 
-    //fn generate_host_package(&mut self, binary: Vec<u8>);
-
     fn flush(&mut self) -> anyhow::Result<()>;
 }
 
@@ -296,23 +294,6 @@ impl Codegen {
         }
     }
 
-    fn generate_link_section_<'s, G: CodeGenerator<'s>>(
-        manifest: &'s Manifest,
-        models: &HashMap<String, SemanticModel>,
-        generator: &mut G,
-    ) {
-        let data = LinkSections::new(manifest, models);
-        generator.generate_link_section(data);
-
-        //let binary =
-        //    creamy_plugin_package::compilation::compile_to_binary(creamy_dir, Box::default())
-        //        .unwrap();
-        //let mut vec = vec![];
-        //binary.write_ne(&mut vec).unwrap();
-
-        //generator.generate_host_package(vec);
-    }
-
     fn generate_host_protocol_table<'s, G: CodeGenerator<'s>>(
         manifest: &Manifest,
         generator: &mut G,
@@ -327,7 +308,6 @@ impl Codegen {
     ) {
         let data = LinkSections::new(manifest, models);
         generator.generate_link_section(data);
-        //generator.generate_plugin_protocol_table(Self::generate_hash_table(manifest));
     }
 
     fn generate_hash_table(manifest: &Manifest) -> PerfectHashTable {
