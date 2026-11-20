@@ -1,4 +1,4 @@
-use core::{fmt::Debug, mem::MaybeUninit};
+use core::{fmt::Debug};
 
 use creamy_binary::BinWrite;
 use hashbrown::HashMap;
@@ -7,7 +7,7 @@ use strum::EnumCount;
 use crate::{
     error::{Fallback, SemanticError},
     symbols::{NumericSymbol, T_U8_ID, Type, U8_META, U16_META, U32_META, U64_META, U128_META},
-    utils::{Align, Array, Size, strpool::StringId},
+    utils::{Align, Size, strpool::StringId},
 };
 
 #[derive(BinWrite, Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -124,8 +124,7 @@ impl Fallback for TypeId {
 }
 
 pub struct SymbolTable {
-    index: u16,
-    types: Array<MaybeUninit<Type>>,
+    types: Vec<Type>,
     //Fix 'same Id's but different types'
     inner: HashMap<StringId, TypeId>,
 }
@@ -136,8 +135,7 @@ impl SymbolTable {
         let types = types as usize + NumericSymbol::COUNT;
 
         let mut instance = Self {
-            index: 0,
-            types: Array::zeroed(types),
+            types: Vec::with_capacity(types),
             inner: HashMap::new(),
         };
 
@@ -165,12 +163,10 @@ impl SymbolTable {
     }
 
     pub fn register_type(&mut self, meta: TypeMeta, symbol: Type) {
-        let index = self.index;
+        let index = u16::try_from(self.types.len()).expect("too many types");
         let ident = symbol.ident();
-        self.types[index as usize] = MaybeUninit::new(symbol);
+        self.types.push(symbol);
         self.inner.insert(ident, TypeId { index, meta });
-
-        self.index += 1;
     }
 
     #[must_use]
@@ -180,37 +176,37 @@ impl SymbolTable {
 
     #[must_use]
     pub fn finish(self) -> FinishedSymbolTable {
-        debug_assert_eq!(self.index as usize, self.types.len());
+        debug_assert_eq!(self.types.capacity(), self.types.len());
         FinishedSymbolTable {
-            types: unsafe { self.types.assume_init() },
+            types: self.types.into_boxed_slice(),
         }
     }
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct FinishedSymbolTable {
-    types: Array<Type>,
+    types: Box<[Type]>,
 }
 
 #[cfg_attr(coverage_nightly, coverage(off))]
 impl FinishedSymbolTable {
     #[must_use]
-    pub fn type_count(&self) -> usize {
+    pub const fn type_count(&self) -> usize {
         self.types.len()
     }
 
     #[must_use]
     pub const fn types(&self) -> &[Type] {
-        self.types.as_slice()
+        &self.types
     }
 
     #[must_use]
-    pub fn get_type(&self, id: TypeId) -> &Type {
+    pub const fn get_type(&self, id: TypeId) -> &Type {
         &self.types[id.index as usize]
     }
 
     #[must_use]
-    pub fn name_of_type(&self, id: TypeId) -> StringId {
+    pub const fn name_of_type(&self, id: TypeId) -> StringId {
         self.get_type(id).ident()
     }
 }
