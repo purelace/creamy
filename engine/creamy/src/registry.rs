@@ -285,24 +285,19 @@ impl ProtocolContext {
         }
     }
 
-    pub fn try_add_consumer(&mut self, consumer_id: SubscriberId, protocol_id: ProtocolId) -> bool {
+    pub fn add_consumer(&mut self, consumer_id: SubscriberId, protocol_id: ProtocolId) {
         match &mut self.access {
             AccessPolicy::Public { consumers, ids } => {
                 consumers.set(consumer_id.as_u8());
                 ids[consumer_id.as_usize()] = protocol_id;
-                true
             }
             AccessPolicy::Private {
                 consumer,
                 protocol_id: gid,
             } => {
-                if consumer.is_some() {
-                    false
-                } else {
-                    *consumer = Some(consumer_id);
-                    *gid = protocol_id;
-                    true
-                }
+                debug_assert!(consumer.is_none());
+                *consumer = Some(consumer_id);
+                *gid = protocol_id;
             }
         }
     }
@@ -354,32 +349,20 @@ impl Default for ProtocolRegistry {
 }
 
 impl ProtocolRegistry {
-    //pub(crate) fn declare_protocol(
-    //    &mut self,
-    //    api: CheckedProtocolApi,
-    //) -> Option<&mut ProtocolContext> {
-    //    let id = self.global_id.issue().expect("Too many protocols declared");
-    //    let global_id = ProtocolId::new_u8(id).expect("zero value is reserved");
-    //    self.map
-    //        .try_insert(global_id, ProtocolContext::new(api))
-    //        .map_err(|_| {})
-    //}
-
     pub(crate) fn get_or_declare_protocol(
         &mut self,
         api: CheckedProtocolApi,
-    ) -> &mut ProtocolContext {
+    ) -> (GlobalProtocolId, &mut ProtocolContext) {
         let id = self.global_id.issue().expect("Too many protocols declared");
         let global_id = GlobalProtocolId(ProtocolId::new_u8(id).expect("zero value is reserved"));
         self.name_to_id.insert(api.name.clone(), global_id);
-        self.map
-            .entry(global_id)
-            .or_insert(ProtocolContext::new(api))
+        (
+            global_id,
+            self.map
+                .entry(global_id)
+                .or_insert(ProtocolContext::new(api)),
+        )
     }
-
-    //pub(crate) fn try_get_protocol_context(&self, name: StringId) -> Option<&ProtocolContext> {
-    //    self.map.get(&name)
-    //}
 
     pub(crate) fn find_protocol(&self, protocol: &CheckedProtocolApi) -> Option<&ProtocolContext> {
         self.name_to_id

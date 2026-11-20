@@ -276,8 +276,8 @@ impl<R: Runtime<MM>, H: HostSubscriber, const MM: usize, const MG: usize, const 
         provider: SubscriberId,
         protocol_id: ProtocolId,
         api: CheckedProtocolApi,
-    ) {
-        let context = self.registry.get_or_declare_protocol(api);
+    ) -> GlobalProtocolId {
+        let (global_id, context) = self.registry.get_or_declare_protocol(api);
         context.set_protocol_owner(Owner::new(provider, protocol_id));
 
         let mut to_send = alloc::vec![];
@@ -295,6 +295,8 @@ impl<R: Runtime<MM>, H: HostSubscriber, const MM: usize, const MG: usize, const 
             self.get_system_mut()
                 .send_protocol_declared(provider, protocol_id, consumer);
         }
+
+        global_id
     }
 
     fn consume_model(
@@ -302,14 +304,12 @@ impl<R: Runtime<MM>, H: HostSubscriber, const MM: usize, const MG: usize, const 
         plugin_id: SubscriberId,
         protocol_id: ProtocolId,
         api: CheckedProtocolApi,
-    ) -> bool {
-        let context = self.registry.get_or_declare_protocol(api);
-
+    ) -> GlobalProtocolId {
+        let (global_id, context) = self.registry.get_or_declare_protocol(api);
         let mut to_send = alloc::vec![];
 
-        if context.try_add_consumer(plugin_id, protocol_id)
-            && let Some(owner) = context.try_get_owner()
-        {
+        context.add_consumer(plugin_id, protocol_id);
+        if let Some(owner) = context.try_get_owner() {
             self.bus.get_driver_mut().provide_api(
                 plugin_id,
                 SubscriberLookupData {
@@ -321,11 +321,7 @@ impl<R: Runtime<MM>, H: HostSubscriber, const MM: usize, const MG: usize, const 
             to_send.push((owner, plugin_id));
             log::debug!("Provide protocol ({protocol_id}) for subscriber ({plugin_id})");
         } else {
-            self.errors.push(PluginError::ProtocolIsBusy {
-                protocol: context.protocol().name.clone().into_boxed_str(),
-            });
-
-            return false;
+            log::debug!("Wait protocol provider");
         }
 
         for (owner, consumer) in to_send {
@@ -342,23 +338,23 @@ impl<R: Runtime<MM>, H: HostSubscriber, const MM: usize, const MG: usize, const 
             );
         }
 
-        true
+        global_id
     }
 
     fn resolve_dependencies(&mut self, list: Vec<PluginApi>, id: SubscriberId) {
         let mut data = PluginData::default();
 
         for api in list {
-            if api.provide {
-                self.provide_protocol(id, api.id, api.protocol);
+            let global_id = if api.provide {
+                self.provide_protocol(id, api.id, api.protocol)
             } else {
-                self.consume_model(id, api.id, api.protocol);
-            }
+                self.consume_model(id, api.id, api.protocol)
+            };
 
-            //data.protocols.push(Protocol {
-            //    name: name_id,
-            //    provide: *provide,
-            //});
+            data.protocols.push(Protocol {
+                id: global_id,
+                provide: api.provide,
+            });
         }
 
         self.provide_system_protocol(id);
