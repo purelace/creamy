@@ -1,3 +1,5 @@
+use creamy_xmlc::symbols::ObjectMetadata;
+
 use super::EnrichedFieldSymbol;
 
 #[derive(Clone)]
@@ -7,4 +9,5 @@ where
 {
     pub name: &'s str,
     pub fields: I,
+    pub metadata: ObjectMetadata,
 }

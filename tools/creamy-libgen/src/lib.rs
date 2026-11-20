@@ -11,7 +11,7 @@ pub mod prelude {
     pub use creamy_phf::PerfectHashTable;
     pub use creamy_xmlc::{
         Api,
-        symbols::{PrimitiveRepr, SpecialType},
+        symbols::{ObjectMetadata, PrimitiveRepr, SpecialType, StreamMetadata},
     };
 
     pub use crate::{
@@ -392,6 +392,7 @@ impl Codegen {
                             model.table(),
                             s.fields.iter().copied(),
                         ),
+                        metadata: s.metadata,
                     };
                     generator.generate_object(symbol);
                 }
