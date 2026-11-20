@@ -6,6 +6,7 @@ use xshell::{Shell, cmd};
 
 struct Fixtures {
     root: PathBuf,
+    output: PathBuf,
     inner: Vec<PathBuf>,
 }
 
@@ -17,13 +18,11 @@ struct Project {
 
 struct Projects {
     inner: Vec<Project>,
-    has_fixtures: bool,
 }
 
 fn collect_projects() -> anyhow::Result<Projects> {
     let metadata = MetadataCommand::new().exec()?;
 
-    let mut has_fixtures = false;
     let mut inner = vec![];
 
     for package in metadata.workspace_packages() {
@@ -44,6 +43,7 @@ fn collect_projects() -> anyhow::Result<Projects> {
         }
 
         let mut fixtures = Fixtures {
+            output: fixtures_dir.join("output"),
             root: fixtures_dir,
             inner: vec![],
         };
@@ -53,7 +53,6 @@ fn collect_projects() -> anyhow::Result<Projects> {
                 let path = entry.path();
 
                 if path.is_dir() && path.join("Cargo.toml").exists() {
-                    has_fixtures = true;
                     println!("* Found fixture: {}", path.display());
                     fixtures.inner.push(path);
                 }
@@ -67,32 +66,23 @@ fn collect_projects() -> anyhow::Result<Projects> {
         });
     }
 
-    Ok(Projects {
-        inner,
-        has_fixtures,
-    })
+    Ok(Projects { inner })
 }
 
 pub fn run_all_tests() -> anyhow::Result<()> {
     let sh = Shell::new()?;
-    let Projects {
-        inner,
-        has_fixtures,
-    } = collect_projects()?;
-
-    if has_fixtures {
-        cmd!(
-            sh,
-            "cargo +stable install creamy-devkit-cli --path tools/creamy-devkit-cli"
-        )
-        .run()?;
-    }
+    let Projects { inner } = collect_projects()?;
 
     for project in inner {
         if let Some(fixtures) = project.fixtures.as_ref() {
             for fixture in &fixtures.inner {
                 sh.change_dir(fixture);
-                cmd!(sh, "creamy build").run()?;
+                let output = &fixtures.output;
+                cmd!(
+                    sh,
+                    "cargo +nightly build --target wasm32-unknown-unknown --release --artifact-dir {output} -Z unstable-options"
+                )
+                .run()?;
             }
         }
     }
@@ -118,15 +108,14 @@ pub fn run_project_tests(project_name: &str) -> anyhow::Result<()> {
     let sh = Shell::new()?;
 
     if let Some(fixtures) = project.fixtures.as_ref() {
-        cmd!(
-            sh,
-            "cargo +stable install creamy-devkit-cli --path tools/creamy-devkit-cli"
-        )
-        .run()?;
-
         for fixture in &fixtures.inner {
             sh.change_dir(fixture);
-            cmd!(sh, "creamy build").run()?;
+            let output = &fixtures.output;
+            cmd!(
+                sh,
+                "cargo +nightly build --target wasm32-unknown-unknown --release --artifact-dir {output} -Z unstable-options"
+            )
+            .run()?;
         }
     }
 
