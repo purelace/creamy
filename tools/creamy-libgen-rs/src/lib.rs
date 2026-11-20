@@ -161,7 +161,7 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
     where
         I: SymbolIterator<EnrichedFieldSymbol<'s>>,
     {
-        //self.push_tokens(symbols::generate_object(&self.args, symbol));
+        self.push_tokens(symbols::generate_object(&self.args, &symbol));
     }
 
     fn end_protocol(&mut self) {
