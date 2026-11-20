@@ -158,6 +158,11 @@ impl SymbolTable {
     }
 
     #[must_use]
+    pub fn get_type(&self, id: TypeId) -> &Type {
+        &self.types[id.index as usize]
+    }
+
+    #[must_use]
     pub fn get_type_by_name(&self, name: StringId) -> Option<TypeId> {
         self.inner.get(&name).copied()
     }

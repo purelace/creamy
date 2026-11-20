@@ -16,7 +16,7 @@ use petgraph::{
 use semver::Version;
 
 use self::{
-    attributes::resolve_attribute_list,
+    attributes::{Attributes, resolve_attribute_list},
     template::{message_header, stream_message_fields},
 };
 use crate::{
@@ -32,9 +32,9 @@ use crate::{
         ApiStatus, ArraySymbol, BitsetSymbol, BitsetValueSymbol, EnumSymbol, F32_ID, F64_ID,
         FieldSymbol, FieldType, FlagsSymbol, HeapArraySymbol, I8_ID, I16_ID, I32_ID, I64_ID,
         I128_ID, LayoutEntry, MessageSymbol, MessageSymbolType, Number, ObjectMetadata,
-        ObjectSymbol, PrimitiveRepr, SerializationLayout, StructSymbol, T_I8_ID, T_I16_ID,
-        T_I32_ID, T_I64_ID, T_I128_ID, T_U8_ID, T_U16_ID, T_U32_ID, T_U64_ID, T_U128_ID, Type,
-        U8_ID, U16_ID, U32_ID, U64_ID, U128_ID, VariantSymbol, get_builtin_type_name,
+        ObjectSymbol, PrimitiveRepr, SerializationLayout, StreamMetadata, StructSymbol, T_I8_ID,
+        T_I16_ID, T_I32_ID, T_I64_ID, T_I128_ID, T_U8_ID, T_U16_ID, T_U32_ID, T_U64_ID, T_U128_ID,
+        Type, U8_ID, U16_ID, U32_ID, U64_ID, U128_ID, VariantSymbol, get_builtin_type_name,
     },
     table::{FinishedSymbolTable, SymbolTable, TypeId, TypeMeta},
     tokenizer::Span,
@@ -614,6 +614,30 @@ fn calculate_layout_range(fields: &[FieldSymbol]) -> SerializationLayout {
     layout
 }
 
+fn collect_stream_metadata(
+    context: &mut Context,
+    fields: &[FieldSymbol],
+    attributes: &Attributes,
+) -> Vec<StreamMetadata> {
+    let mut metadata = vec![];
+
+    if attributes.builtin {
+        todo!("unsupported attribute");
+    }
+
+    for s in fields {
+        if let FieldType::Type(id) = s.kind {
+            let kind = context.table.get_type(id);
+            if matches!(kind, Type::Object(_)) {
+                metadata.push(StreamMetadata::HeapObject);
+                break;
+            }
+        }
+    }
+
+    metadata
+}
+
 fn resolve_message(context: &mut Context, node: &MessageNode) {
     let attributes = resolve_attribute_list(context, &node.attributes);
     let api = attributes.get_api_status(context);
@@ -642,6 +666,8 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
             let basic_fields = stream_message_fields(context);
             let content_fields = resolve_fields(context, &[], &node.fields, None, true);
             let layout = calculate_layout_range(&content_fields);
+            let metadata =
+                collect_stream_metadata(context, &content_fields, &attributes).into_boxed_slice();
 
             MessageSymbol {
                 ident: node.ident.value.intern(&mut context.pool),
@@ -652,6 +678,7 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
                 message_type: MessageSymbolType::Stream {
                     serialization_layout: layout,
                     lightweight_content: content_fields,
+                    metadata,
                 },
             }
         }

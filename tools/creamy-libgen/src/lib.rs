@@ -422,6 +422,7 @@ impl Codegen {
                 MessageSymbolType::Stream {
                     serialization_layout,
                     lightweight_content,
+                    metadata,
                 } => {
                     let items = serialization_layout
                         .items()

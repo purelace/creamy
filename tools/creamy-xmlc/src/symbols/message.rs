@@ -67,12 +67,29 @@ impl SerializationLayout {
     }
 }
 
-#[derive(BinWrite, Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(BinWrite, Debug, Clone, Copy)]
+#[repr(u8)]
+pub enum StreamMetadata {
+    HeapObject = 0,
+}
+
+#[derive(BinWrite, Debug, Clone)]
 #[repr(u8)]
 pub enum MessageSymbolType {
     Single = 0,
     Stream {
         serialization_layout: SerializationLayout,
         lightweight_content: Box<[FieldSymbol]>,
+        metadata: Box<[StreamMetadata]>,
     } = 1,
+}
+
+#[derive(BinWrite, Debug)]
+pub struct MessageSymbol {
+    pub ident: StringId,
+    pub fields: Box<[FieldSymbol]>,
+    pub direction: Direction,
+    pub kind: u8,
+    pub api: ApiStatus,
+    pub message_type: MessageSymbolType,
 }
