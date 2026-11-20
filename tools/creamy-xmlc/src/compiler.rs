@@ -521,20 +521,15 @@ fn collect_object_metadata(
     context: &mut Context,
     fields: &[FieldSymbol],
     attributes: &[AttributeListNode],
-) -> Vec<ObjectMetadata> {
-    let mut metadata = vec![];
+) -> ObjectMetadata {
+    let mut metadata = ObjectMetadata::default();
     let attributes = resolve_attribute_list(context, attributes);
 
-    if attributes.builtin {
-        metadata.push(ObjectMetadata::Builtin);
-    }
+    metadata.builtin = attributes.builtin;
 
-    let heap_object = fields
+    metadata.heap_ref = fields
         .iter()
         .any(|f| matches!(f.kind, FieldType::HeapArray(..)));
-    if heap_object {
-        metadata.push(ObjectMetadata::HeapObject);
-    }
 
     metadata
 }

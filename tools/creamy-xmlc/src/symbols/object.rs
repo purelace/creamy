@@ -1,16 +1,15 @@
+use super::FieldSymbol;
 use crate::utils::strpool::StringId;
 
-use super::FieldSymbol;
-
-#[derive(Debug, Clone, Copy)]
-pub enum ObjectMetadata {
-    Builtin,
-    HeapObject,
+#[derive(Default, Debug, Clone, Copy)]
+pub struct ObjectMetadata {
+    pub builtin: bool,
+    pub heap_ref: bool,
 }
 
 #[derive(Debug)]
 pub struct ObjectSymbol {
     pub ident: StringId,
     pub fields: Box<[FieldSymbol]>,
-    pub metadata: Vec<ObjectMetadata>,
+    pub metadata: ObjectMetadata,
 }
