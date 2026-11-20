@@ -507,7 +507,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
                         span: ident.span,
                         ident,
                         parameters: Some(parameters),
-                    })
+                    });
                 }
                 Some(other) => todo!("other: {other:#?}"),
                 None => todo!("end of file"),
