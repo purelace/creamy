@@ -1,3 +1,5 @@
+#![allow(clippy::wildcard_imports)]
+
 mod diagnostic;
 
 use creamy_xmlc::SemanticModel;
@@ -45,13 +47,13 @@ impl LanguageServer for Backend {
             Ok(model) => {
                 self.models.insert(params.text_document.uri, model);
             }
-            Err(diag) => {
-                panic!()
+            Err(e) => {
+                panic!("{e:#?}")
             }
         }
     }
 
-    async fn did_save(&self, params: DidSaveTextDocumentParams) {}
+    async fn did_save(&self, _: DidSaveTextDocumentParams) {}
 
     async fn hover(&self, a: HoverParams) -> Result<Option<Hover>> {
         Ok(Some(Hover {

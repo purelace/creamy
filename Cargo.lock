@@ -891,7 +891,6 @@ dependencies = [
  "cbus",
  "creamy-binary",
  "creamy-manifest",
- "creamy-phf",
 ]
 
 [[package]]

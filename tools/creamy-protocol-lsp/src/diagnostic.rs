@@ -1,9 +1,3 @@
-use creamy_xmlc::{
-    Diagnostics,
-    error::{ProtocolError, SyntaxError},
-};
-use tower_lsp::lsp_types::{Diagnostic, Range};
-
 /*
 fn syntax_to_diag(e: SyntaxError) -> Diagnostic {
     match e {
