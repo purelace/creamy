@@ -20,9 +20,8 @@ where
                     unreachable!()
                 }
             };
-            quote! {
-                pub $n: $t,
-            }
+
+            field_entry(&n, &t, s.is_padding)
         })
         .collect::<Vec<_>>();
 

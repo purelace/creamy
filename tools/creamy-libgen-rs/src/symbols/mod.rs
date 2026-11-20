@@ -17,7 +17,7 @@ pub use r#struct::generate_struct;
 fn field_entry(name: &str, kind: &str, is_padding: bool) -> genco::lang::rust::Tokens {
     if is_padding {
         let t: genco::lang::rust::Tokens = genco::quote!($name: $kind);
-        let x = format!("\n/* {} */", t.to_string().unwrap());
+        let x = format!("\n/* {} */\n", t.to_string().unwrap());
         genco::quote! {
             $(x)
         }

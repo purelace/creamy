@@ -4,7 +4,7 @@ use creamy_libgen::{
 };
 use genco::{lang::rust::Tokens, quote};
 
-use crate::{Args, path_to_string};
+use crate::{Args, path_to_string, symbols::field_entry};
 
 pub fn generate_lightweight_content<'s, I>(args: &Args, target: &str, iter: I) -> Tokens
 where
@@ -16,22 +16,16 @@ where
         .clone()
         .map(|f| {
             let name = f.name;
-            let mut is_pub = !f.is_padding;
             let kind = match f.kind {
                 EnrichedFieldType::Type { name } => path_to_string(&name),
                 EnrichedFieldType::StaticArray { kind, len } => {
                     format!("[{kind}; {len}]")
                 }
-                EnrichedFieldType::HeapArray { .. } => {
-                    is_pub = false;
-                    args.array_path()
-                }
+                EnrichedFieldType::HeapArray { .. } => args.array_path(),
                 EnrichedFieldType::Special(_) => unreachable!(),
             };
-            let pub_ = if is_pub { quote!(pub) } else { quote!() };
-            quote! {
-                $pub_ $name: $kind,
-            }
+
+            field_entry(&name, &kind, f.is_padding)
         })
         .collect::<Vec<_>>();
 
@@ -90,7 +84,11 @@ where
         .collect::<Vec<_>>();
 
     let target_fields = iter
-        .map(|f| {
+        .filter_map(|f| {
+            if f.is_padding {
+                return None;
+            }
+
             let name = &f.name;
             let value = match f.kind {
                 EnrichedFieldType::Type { .. } | EnrichedFieldType::StaticArray { .. } => {
@@ -101,9 +99,10 @@ where
                 }
                 EnrichedFieldType::Special(_) => unreachable!(),
             };
-            quote! {
+
+            Some(quote! {
                 $name: $value,
-            }
+            })
         })
         .collect::<Vec<_>>();
 

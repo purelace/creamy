@@ -5,6 +5,7 @@ use creamy_libgen::{
 };
 use genco::{lang::rust::Tokens, quote};
 
+use super::field_entry;
 use crate::{
     args::Args, derive::generate_derive, path_to_string, utils::generate_message_const_block,
 };
@@ -132,17 +133,7 @@ pub fn generate_basic_field_list<'s>(
                 EnrichedFieldType::HeapArray { .. } => unreachable!(),
             };
 
-            if f.is_padding {
-                let t: Tokens = quote!($n: $t);
-                let x = format!("\n/* {} */", t.to_string().unwrap());
-                quote! {
-                    $(x)
-                }
-            } else {
-                quote! {
-                    pub $n: $t,
-                }
-            }
+            field_entry(&n, &t, f.is_padding)
         })
         .collect::<Vec<_>>()
 }

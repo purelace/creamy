@@ -6,6 +6,7 @@ use genco::{lang::rust::Tokens, quote};
 
 use crate::{
     Args, binary_utils::generate_binary_writer_trait_impl_with_partial_slices, path_to_string,
+    symbols::field_entry,
 };
 
 pub fn generate_stream_content<'s, I>(
@@ -38,10 +39,8 @@ where
                 }
                 EnrichedFieldType::Special(_) => unreachable!(),
             };
-            let pub_ = if f.is_padding { quote!() } else { quote!(pub) };
-            quote! {
-                $pub_ $name: $kind,
-            }
+
+            field_entry(name, &kind, f.is_padding)
         })
         .collect::<Vec<_>>();
 
@@ -60,9 +59,6 @@ where
             let name = &f.name;
 
             if f.is_padding {
-                params.push(quote! {
-                    $name: Default::default(),
-                });
                 return None;
             }
 
