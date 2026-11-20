@@ -1,6 +1,6 @@
 use semver::Version;
 
-use super::{Context, parse_version, utils::consume_string};
+use super::{parse_version, utils::consume_string, Context};
 use crate::{
     ast::{AttributeListNode, AttributeParameterListNode, NamedAttributeParameterNode},
     error::SemanticError,

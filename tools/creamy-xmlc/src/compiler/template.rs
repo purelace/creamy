@@ -1,8 +1,8 @@
 use super::Context;
 use crate::{
-    MAX_PAYLOAD,
     symbols::{ArraySymbol, FieldSymbol, FieldType, SpecialType, T_U8_ID},
-    utils::{Size, strpool::StringPoolIntern},
+    utils::{strpool::StringPoolIntern, Size},
+    MAX_PAYLOAD,
 };
 
 pub fn dst(context: &mut Context) -> FieldSymbol {

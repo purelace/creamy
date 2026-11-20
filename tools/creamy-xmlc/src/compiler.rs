@@ -22,19 +22,19 @@ use self::{
 use crate::{
     Diagnostics, MAX_PAYLOAD,
     ast::{
-        BitsetNode, BitsetValueNode, ComplexType, DefineValueNode, DirectiveNode, EnumNode,
-        FieldNode, FlagsNode, IdentifierNode, MessageNode, MessageNodeType, ModifierNode,
-        NumberNode, ObjectNode, OptionNode, StructNode, SyntaxTree, SyntaxTreeBuilder, TypeRefNode,
-        VariantNode,
+        AttributeListNode, BitsetNode, BitsetValueNode, ComplexType, DefineValueNode,
+        DirectiveNode, EnumNode, FieldNode, FlagsNode, IdentifierNode, MessageNode,
+        MessageNodeType, ModifierNode, NumberNode, ObjectNode, OptionNode, StructNode, SyntaxTree,
+        SyntaxTreeBuilder, TypeRefNode, VariantNode,
     },
     error::{ProtocolErrorExt, SemanticError, SyntaxError},
     symbols::{
         ApiStatus, ArraySymbol, BitsetSymbol, BitsetValueSymbol, EnumSymbol, F32_ID, F64_ID,
         FieldSymbol, FieldType, FlagsSymbol, HeapArraySymbol, I8_ID, I16_ID, I32_ID, I64_ID,
-        I128_ID, LayoutEntry, MessageSymbol, MessageSymbolType, Number, ObjectSymbol,
-        PrimitiveRepr, SerializationLayout, StructSymbol, T_I8_ID, T_I16_ID, T_I32_ID, T_I64_ID,
-        T_I128_ID, T_U8_ID, T_U16_ID, T_U32_ID, T_U64_ID, T_U128_ID, Type, U8_ID, U16_ID, U32_ID,
-        U64_ID, U128_ID, VariantSymbol, get_builtin_type_name,
+        I128_ID, LayoutEntry, MessageSymbol, MessageSymbolType, Number, ObjectMetadata,
+        ObjectSymbol, PrimitiveRepr, SerializationLayout, StructSymbol, T_I8_ID, T_I16_ID,
+        T_I32_ID, T_I64_ID, T_I128_ID, T_U8_ID, T_U16_ID, T_U32_ID, T_U64_ID, T_U128_ID, Type,
+        U8_ID, U16_ID, U32_ID, U64_ID, U128_ID, VariantSymbol, get_builtin_type_name,
     },
     table::{FinishedSymbolTable, SymbolTable, TypeId, TypeMeta},
     tokenizer::Span,
@@ -517,15 +517,37 @@ fn resolve_struct(context: &mut Context, node: &StructNode) {
     context.table.register_type(meta, Type::Struct(s));
 }
 
+fn collect_object_metadata(
+    context: &mut Context,
+    fields: &[FieldSymbol],
+    attributes: &[AttributeListNode],
+) -> Vec<ObjectMetadata> {
+    let mut metadata = vec![];
+    let attributes = resolve_attribute_list(context, attributes);
+
+    if attributes.builtin {
+        metadata.push(ObjectMetadata::Builtin);
+    }
+
+    let heap_object = fields
+        .iter()
+        .any(|f| matches!(f.kind, FieldType::HeapArray(..)));
+    if heap_object {
+        metadata.push(ObjectMetadata::HeapObject);
+    }
+
+    metadata
+}
+
 fn resolve_object(context: &mut Context, node: &ObjectNode) {
-    let attributes = resolve_attribute_list(context, &node.attributes);
-    //TODO: attributes support
     let fields = resolve_fields(context, &[], &node.fields, None, true);
     let meta = get_meta(None, &fields).or_recover(&mut context.diag);
+    let metadata = collect_object_metadata(context, &fields, &node.attributes);
+
     let s = ObjectSymbol {
         ident: node.ident.value.intern(&mut context.pool),
         fields,
-        builtin: attributes.builtin,
+        metadata,
     };
     context.table.register_type(meta, Type::Object(s));
 }

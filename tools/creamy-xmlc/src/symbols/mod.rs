@@ -7,6 +7,7 @@ mod flags;
 mod message;
 mod numeric;
 mod repr;
+mod object;
 
 pub use bitset::*;
 use creamy_binary::BinWrite;
@@ -16,6 +17,7 @@ pub use flags::*;
 pub use message::*;
 pub use numeric::*;
 pub use repr::PrimitiveRepr;
+pub use object::*;
 
 use crate::{
     table::TypeId,
@@ -59,13 +61,6 @@ impl ArraySymbol {
         let array_len = self.len.value();
         kind_size * array_len
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct ObjectSymbol {
-    pub ident: StringId,
-    pub fields: Box<[FieldSymbol]>,
-    pub builtin: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
