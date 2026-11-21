@@ -534,6 +534,20 @@ fn resolve_struct(context: &mut Context, node: &StructNode) {
     context.table.register_type(meta, Type::Struct(s));
 }
 
+fn is_heap_ref_field(context: &Context, f: &FieldSymbol) -> bool {
+    match &f.kind {
+        FieldType::Type(id) => {
+            if let Type::Object(s) = context.table.get_type(*id) {
+                s.metadata.heap_ref
+            } else {
+                false
+            }
+        }
+        FieldType::StaticArray(_) | FieldType::Special(_) => false,
+        FieldType::HeapArray(_) => true,
+    }
+}
+
 fn collect_object_metadata(
     context: &mut Context,
     fields: &[FieldSymbol],
@@ -543,10 +557,7 @@ fn collect_object_metadata(
     let attributes = resolve_attribute_list(context, attributes);
 
     metadata.builtin = attributes.builtin;
-
-    metadata.heap_ref = fields
-        .iter()
-        .any(|f| matches!(f.kind, FieldType::HeapArray(..)));
+    metadata.heap_ref = fields.iter().any(|f| is_heap_ref_field(context, f));
 
     metadata
 }
@@ -673,12 +684,21 @@ fn collect_stream_metadata(
     }
 
     for s in fields {
-        if let FieldType::Type(id) = s.kind {
-            let kind = context.table.get_type(id);
-            if matches!(kind, Type::Object(_)) {
+        match s.kind {
+            FieldType::Type(id) => {
+                let kind = context.table.get_type(id);
+                if let Type::Object(o) = kind
+                    && o.metadata.heap_ref
+                {
+                    metadata.heap_ref = true;
+                    break;
+                }
+            }
+            FieldType::HeapArray(_) => {
                 metadata.heap_ref = true;
                 break;
             }
+            _ => {}
         }
     }
 

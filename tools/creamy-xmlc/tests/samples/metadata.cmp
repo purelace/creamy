@@ -1,0 +1,41 @@
+#name    "metadata"
+#version "0.0.1"
+#access  "Private"
+#schema  1
+
+// heap_ref: true
+object String {
+    // heap ref source
+    inner: Array<u8>,
+}
+
+// heap_ref: false
+object Parameters {
+    id: u64,
+    version: u64,
+    trigger: f32,
+    clamp: f64,
+    state: i8,
+}
+
+// heap_ref: true
+object Person {
+    // heap ref source
+    name: String,
+    params: Parameters,
+}
+
+// heap_ref: true
+stream[I] SendFullPersonData {
+    person: Person
+}
+
+// heap_ref: false
+stream[I] SendPersonParams {
+    params: Parameters,
+}
+
+// heap_ref: true
+stream[I] GetBytes {
+    array: Array<u8>,
+}
