@@ -1,5 +1,7 @@
 use std::marker::PhantomData;
 
+use creamy_xmlc::symbols::StreamMetadata;
+
 use super::EnrichedFieldSymbol;
 use crate::SymbolIterator;
 
@@ -25,6 +27,7 @@ where
         _phantom: PhantomData<&'s str>,
         serialization_layout: EnrichedSerializationLayout<'s>,
         content_fields: C,
+        metadata: Box<[StreamMetadata]>,
     },
 }
 

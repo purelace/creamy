@@ -452,6 +452,7 @@ impl Codegen {
                             model.table(),
                             lightweight_content.iter().copied(),
                         ),
+                        metadata: metadata.clone(),
                     }
                 }
             };

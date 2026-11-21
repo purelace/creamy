@@ -90,6 +90,7 @@ where
         _phantom,
         serialization_layout: _,
         content_fields,
+        metadata: _,
     } = symbol.message_type
     else {
         unreachable!();
