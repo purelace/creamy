@@ -629,8 +629,8 @@ fn collect_stream_metadata(
     context: &mut Context,
     fields: &[FieldSymbol],
     attributes: &Attributes,
-) -> Vec<StreamMetadata> {
-    let mut metadata = vec![];
+) -> StreamMetadata {
+    let mut metadata = StreamMetadata::default();
 
     if attributes.builtin {
         todo!("unsupported attribute");
@@ -640,7 +640,7 @@ fn collect_stream_metadata(
         if let FieldType::Type(id) = s.kind {
             let kind = context.table.get_type(id);
             if matches!(kind, Type::Object(_)) {
-                metadata.push(StreamMetadata::HeapObject);
+                metadata.heap_ref = true;
                 break;
             }
         }
@@ -677,8 +677,7 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
             let basic_fields = stream_message_fields(context);
             let content_fields = resolve_fields(context, &[], &node.fields, None, true);
             let layout = calculate_layout_range(&content_fields);
-            let metadata =
-                collect_stream_metadata(context, &content_fields, &attributes).into_boxed_slice();
+            let metadata = collect_stream_metadata(context, &content_fields, &attributes);
 
             MessageSymbol {
                 ident: node.ident.value.intern(&mut context.pool),

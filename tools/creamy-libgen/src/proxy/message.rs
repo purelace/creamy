@@ -27,7 +27,7 @@ where
         _phantom: PhantomData<&'s str>,
         serialization_layout: EnrichedSerializationLayout<'s>,
         content_fields: C,
-        metadata: Box<[StreamMetadata]>,
+        metadata: StreamMetadata,
     },
 }
 
