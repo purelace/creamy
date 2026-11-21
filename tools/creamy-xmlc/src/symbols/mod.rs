@@ -32,6 +32,7 @@ pub enum Type {
     Bitset(BitsetSymbol),
     Struct(StructSymbol),
     Object(ObjectSymbol),
+    LightweightObject(LightweightObjectSymbol),
 }
 
 impl Type {
@@ -44,6 +45,7 @@ impl Type {
             Type::Bitset(s) => s.ident,
             Type::Struct(s) => s.ident,
             Type::Object(s) => s.ident,
+            Type::LightweightObject(s) => s.ident,
         }
     }
 }

@@ -29,13 +29,12 @@ where
             let kind = match f.kind {
                 EnrichedFieldType::Type { name } => path_to_string(&name),
                 EnrichedFieldType::StaticArray { kind, len } => {
-                    format!("[{kind}; {len}]")
+                    format!("[{}; {len}]", path_to_string(&kind))
                 }
                 EnrichedFieldType::HeapArray { kind } => {
                     //TODO: сделать проверку на переполнение
                     additional_size_content.push(format!("self.{}.len() as u32", f.name));
-
-                    format!("alloc::boxed::Box<[{kind}]>")
+                    format!("alloc::boxed::Box<[{}]>", path_to_string(&kind))
                 }
                 EnrichedFieldType::Special(_) => unreachable!(),
             };
@@ -65,10 +64,10 @@ where
             let kind = match f.kind {
                 EnrichedFieldType::Type { name } => path_to_string(&name),
                 EnrichedFieldType::StaticArray { kind, len } => {
-                    format!("[{kind}; {len}]")
+                    format!("[{}; {len}]", path_to_string(&kind))
                 }
                 EnrichedFieldType::HeapArray { kind } => {
-                    format!("alloc::boxed::Box<[{kind}]>")
+                    format!("alloc::boxed::Box<[{}]>", path_to_string(&kind))
                 }
                 EnrichedFieldType::Special(_) => unreachable!(),
             };
@@ -87,8 +86,7 @@ where
         }
 
         impl $name {
-            //TODO: const
-            pub fn new($args) -> Self {
+            pub const fn new($args) -> Self {
                 Self {
                     $params
                 }

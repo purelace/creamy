@@ -15,7 +15,9 @@ where
             let n = s.name;
             let t = match s.kind {
                 EnrichedFieldType::Type { name } => path_to_string(&name),
-                EnrichedFieldType::StaticArray { kind, len } => format!("[{kind}; {len}]"),
+                EnrichedFieldType::StaticArray { kind, len } => {
+                    format!("[{}; {len}]", path_to_string(&kind))
+                }
                 EnrichedFieldType::Special(_) | EnrichedFieldType::HeapArray { .. } => {
                     unreachable!()
                 }

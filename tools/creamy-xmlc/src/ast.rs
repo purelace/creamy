@@ -966,7 +966,13 @@ impl SyntaxTree<'_> {
             + self
                 .complex
                 .iter()
-                .map(|n| usize::from(matches!(n, ComplexType::Struct(_) | ComplexType::Object(_))))
+                .map(|n| {
+                    if matches!(n, ComplexType::Object(_)) {
+                        2
+                    } else {
+                        usize::from(matches!(n, ComplexType::Struct(_)))
+                    }
+                })
                 .sum::<usize>()
     }
 }

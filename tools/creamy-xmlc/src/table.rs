@@ -115,6 +115,11 @@ impl TypeId {
     pub const fn align(self) -> Align {
         self.meta.align()
     }
+
+    #[must_use]
+    pub const fn meta(self) -> TypeMeta {
+        self.meta
+    }
 }
 
 impl Fallback for TypeId {
@@ -167,11 +172,13 @@ impl SymbolTable {
         self.inner.get(&name).copied()
     }
 
-    pub fn register_type(&mut self, meta: TypeMeta, symbol: Type) {
+    pub fn register_type(&mut self, meta: TypeMeta, symbol: Type) -> TypeId {
         let index = u16::try_from(self.types.len()).expect("too many types");
         let ident = symbol.ident();
         self.types.push(symbol);
-        self.inner.insert(ident, TypeId { index, meta });
+        let id = TypeId { index, meta };
+        self.inner.insert(ident, id);
+        id
     }
 
     #[must_use]

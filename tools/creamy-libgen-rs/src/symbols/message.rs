@@ -29,10 +29,13 @@ where
             let n = &f.name;
             let kind = &match f.kind {
                 EnrichedFieldType::Type { name } => path_to_string(&name),
-                EnrichedFieldType::StaticArray { kind, len } => format!("[{kind}; {len}]"),
+                EnrichedFieldType::StaticArray { kind, len } => {
+                    format!("[{}; {len}]", path_to_string(&kind))
+                }
                 EnrichedFieldType::Special(s) => match s {
                     SpecialType::SubscriberId => args.subscriber_id_path(),
                     SpecialType::ProtocolId => args.protocol_id_path(),
+                    SpecialType::Array => args.array_path(),
                 },
                 EnrichedFieldType::HeapArray { .. } => {
                     unreachable!()
@@ -125,10 +128,13 @@ pub fn generate_basic_field_list<'s>(
             let n = f.name;
             let t = match f.kind {
                 EnrichedFieldType::Type { name } => path_to_string(&name),
-                EnrichedFieldType::StaticArray { kind, len } => format!("[{kind}; {len}]"),
+                EnrichedFieldType::StaticArray { kind, len } => {
+                    format!("[{}; {len}]", path_to_string(&kind))
+                }
                 EnrichedFieldType::Special(s) => match s {
                     SpecialType::SubscriberId => args.subscriber_id_path(),
                     SpecialType::ProtocolId => args.protocol_id_path(),
+                    SpecialType::Array => args.array_path(),
                 },
                 EnrichedFieldType::HeapArray { .. } => unreachable!(),
             };

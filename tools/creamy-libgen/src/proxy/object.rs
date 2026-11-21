@@ -8,6 +8,15 @@ where
     I: Iterator<Item = EnrichedFieldSymbol<'s>>,
 {
     pub name: &'s str,
-    pub fields: I,
     pub metadata: ObjectMetadata,
+    pub fields: I,
+}
+
+#[derive(Clone)]
+pub struct EnrichedLightweightObjectSymbol<'s, I>
+where
+    I: Iterator<Item = EnrichedFieldSymbol<'s>>,
+{
+    pub name: &'s str,
+    pub fields: I,
 }

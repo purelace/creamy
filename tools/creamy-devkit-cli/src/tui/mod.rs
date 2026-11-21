@@ -110,6 +110,7 @@ fn make_flat_report(model: &SemanticModel, report: &mut MemoryReport, fields: &[
                 Type::Flags(_) => todo!(),
                 Type::Bitset(_) => todo!(),
                 Type::Object(_) => todo!(),
+                Type::LightweightObject(_) => todo!(),
             },
             FieldType::StaticArray(array) => {
                 report.add_array_field(ArrayField {
@@ -175,6 +176,7 @@ fn make_report(model: &SemanticModel, report: &mut MemoryReport, fields: &[Field
             Type::Flags(_) => todo!(),
             Type::Bitset(_) => todo!(),
             Type::Object(_) => todo!(),
+            Type::LightweightObject(_) => todo!(),
         }
     }
 }

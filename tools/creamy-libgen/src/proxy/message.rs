@@ -18,6 +18,14 @@ pub struct EnrichedSerializationLayout<'s> {
     pub items: Vec<EnrichedLayoutEntry<'s>>,
 }
 
+pub struct EnrichedLightweightStream<'s, I>
+where
+    I: SymbolIterator<EnrichedFieldSymbol<'s>>,
+{
+    pub name: &'s str,
+    pub fields: I,
+}
+
 pub enum MessageType<'s, C>
 where
     C: SymbolIterator<EnrichedFieldSymbol<'s>>,
@@ -26,7 +34,8 @@ where
     Stream {
         _phantom: PhantomData<&'s str>,
         serialization_layout: EnrichedSerializationLayout<'s>,
-        content_fields: C,
+        content: C,
+        lightweight: EnrichedLightweightStream<'s, C>,
         metadata: StreamMetadata,
     },
 }

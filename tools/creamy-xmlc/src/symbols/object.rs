@@ -1,5 +1,5 @@
 use super::FieldSymbol;
-use crate::utils::strpool::StringId;
+use crate::{table::TypeId, utils::strpool::StringId};
 
 #[derive(Default, Debug, Clone, Copy)]
 pub struct ObjectMetadata {
@@ -10,6 +10,13 @@ pub struct ObjectMetadata {
 #[derive(Debug)]
 pub struct ObjectSymbol {
     pub ident: StringId,
-    pub fields: Box<[FieldSymbol]>,
     pub metadata: ObjectMetadata,
+    pub fields: Box<[FieldSymbol]>,
+    pub lightweight: TypeId,
+}
+
+#[derive(Debug)]
+pub struct LightweightObjectSymbol {
+    pub ident: StringId,
+    pub fields: Box<[FieldSymbol]>,
 }

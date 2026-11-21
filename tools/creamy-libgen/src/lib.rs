@@ -45,7 +45,8 @@ use self::{
     api::LinkSections,
     proxy::{
         BitsetValueList, EnrichedBitsetSymbol, EnrichedBitsetValueSymbol, EnrichedEnumSymbol,
-        EnrichedFieldSymbol, EnrichedFlagsSymbol, EnrichedLayoutEntry, EnrichedMessageSymbol,
+        EnrichedFieldSymbol, EnrichedFlagsSymbol, EnrichedLayoutEntry,
+        EnrichedLightweightObjectSymbol, EnrichedLightweightStream, EnrichedMessageSymbol,
         EnrichedObjectSymbol, EnrichedSerializationLayout, EnrichedStructSymbol,
         EnrichedVariantSymbol, FieldList, FlagUnderlyingType, MessageType, OptionList,
     },
@@ -85,6 +86,10 @@ pub trait CodeGenerator<'s> {
         I: SymbolIterator<EnrichedVariantSymbol<'s>>;
 
     fn generate_struct<I>(&mut self, symbol: EnrichedStructSymbol<'s, I>)
+    where
+        I: SymbolIterator<EnrichedFieldSymbol<'s>>;
+
+    fn generate_lightweight_object<I>(&mut self, symbol: EnrichedLightweightObjectSymbol<'s, I>)
     where
         I: SymbolIterator<EnrichedFieldSymbol<'s>>;
 
@@ -396,11 +401,22 @@ impl Codegen {
                     };
                     generator.generate_object(symbol);
                 }
+                Type::LightweightObject(s) => {
+                    let symbol = EnrichedLightweightObjectSymbol {
+                        name: s.ident.resolve(model.pool()),
+                        fields: FieldList::new(
+                            module_path.clone(),
+                            model.pool(),
+                            model.table(),
+                            s.fields.iter().copied(),
+                        ),
+                    };
+                    generator.generate_lightweight_object(symbol);
+                }
             }
         }
     }
 
-    #[allow(clippy::too_many_lines)]
     fn generate_protocol<'s, G: CodeGenerator<'s>>(
         model: &'s SemanticModel,
         dispatch_value_table: &HashMap<StringId, (u8, u32)>, //protocol, value
@@ -422,7 +438,8 @@ impl Codegen {
                 MessageSymbolType::Single => MessageType::Single,
                 MessageSymbolType::Stream {
                     serialization_layout,
-                    lightweight_content,
+                    content,
+                    lightweight,
                     metadata,
                 } => {
                     let items = serialization_layout
@@ -446,12 +463,21 @@ impl Codegen {
                     MessageType::Stream {
                         _phantom: PhantomData,
                         serialization_layout: EnrichedSerializationLayout { items },
-                        content_fields: FieldList::new(
+                        content: FieldList::new(
                             module_path.clone(),
                             model.pool(),
                             model.table(),
-                            lightweight_content.iter().copied(),
+                            content.iter().copied(),
                         ),
+                        lightweight: EnrichedLightweightStream {
+                            name: lightweight.ident.resolve(model.pool()),
+                            fields: FieldList::new(
+                                module_path.clone(),
+                                model.pool(),
+                                model.table(),
+                                lightweight.fields.iter().copied(),
+                            ),
+                        },
                         metadata: *metadata,
                     }
                 }

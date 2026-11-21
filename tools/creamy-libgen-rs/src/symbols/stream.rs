@@ -23,29 +23,25 @@ use crate::{
     utils::generate_message_const_block,
 };
 
-fn generate_stream_module<'s, F, C>(args: &Args, symbol: &EnrichedMessageSymbol<'s, F, C>) -> Tokens
+fn generate_stream_module<'s, F, C>(args: &Args, symbol: EnrichedMessageSymbol<'s, F, C>) -> Tokens
 where
     F: SymbolIterator<EnrichedFieldSymbol<'s>>,
     C: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
     let MessageType::Stream {
         serialization_layout,
-        content_fields,
+        content,
+        lightweight,
         ..
-    } = &symbol.message_type
+    } = symbol.message_type
     else {
         unreachable!();
     };
 
     let n = symbol.name;
     let mn = symbol.name.to_snake_case();
-    let content = generate_stream_content(
-        args,
-        n,
-        serialization_layout.clone(),
-        content_fields.clone(),
-    );
-    let lightweight = generate_lightweight_content(args, n, content_fields.clone());
+    let lightweight = generate_lightweight_content(args, n, content.clone(), lightweight);
+    let content = generate_stream_content(args, n, serialization_layout.clone(), content);
     let stream_trait = generate_stream_trait_impl(
         args,
         symbol.name,
@@ -66,8 +62,8 @@ where
 }
 
 pub fn generate_stream_message<'s, F, C>(
-    symbol: &EnrichedMessageSymbol<'s, F, C>,
     args: &Args,
+    symbol: EnrichedMessageSymbol<'s, F, C>,
 ) -> Tokens
 where
     F: SymbolIterator<EnrichedFieldSymbol<'s>>,

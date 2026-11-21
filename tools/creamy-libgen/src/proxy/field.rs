@@ -4,24 +4,24 @@ use creamy_xmlc::{
     symbols::{
         FieldMetadata, FieldSymbol, FieldType, SpecialType, get_builtin_type_name, is_builtin_type,
     },
-    table::FinishedSymbolTable,
+    table::{FinishedSymbolTable, TypeId},
     utils::strpool::{StringPool, StringPoolResolver},
 };
 
 use crate::{Path, SymbolIterator, utils::AbsolutePath};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum EnrichedFieldType<'s> {
+pub enum EnrichedFieldType {
     Type { name: Path },
-    StaticArray { kind: Cow<'s, str>, len: u64 },
+    StaticArray { kind: Path, len: u64 },
     Special(SpecialType),
-    HeapArray { kind: Cow<'s, str> },
+    HeapArray { kind: Path },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnrichedFieldSymbol<'s> {
     pub name: Cow<'s, str>,
-    pub kind: EnrichedFieldType<'s>,
+    pub kind: EnrichedFieldType,
     pub metadata: FieldMetadata,
 }
 
@@ -33,32 +33,29 @@ pub struct FieldList<'s, I: Iterator<Item = FieldSymbol> + Clone> {
     fields: I,
 }
 
-impl<'s, I: Iterator<Item = FieldSymbol> + Clone> FieldList<'s, I> {
-    fn get_field_kind(&self, kind: FieldType) -> EnrichedFieldType<'s> {
+impl<I: Iterator<Item = FieldSymbol> + Clone> FieldList<'_, I> {
+    fn get_path(&self, id: TypeId) -> Path {
+        if is_builtin_type(id) {
+            let name = get_builtin_type_name(id).resolve(self.pool);
+            Path::from_global(name)
+        } else {
+            let component = self.tt.get_type(id).ident().resolve(self.pool);
+            Path::from_absolute(self.module_path.push(component))
+        }
+    }
+
+    fn get_field_kind(&self, kind: FieldType) -> EnrichedFieldType {
         match kind {
-            FieldType::Type(id) => {
-                let path = if is_builtin_type(id) {
-                    let name = get_builtin_type_name(id).resolve(self.pool);
-                    Path::from_global(name)
-                } else {
-                    let component = self.tt.get_type(id).ident().resolve(self.pool);
-                    Path::from_absolute(self.module_path.push(component))
-                };
-                EnrichedFieldType::Type { name: path }
-            }
-            FieldType::StaticArray(s) => {
-                let kind = self.tt.get_type(s.kind).ident().resolve(self.pool);
-                EnrichedFieldType::StaticArray {
-                    kind: Cow::Borrowed(kind),
-                    len: s.len.value(),
-                }
-            }
-            FieldType::HeapArray(s) => {
-                let kind = self.tt.get_type(s.kind).ident().resolve(self.pool);
-                EnrichedFieldType::HeapArray {
-                    kind: Cow::Borrowed(kind),
-                }
-            }
+            FieldType::Type(id) => EnrichedFieldType::Type {
+                name: self.get_path(id),
+            },
+            FieldType::StaticArray(s) => EnrichedFieldType::StaticArray {
+                kind: self.get_path(s.kind),
+                len: s.len.value(),
+            },
+            FieldType::HeapArray(s) => EnrichedFieldType::HeapArray {
+                kind: self.get_path(s.kind),
+            },
             FieldType::Special(s) => EnrichedFieldType::Special(s),
         }
     }

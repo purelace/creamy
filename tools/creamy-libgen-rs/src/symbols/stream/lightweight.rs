@@ -1,89 +1,60 @@
 use creamy_libgen::{
     SymbolIterator,
-    proxy::{EnrichedFieldSymbol, EnrichedFieldType},
+    prelude::SpecialType,
+    proxy::{EnrichedFieldSymbol, EnrichedFieldType, EnrichedLightweightStream},
 };
 use genco::{lang::rust::Tokens, quote};
 
-use crate::{Args, path_to_string, symbols::field_entry};
+use crate::{Args, path_to_string, symbols::generate_lightweight_fields};
 
-pub fn generate_lightweight_content<'s, I>(args: &Args, target: &str, iter: I) -> Tokens
+fn generate_getters<'s, I>(fields: I) -> Tokens
 where
     I: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
-    let content_target = &format!("{target}Content");
-    let new_target = &format!("{target}Lightweight");
-    let fields = iter
-        .clone()
-        .map(|f| {
-            let name = f.name;
-            let kind = match f.kind {
-                EnrichedFieldType::Type { name } => path_to_string(&name),
-                EnrichedFieldType::StaticArray { kind, len } => {
-                    format!("[{kind}; {len}]")
-                }
-                EnrichedFieldType::HeapArray { .. } => args.array_path(),
-                EnrichedFieldType::Special(_) => unreachable!(),
-            };
-
-            field_entry(&name, &kind, f.metadata.padding)
-        })
-        .collect::<Vec<_>>();
-
     let mut offset: Vec<String> = vec![String::from("0")];
-
-    let functions = iter
-        .clone()
+    let functions = fields
         .filter_map(|f| {
             let EnrichedFieldType::HeapArray { kind } = f.kind else {
                 return None;
             };
 
             let name = &f.name;
-            let kind = &kind;
+            let kind = &path_to_string(&kind);
             let calculated_offset = offset.join("+");
 
-            let result = if kind == "u8" {
-                Some(quote! {
-                    pub fn read_$name(&self) -> &[u8] {
-                        let len = self.$name.count() as usize;
-                        let offset = $calculated_offset;
-                        unsafe {
-                            let ptr = core::ptr::from_ref(self).cast::<u8>();
-                            let additional = ptr.add(core::mem::size_of::<Self>() + offset);
-                            core::slice::from_raw_parts(additional, len)
-                        }
+            let f = quote! {
+                pub fn read_$name(&self) -> &[$kind] {
+                    let len = self.$name.count() as usize;
+                    let offset = $calculated_offset;
+                    unsafe {
+                        let ptr = core::ptr::from_ref(self)
+                            .cast::<u8>()
+                            .add(size_of::<Self>() + offset)
+                            .cast::<$kind>();
+                        debug_assert!(ptr.is_aligned());
+                        core::slice::from_raw_parts(ptr, len)
                     }
-                })
-            } else {
-                todo!()
-                //TODO: make const
-                //Some(quote! {
-                //    pub fn read_$name(&self) -> &[$kind] {
-                //        let len = self.$name.count() as usize;
-                //
-                //        let new_len = len / core::mem::size_of::<$kind>();
-                //        unsafe {
-                //            let ptr = core::ptr::from_ref(self) as *const u8;
-                //            let additional = ptr.add(core::mem::size_of::<Self>());
-                //            let slice = core::slice::from_raw_parts(additional as *const $kind, new_len);
-                //        }
-                //        let slice = &self.data[..len];
-                //        unsafe {
-                //            let ptr = slice.as_ptr();
-                //            core::mem::transmute::<&[u8], _>(slice);
-                //            core::slice::from_raw_parts(ptr as *const $kind, new_len)
-                //        }
-                //    }
-                //})
+                }
             };
 
-            offset.push(format!("self.{name}.count() as usize"));
+            offset.push(format!(
+                "(self.{name}.count() as usize * size_of::<{kind}>())"
+            ));
 
-            result
+            Some(f)
         })
         .collect::<Vec<_>>();
 
-    let target_fields = iter
+    quote!($functions)
+}
+
+/* [13]|| [14][15] || [16][][][]|[][][][]|[][][][] ||[] */
+
+fn generate_to_original_function<'s, I>(target: &str, fields: I) -> Tokens
+where
+    I: SymbolIterator<EnrichedFieldSymbol<'s>>,
+{
+    let target_fields = fields
         .filter_map(|f| {
             if f.metadata.padding {
                 return None;
@@ -94,10 +65,10 @@ where
                 EnrichedFieldType::Type { .. } | EnrichedFieldType::StaticArray { .. } => {
                     quote!(self.$name)
                 }
-                EnrichedFieldType::HeapArray { .. } => {
+                EnrichedFieldType::Special(SpecialType::Array) => {
                     quote!(alloc::boxed::Box::from(self.read_$name()))
                 }
-                EnrichedFieldType::Special(_) => unreachable!(),
+                _ => unreachable!(),
             };
 
             Some(quote! {
@@ -106,31 +77,45 @@ where
         })
         .collect::<Vec<_>>();
 
+    quote! {
+        pub fn to_original(&self) -> $target {
+            $target {
+                $target_fields
+            }
+        }
+    }
+}
+
+pub fn generate_lightweight_content<'s, I>(
+    args: &Args,
+    target: &str,
+    content_fields: I,
+    symbol: EnrichedLightweightStream<'s, I>,
+) -> Tokens
+where
+    I: SymbolIterator<EnrichedFieldSymbol<'s>>,
+{
     let trait_path = args.stream_lightweight_content_path();
 
+    let name = symbol.name;
+    let fields = generate_lightweight_fields(args, symbol.fields.clone());
+    let getters = generate_getters(content_fields);
+    let to_original = generate_to_original_function(&format!("{target}Content"), symbol.fields);
     quote! {
         #[repr(C)]
-        pub struct $new_target {
+        pub struct $name {
             $fields
         }
 
-        impl $new_target {
-            //const fn additional_data(&self) -> &[u8] {
-            //
-            //}
+        impl $name {
+            $getters
 
-            $functions
-
-            pub fn to_original(&self) -> $content_target {
-                $content_target {
-                    $target_fields
-                }
-            }
+            $to_original
         }
 
-        impl $trait_path for $new_target {
+        impl $trait_path for $name {
             unsafe fn new(data: &mut [u8]) -> &Self {
-                const SIZE: usize = core::mem::size_of::<$new_target>();
+                const SIZE: usize = core::mem::size_of::<$name>();
 
                 unsafe {
                     let main_slice = &mut *(&mut data[0] as *mut u8 as *mut [u8; SIZE]);

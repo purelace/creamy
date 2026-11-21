@@ -78,8 +78,9 @@ pub enum MessageSymbolType {
     Single = 0,
     Stream {
         serialization_layout: SerializationLayout,
-        lightweight_content: Box<[FieldSymbol]>,
+        content: Box<[FieldSymbol]>,
         metadata: StreamMetadata,
+        lightweight: LightweightStream,
     } = 1,
 }
 
@@ -91,4 +92,10 @@ pub struct MessageSymbol {
     pub kind: u8,
     pub api: ApiStatus,
     pub message_type: MessageSymbolType,
+}
+
+#[derive(BinWrite, Debug, Clone)]
+pub struct LightweightStream {
+    pub ident: StringId,
+    pub fields: Box<[FieldSymbol]>,
 }

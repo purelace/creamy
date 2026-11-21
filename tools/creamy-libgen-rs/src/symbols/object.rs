@@ -1,38 +1,29 @@
 use creamy_libgen::{
     SymbolIterator,
-    proxy::{EnrichedFieldSymbol, EnrichedFieldType, EnrichedObjectSymbol},
+    proxy::{
+        EnrichedFieldSymbol, EnrichedFieldType, EnrichedLightweightObjectSymbol,
+        EnrichedObjectSymbol,
+    },
 };
 use genco::{lang::rust::Tokens, quote};
 
 use super::field_entry;
-use crate::{args::Args, derive::generate_derive, path_to_string};
+use crate::{
+    args::Args, derive::generate_derive, path_to_string, symbols::generate_lightweight_fields,
+};
 
-fn generate_lightweight_object<'s, I>(args: &Args, symbol: &EnrichedObjectSymbol<'s, I>) -> Tokens
+pub fn generate_lightweight_object<'s, I>(
+    args: &Args,
+    symbol: EnrichedLightweightObjectSymbol<'s, I>,
+) -> Tokens
 where
     I: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
-    let fields = symbol
-        .fields
-        .clone()
-        .map(|f| {
-            let name = f.name;
-            let kind = match f.kind {
-                EnrichedFieldType::Type { name } => path_to_string(&name),
-                EnrichedFieldType::StaticArray { kind, len } => {
-                    format!("[{kind}; {len}]")
-                }
-                EnrichedFieldType::HeapArray { .. } => args.array_path(),
-                EnrichedFieldType::Special(_) => unreachable!(),
-            };
-
-            field_entry(&name, &kind, f.metadata.padding)
-        })
-        .collect::<Vec<_>>();
-
     let name = symbol.name;
+    let fields = generate_lightweight_fields(args, symbol.fields);
     quote! {
         #[repr(C)]
-        pub struct $(name)Lightweight {
+        pub struct $(name) {
             $fields
         }
     }
@@ -50,9 +41,11 @@ where
         .map(|s| {
             let t = match s.kind {
                 EnrichedFieldType::Type { name } => path_to_string(&name),
-                EnrichedFieldType::StaticArray { kind, len } => format!("[{kind}; {len}]"),
+                EnrichedFieldType::StaticArray { kind, len } => {
+                    format!("[{}; {len}]", path_to_string(&kind))
+                }
                 EnrichedFieldType::HeapArray { kind } => {
-                    format!("&'a [{kind}]")
+                    format!("&'a [{}]", path_to_string(&kind))
                 }
                 EnrichedFieldType::Special(_) => unreachable!(),
             };
@@ -60,15 +53,11 @@ where
         })
         .collect::<Vec<_>>();
 
-    let lightweight = generate_lightweight_object(args, symbol);
-
     quote! {
         $derives
         #[repr(C)]
         pub struct $name$(if symbol.metadata.heap_ref {<'a>}) {
             $fields
         }
-
-        $lightweight
     }
 }

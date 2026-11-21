@@ -2,6 +2,7 @@
 #![allow(clippy::unreadable_literal)]
 #![allow(clippy::missing_errors_doc)]
 #![allow(clippy::missing_panics_doc)]
+#![allow(clippy::similar_names)]
 //#![deny(clippy::unwrap_used)]
 //#![deny(clippy::todo)]
 //#![deny(clippy::panic)]

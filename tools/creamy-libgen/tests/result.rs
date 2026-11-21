@@ -5,7 +5,9 @@ use std::{borrow::Cow, fs::File, io::Write};
 use creamy_libgen::{
     AbsolutePath,
     prelude::*,
-    proxy::{EnrichedMessageSymbol, EnrichedObjectSymbol, MessageType},
+    proxy::{
+        EnrichedLightweightObjectSymbol, EnrichedMessageSymbol, EnrichedObjectSymbol, MessageType,
+    },
 };
 use creamy_xmlc::symbols::{FieldMetadata, Number};
 use pretty_assertions::assert_eq;
@@ -13,7 +15,7 @@ use tempfile::TempDir;
 
 fn header_field<'s>(
     name: impl Into<Cow<'s, str>>,
-    kind: EnrichedFieldType<'s>,
+    kind: EnrichedFieldType,
 ) -> EnrichedFieldSymbol<'s> {
     EnrichedFieldSymbol {
         name: name.into(),
@@ -27,13 +29,12 @@ where
     F: SymbolIterator<EnrichedFieldSymbol<'s>>,
     C: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
-    let fields = symbol.fields.collect::<Vec<_>>();
     assert_eq!(symbol.name, "SetPermissions");
     assert_eq!(symbol.protocol, 2);
     assert_eq!(symbol.kind, 1);
     assert_eq!(symbol.dispatch_value, 2u32 << 16 | 1u32);
     assert_eq!(
-        fields,
+        symbol.fields.collect::<Vec<_>>(),
         [
             header_field("dst", EnrichedFieldType::Special(SpecialType::SubscriberId)),
             header_field(
@@ -44,7 +45,7 @@ where
             header_field(
                 "kind",
                 EnrichedFieldType::Type {
-                    name: Path::Global { name: "u8".into() }
+                    name: Path::from_global("u8"),
                 }
             ),
             EnrichedFieldSymbol {
@@ -57,7 +58,7 @@ where
             EnrichedFieldSymbol {
                 name: "__padding0".into(),
                 kind: EnrichedFieldType::StaticArray {
-                    kind: "u8".into(),
+                    kind: Path::from_global("u8"),
                     len: 1,
                 },
                 metadata: FieldMetadata {
@@ -75,7 +76,7 @@ where
             EnrichedFieldSymbol {
                 name: "__padding1".into(),
                 kind: EnrichedFieldType::StaticArray {
-                    kind: "u8".into(),
+                    kind: Path::from_global("u8"),
                     len: 24,
                 },
                 metadata: FieldMetadata {
@@ -94,9 +95,9 @@ where
 {
     let MessageType::Stream {
         _phantom,
-        serialization_layout: _,
-        content_fields,
-        metadata: _,
+        content,
+        lightweight,
+        ..
     } = symbol.message_type
     else {
         unreachable!();
@@ -106,9 +107,8 @@ where
     assert_eq!(symbol.protocol, 2);
     assert_eq!(symbol.kind, 0);
     assert_eq!(symbol.dispatch_value, 2u32 << 16);
-    let message_fields = symbol.fields.collect::<Vec<_>>();
     assert_eq!(
-        message_fields,
+        symbol.fields.collect::<Vec<_>>(),
         [
             header_field("dst", EnrichedFieldType::Special(SpecialType::SubscriberId)),
             header_field(
@@ -119,7 +119,7 @@ where
             header_field(
                 "kind",
                 EnrichedFieldType::Type {
-                    name: Path::Global { name: "u8".into() }
+                    name: Path::from_global("u8")
                 }
             ),
             EnrichedFieldSymbol {
@@ -132,7 +132,7 @@ where
             EnrichedFieldSymbol {
                 name: "data".into(),
                 kind: EnrichedFieldType::StaticArray {
-                    kind: "u8".into(),
+                    kind: Path::from_global("u8"),
                     len: 27
                 },
                 metadata: FieldMetadata::default(),
@@ -140,9 +140,33 @@ where
         ]
     );
 
-    let content_fields = content_fields.collect::<Vec<_>>();
     assert_eq!(
-        content_fields,
+        content.collect::<Vec<_>>(),
+        [
+            EnrichedFieldSymbol {
+                name: "level".into(),
+                kind: EnrichedFieldType::Type {
+                    name: Path::from_absolute(AbsolutePath::from_iter(["system", "Level"])),
+                },
+                metadata: FieldMetadata::default(),
+            },
+            EnrichedFieldSymbol {
+                name: "content".into(),
+                kind: EnrichedFieldType::Type {
+                    name: Path::from_absolute(AbsolutePath::from_iter(["system", "String"]))
+                },
+                metadata: FieldMetadata {
+                    padding: false,
+                    heap_ref: true
+                },
+            }
+        ]
+    );
+
+    let xd = lightweight.fields.collect::<Vec<_>>();
+    assert_eq!(
+        xd,
+        //lightweight.fields.collect::<Vec<_>>(),
         [
             EnrichedFieldSymbol {
                 name: "level".into(),
@@ -154,7 +178,7 @@ where
             EnrichedFieldSymbol {
                 name: "__padding0".into(),
                 kind: EnrichedFieldType::StaticArray {
-                    kind: "u8".into(),
+                    kind: Path::from_global("u8"),
                     len: 3
                 },
                 metadata: FieldMetadata {
@@ -165,7 +189,10 @@ where
             EnrichedFieldSymbol {
                 name: "content".into(),
                 kind: EnrichedFieldType::Type {
-                    name: Path::from_absolute(AbsolutePath::from_iter(["system", "String"]))
+                    name: Path::from_absolute(AbsolutePath::from_iter([
+                        "system",
+                        "StringLightweight"
+                    ]))
                 },
                 metadata: FieldMetadata {
                     padding: false,
@@ -205,10 +232,9 @@ impl<'s> CodeGenerator<'s> for Mock {
     where
         I: SymbolIterator<EnrichedBitsetValueSymbol<'s>>,
     {
-        let values = bitset.values.collect::<Vec<_>>();
         assert_eq!(bitset.name, "TypeMeta");
         assert_eq!(
-            values,
+            bitset.values.collect::<Vec<_>>(),
             [
                 /* 10000000_000000000000000000000000 */
                 EnrichedBitsetValueSymbol {
@@ -314,21 +340,22 @@ impl<'s> CodeGenerator<'s> for Mock {
     where
         I: SymbolIterator<&'s str>,
     {
-        let options = symbol.options.collect::<Vec<_>>();
         assert_eq!(symbol.name, "Permissions");
         assert_eq!(symbol.underlying_type, FlagUnderlyingType::U8);
-        assert_eq!(options, ["User", "Group", "Others", "All",]);
+        assert_eq!(
+            symbol.options.collect::<Vec<_>>(),
+            ["User", "Group", "Others", "All",]
+        );
     }
 
     fn generate_enum<I>(&mut self, symbol: EnrichedEnumSymbol<'s, I>)
     where
         I: SymbolIterator<EnrichedVariantSymbol<'s>>,
     {
-        let variants = symbol.variants.collect::<Vec<_>>();
         assert_eq!(symbol.name, "Level");
         assert_eq!(symbol.repr, PrimitiveRepr::U8);
         assert_eq!(
-            variants,
+            symbol.variants.collect::<Vec<_>>(),
             [
                 EnrichedVariantSymbol {
                     name: "Trace",
@@ -363,10 +390,9 @@ impl<'s> CodeGenerator<'s> for Mock {
          *     * size 24
          *     * align 8
          */
-        let fields = symbol.fields.collect::<Vec<_>>();
         assert_eq!(symbol.name, "SpanId");
         assert_eq!(
-            fields,
+            symbol.fields.collect::<Vec<_>>(),
             [EnrichedFieldSymbol {
                 name: "value".into(),
                 kind: EnrichedFieldType::Type {
@@ -382,12 +408,30 @@ impl<'s> CodeGenerator<'s> for Mock {
         I: SymbolIterator<EnrichedFieldSymbol<'s>>,
     {
         assert_eq!(symbol.name, "String");
-        let fields = symbol.fields.collect::<Vec<_>>();
         assert_eq!(
-            fields,
+            symbol.fields.collect::<Vec<_>>(),
             [EnrichedFieldSymbol {
                 name: "inner".into(),
-                kind: EnrichedFieldType::HeapArray { kind: "u8".into() },
+                kind: EnrichedFieldType::HeapArray {
+                    kind: Path::from_global("u8")
+                },
+                metadata: FieldMetadata {
+                    padding: false,
+                    heap_ref: true
+                },
+            }]
+        );
+    }
+
+    fn generate_lightweight_object<I>(&mut self, symbol: EnrichedLightweightObjectSymbol<'s, I>)
+    where
+        I: SymbolIterator<EnrichedFieldSymbol<'s>>,
+    {
+        assert_eq!(
+            symbol.fields.collect::<Vec<_>>(),
+            [EnrichedFieldSymbol {
+                name: "inner".into(),
+                kind: EnrichedFieldType::Special(SpecialType::Array),
                 metadata: FieldMetadata {
                     padding: false,
                     heap_ref: true
