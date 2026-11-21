@@ -1,6 +1,7 @@
 mod content;
 mod lightweight;
 mod stream_message;
+mod writer;
 
 use creamy_libgen::{
     SymbolIterator,

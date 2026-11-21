@@ -7,7 +7,6 @@ pub mod libgen {
 }
 
 mod args;
-mod binary_utils;
 mod derive;
 mod dispatcher;
 pub mod script;

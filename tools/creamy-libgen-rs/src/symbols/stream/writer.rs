@@ -74,7 +74,7 @@ pub fn generate_binary_writer_trait_impl_with_partial_slices(
         Some(tokens) => {
             quote! {
                 let slice = unsafe {
-                    core::mem::transmute::<&Self, &[u8; core::mem::size_of::<Self>()]>(self)
+                    &*core::ptr::from_ref::<Self>(self).cast::<[u8; core::mem::size_of::<Self>()]>()
                 };
 
                 $tokens

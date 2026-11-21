@@ -5,8 +5,8 @@ use creamy_libgen::{
 use genco::{lang::rust::Tokens, quote};
 
 use crate::{
-    Args, binary_utils::generate_binary_writer_trait_impl_with_partial_slices, path_to_string,
-    symbols::field_entry,
+    Args, path_to_string,
+    symbols::{field_entry, stream::writer::generate_binary_writer_trait_impl_with_partial_slices},
 };
 
 pub fn generate_stream_content<'s, I>(
