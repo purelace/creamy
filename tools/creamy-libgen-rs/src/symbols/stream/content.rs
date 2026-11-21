@@ -40,7 +40,7 @@ where
                 EnrichedFieldType::Special(_) => unreachable!(),
             };
 
-            field_entry(name, &kind, f.is_padding)
+            field_entry(name, &kind, f.metadata.padding)
         })
         .collect::<Vec<_>>();
 
@@ -58,7 +58,7 @@ where
         .filter_map(|f| {
             let name = &f.name;
 
-            if f.is_padding {
+            if f.metadata.padding {
                 return None;
             }
 

@@ -12,7 +12,7 @@ mod repr;
 pub use bitset::*;
 use creamy_binary::BinWrite;
 pub use enumeration::{EnumSymbol, Number, VariantSymbol};
-pub use field::{FieldSymbol, FieldType, SpecialType};
+pub use field::*;
 pub use flags::*;
 pub use message::*;
 pub use numeric::*;

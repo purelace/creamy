@@ -1,15 +1,15 @@
 use super::Context;
 use crate::{
-    symbols::{ArraySymbol, FieldSymbol, FieldType, SpecialType, T_U8_ID},
-    utils::{strpool::StringPoolIntern, Size},
     MAX_PAYLOAD,
+    symbols::{ArraySymbol, FieldMetadata, FieldSymbol, FieldType, SpecialType, T_U8_ID},
+    utils::{Size, strpool::StringPoolIntern},
 };
 
 pub fn dst(context: &mut Context) -> FieldSymbol {
     FieldSymbol {
         ident: "dst".intern(&mut context.pool),
         kind: FieldType::Special(SpecialType::SubscriberId),
-        is_padding: false,
+        metadata: FieldMetadata::default(),
     }
 }
 
@@ -17,7 +17,7 @@ pub fn protocol(context: &mut Context) -> FieldSymbol {
     FieldSymbol {
         ident: "protocol".intern(&mut context.pool),
         kind: FieldType::Special(SpecialType::ProtocolId),
-        is_padding: false,
+        metadata: FieldMetadata::default(),
     }
 }
 
@@ -25,7 +25,7 @@ pub fn src(context: &mut Context) -> FieldSymbol {
     FieldSymbol {
         ident: "src".intern(&mut context.pool),
         kind: FieldType::Special(SpecialType::SubscriberId),
-        is_padding: false,
+        metadata: FieldMetadata::default(),
     }
 }
 
@@ -33,7 +33,7 @@ pub fn kind(context: &mut Context) -> FieldSymbol {
     FieldSymbol {
         ident: "kind".intern(&mut context.pool),
         kind: FieldType::Type(T_U8_ID),
-        is_padding: false,
+        metadata: FieldMetadata::default(),
     }
 }
 
@@ -50,7 +50,7 @@ pub fn stream_message_fields(context: &mut Context) -> Box<[FieldSymbol]> {
         FieldSymbol {
             ident: "meta".intern(&mut context.pool),
             kind: FieldType::Type(T_U8_ID),
-            is_padding: false,
+            metadata: FieldMetadata::default(),
         },
         FieldSymbol {
             ident: "data".intern(&mut context.pool),
@@ -58,7 +58,7 @@ pub fn stream_message_fields(context: &mut Context) -> Box<[FieldSymbol]> {
                 kind: T_U8_ID,
                 len: Size::try_new(MAX_PAYLOAD - 1).expect("Unreachable!"),
             }),
-            is_padding: false,
+            metadata: FieldMetadata::default(),
         },
     ])
 }

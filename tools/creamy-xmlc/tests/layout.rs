@@ -1,6 +1,7 @@
 use creamy_xmlc::{
     symbols::{
-        ArraySymbol, FieldSymbol, FieldType, T_I16_ID, T_I128_ID, T_U8_ID, T_U32_ID, T_U64_ID,
+        ArraySymbol, FieldMetadata, FieldSymbol, FieldType, T_I16_ID, T_I128_ID, T_U8_ID, T_U32_ID,
+        T_U64_ID,
     },
     utils::{
         Size,
@@ -15,7 +16,7 @@ fn single_field() {
     let vec = [FieldSymbol {
         ident: StringId::new(1),
         kind: FieldType::Type(T_U64_ID),
-        is_padding: false,
+        metadata: FieldMetadata::default(),
     }];
 
     let steps = LayoutCalculator::new(None, vec.iter().copied()).collect::<Vec<_>>();
@@ -58,7 +59,7 @@ fn validate() -> Result<(), Box<dyn core::error::Error>> {
                 kind: T_U8_ID,
                 len: Size::try_new(4)?,
             }),
-            is_padding: false,
+            metadata: FieldMetadata::default(),
         },
         FieldSymbol {
             ident: StringId::new(1),
@@ -66,27 +67,27 @@ fn validate() -> Result<(), Box<dyn core::error::Error>> {
                 kind: T_I16_ID,
                 len: Size::try_new(2)?,
             }),
-            is_padding: false,
+            metadata: FieldMetadata::default(),
         },
         FieldSymbol {
             ident: StringId::new(2),
             kind: FieldType::Type(T_U8_ID),
-            is_padding: false,
+            metadata: FieldMetadata::default(),
         },
         FieldSymbol {
             ident: StringId::new(3),
             kind: FieldType::Type(T_U32_ID),
-            is_padding: false,
+            metadata: FieldMetadata::default(),
         },
         FieldSymbol {
             ident: StringId::new(4),
             kind: FieldType::Type(T_I128_ID),
-            is_padding: false,
+            metadata: FieldMetadata::default(),
         },
         FieldSymbol {
             ident: StringId::new(5),
             kind: FieldType::Type(T_U8_ID),
-            is_padding: false,
+            metadata: FieldMetadata::default(),
         },
     ];
 

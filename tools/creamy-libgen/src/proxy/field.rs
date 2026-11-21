@@ -1,7 +1,9 @@
 use std::borrow::Cow;
 
 use creamy_xmlc::{
-    symbols::{FieldSymbol, FieldType, SpecialType, get_builtin_type_name, is_builtin_type},
+    symbols::{
+        FieldMetadata, FieldSymbol, FieldType, SpecialType, get_builtin_type_name, is_builtin_type,
+    },
     table::FinishedSymbolTable,
     utils::strpool::{StringPool, StringPoolResolver},
 };
@@ -20,7 +22,7 @@ pub enum EnrichedFieldType<'s> {
 pub struct EnrichedFieldSymbol<'s> {
     pub name: Cow<'s, str>,
     pub kind: EnrichedFieldType<'s>,
-    pub is_padding: bool,
+    pub metadata: FieldMetadata,
 }
 
 #[derive(Clone)]
@@ -87,7 +89,7 @@ impl<'s, I: Iterator<Item = FieldSymbol> + Clone> Iterator for FieldList<'s, I> 
             Some(EnrichedFieldSymbol {
                 name: Cow::Borrowed(field.ident.resolve(self.pool)),
                 kind: self.get_field_kind(field.kind),
-                is_padding: field.is_padding,
+                metadata: field.metadata,
             })
         } else {
             None

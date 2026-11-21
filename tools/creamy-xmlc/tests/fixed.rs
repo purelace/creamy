@@ -1,6 +1,6 @@
 use creamy_xmlc::{
     SemanticModel,
-    symbols::{FieldSymbol, FieldType, T_U64_ID, Type},
+    symbols::{FieldMetadata, FieldSymbol, FieldType, T_U64_ID, Type},
 };
 use pretty_assertions::assert_eq;
 
@@ -38,7 +38,7 @@ fn invalid_field_range() {
         [FieldSymbol {
             ident: protocol.pool().get_id("value"),
             kind: FieldType::Type(T_U64_ID),
-            is_padding: false,
+            metadata: FieldMetadata::default(),
         }],
     );
 }

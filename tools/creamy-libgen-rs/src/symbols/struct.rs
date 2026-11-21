@@ -21,7 +21,7 @@ where
                 }
             };
 
-            field_entry(&n, &t, s.is_padding)
+            field_entry(&n, &t, s.metadata.padding)
         })
         .collect::<Vec<_>>();
 

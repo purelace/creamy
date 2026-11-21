@@ -25,7 +25,7 @@ where
                 EnrichedFieldType::Special(_) => unreachable!(),
             };
 
-            field_entry(&name, &kind, f.is_padding)
+            field_entry(&name, &kind, f.metadata.padding)
         })
         .collect::<Vec<_>>();
 
@@ -56,7 +56,7 @@ where
                 }
                 EnrichedFieldType::Special(_) => unreachable!(),
             };
-            field_entry(&s.name, &t, s.is_padding)
+            field_entry(&s.name, &t, s.metadata.padding)
         })
         .collect::<Vec<_>>();
 

@@ -21,16 +21,22 @@ pub enum FieldType {
     Special(SpecialType) = 3,
 }
 
+#[derive(BinWrite, Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FieldMetadata {
+    pub padding: bool,
+    pub heap_ref: bool,
+}
+
 #[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FieldSymbol {
     pub ident: StringId,
     pub kind: FieldType,
-    pub is_padding: bool,
+    pub metadata: FieldMetadata,
 }
 
 impl FieldSymbol {
     #[must_use]
-    pub fn type_id(&self) -> TypeId {
+    pub const fn type_id(&self) -> TypeId {
         match self.kind {
             FieldType::Type(s) => s,
             FieldType::StaticArray(s) => s.kind,

@@ -7,7 +7,7 @@ use creamy_libgen::{
     prelude::*,
     proxy::{EnrichedMessageSymbol, EnrichedObjectSymbol, MessageType},
 };
-use creamy_xmlc::symbols::Number;
+use creamy_xmlc::symbols::{FieldMetadata, Number};
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 
@@ -18,7 +18,7 @@ fn header_field<'s>(
     EnrichedFieldSymbol {
         name: name.into(),
         kind,
-        is_padding: false,
+        metadata: FieldMetadata::default(),
     }
 }
 
@@ -52,7 +52,7 @@ where
                 kind: EnrichedFieldType::Type {
                     name: Path::from_absolute(AbsolutePath::from_iter(["system", "Permissions"]))
                 },
-                is_padding: false
+                metadata: FieldMetadata::default(),
             },
             EnrichedFieldSymbol {
                 name: "__padding0".into(),
@@ -60,14 +60,17 @@ where
                     kind: "u8".into(),
                     len: 1,
                 },
-                is_padding: true,
+                metadata: FieldMetadata {
+                    padding: true,
+                    heap_ref: false
+                },
             },
             EnrichedFieldSymbol {
                 name: "class".into(),
                 kind: EnrichedFieldType::Type {
                     name: Path::from_global("u16"),
                 },
-                is_padding: false
+                metadata: FieldMetadata::default(),
             },
             EnrichedFieldSymbol {
                 name: "__padding1".into(),
@@ -75,7 +78,10 @@ where
                     kind: "u8".into(),
                     len: 24,
                 },
-                is_padding: true,
+                metadata: FieldMetadata {
+                    padding: true,
+                    heap_ref: false
+                },
             },
         ]
     );
@@ -121,7 +127,7 @@ where
                 kind: EnrichedFieldType::Type {
                     name: Path::from_global("u8")
                 },
-                is_padding: false
+                metadata: FieldMetadata::default(),
             },
             EnrichedFieldSymbol {
                 name: "data".into(),
@@ -129,7 +135,7 @@ where
                     kind: "u8".into(),
                     len: 27
                 },
-                is_padding: false
+                metadata: FieldMetadata::default(),
             }
         ]
     );
@@ -143,7 +149,7 @@ where
                 kind: EnrichedFieldType::Type {
                     name: Path::from_absolute(AbsolutePath::from_iter(["system", "Level"])),
                 },
-                is_padding: false,
+                metadata: FieldMetadata::default(),
             },
             EnrichedFieldSymbol {
                 name: "__padding0".into(),
@@ -151,14 +157,20 @@ where
                     kind: "u8".into(),
                     len: 3
                 },
-                is_padding: true
+                metadata: FieldMetadata {
+                    padding: true,
+                    heap_ref: false
+                },
             },
             EnrichedFieldSymbol {
                 name: "content".into(),
                 kind: EnrichedFieldType::Type {
                     name: Path::from_absolute(AbsolutePath::from_iter(["system", "String"]))
                 },
-                is_padding: false
+                metadata: FieldMetadata {
+                    padding: false,
+                    heap_ref: true
+                },
             }
         ]
     );
@@ -360,7 +372,7 @@ impl<'s> CodeGenerator<'s> for Mock {
                 kind: EnrichedFieldType::Type {
                     name: creamy_libgen::Path::from_global("u64")
                 },
-                is_padding: false,
+                metadata: FieldMetadata::default(),
             }]
         );
     }
@@ -376,7 +388,10 @@ impl<'s> CodeGenerator<'s> for Mock {
             [EnrichedFieldSymbol {
                 name: "inner".into(),
                 kind: EnrichedFieldType::HeapArray { kind: "u8".into() },
-                is_padding: false,
+                metadata: FieldMetadata {
+                    padding: false,
+                    heap_ref: true
+                },
             }]
         );
     }

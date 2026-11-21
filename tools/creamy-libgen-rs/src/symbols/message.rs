@@ -22,7 +22,7 @@ where
         .fields
         .clone()
         .filter_map(|f| {
-            if f.is_padding {
+            if f.metadata.padding {
                 return None;
             }
 
@@ -133,7 +133,7 @@ pub fn generate_basic_field_list<'s>(
                 EnrichedFieldType::HeapArray { .. } => unreachable!(),
             };
 
-            field_entry(&n, &t, f.is_padding)
+            field_entry(&n, &t, f.metadata.padding)
         })
         .collect::<Vec<_>>()
 }

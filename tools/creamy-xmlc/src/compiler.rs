@@ -30,8 +30,8 @@ use crate::{
     error::{ProtocolErrorExt, SemanticError, SyntaxError},
     symbols::{
         ApiStatus, ArraySymbol, BitsetSymbol, BitsetValueSymbol, EnumSymbol, F32_ID, F64_ID,
-        FieldSymbol, FieldType, FlagsSymbol, HeapArraySymbol, I8_ID, I16_ID, I32_ID, I64_ID,
-        I128_ID, LayoutEntry, MessageSymbol, MessageSymbolType, Number, ObjectMetadata,
+        FieldMetadata, FieldSymbol, FieldType, FlagsSymbol, HeapArraySymbol, I8_ID, I16_ID, I32_ID,
+        I64_ID, I128_ID, LayoutEntry, MessageSymbol, MessageSymbolType, Number, ObjectMetadata,
         ObjectSymbol, PrimitiveRepr, SerializationLayout, StreamMetadata, StructSymbol, T_I8_ID,
         T_I16_ID, T_I32_ID, T_I64_ID, T_I128_ID, T_U8_ID, T_U16_ID, T_U32_ID, T_U64_ID, T_U128_ID,
         Type, U8_ID, U16_ID, U32_ID, U64_ID, U128_ID, VariantSymbol, get_builtin_type_name,
@@ -426,10 +426,18 @@ fn resolve_field(
     node: &FieldNode,
     is_object: bool,
 ) -> FieldSymbol {
+    let mut heap_ref = false;
     let kind = match &node.kind {
         TypeRefNode::Identifier(n) => FieldType::Type(
             table
                 .get_type_by_name(n.value.intern(pool))
+                .inspect(|id| {
+                    if let Type::Object(s) = table.get_type(*id)
+                        && s.metadata.heap_ref
+                    {
+                        heap_ref = true;
+                    }
+                })
                 .unwrap_or_else(|| panic!("type {} not found", n.value)),
         ),
         TypeRefNode::StaticArray(n) => {
@@ -443,6 +451,8 @@ fn resolve_field(
                 todo!("report err")
             }
 
+            heap_ref = true;
+
             let kind = table.get_type_by_name(n.ident().intern(pool)).unwrap();
             FieldType::HeapArray(HeapArraySymbol { kind })
         }
@@ -450,7 +460,10 @@ fn resolve_field(
     FieldSymbol {
         ident: node.ident.value.intern(pool),
         kind,
-        is_padding: false,
+        metadata: FieldMetadata {
+            heap_ref,
+            padding: false,
+        },
     }
 }
 
@@ -489,7 +502,10 @@ fn resolve_fields(
                     kind: T_U8_ID,
                     len: size,
                 }),
-                is_padding: true,
+                metadata: FieldMetadata {
+                    padding: true,
+                    heap_ref: false,
+                },
             },
         };
 
