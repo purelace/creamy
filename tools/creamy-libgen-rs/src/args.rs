@@ -87,24 +87,8 @@ impl Args {
         format!("{}::api::DispatchDelegate", self.creamy_sdk_path)
     }
 
-    pub(crate) fn stream_id_path(&self) -> String {
-        format!("{}::stream::StreamId", self.creamy_sdk_path)
-    }
-
-    pub(crate) fn stream_type_path(&self) -> String {
-        format!("{}::stream::StreamType", self.creamy_sdk_path)
-    }
-
     pub(crate) fn stream_message_trait_path(&self) -> String {
         format!("{}::stream::StreamMessage", self.creamy_sdk_path)
-    }
-
-    pub(crate) fn stream_content_trait(&self) -> String {
-        format!("{}::stream::StreamContent", self.creamy_sdk_path)
-    }
-
-    pub(crate) fn stream_max_payload_size_path(&self) -> String {
-        format!("{}::stream::MAX_STREAM_PAYLOAD", self.creamy_sdk_path)
     }
 
     pub(crate) fn array_path(&self) -> String {
@@ -145,5 +129,17 @@ impl Args {
 
     pub(crate) fn protocol_id_path(&self) -> String {
         format!("{}::ProtocolId", self.creamy_sdk_path)
+    }
+
+    pub(crate) fn stream_pool_path(&self) -> String {
+        format!("{}::stream::StreamPool", self.creamy_sdk_path)
+    }
+
+    pub(crate) fn stream_header_path(&self) -> String {
+        format!("{}::stream::Header", self.creamy_sdk_path)
+    }
+
+    pub(crate) fn stream_reader_error_path(&self) -> String {
+        format!("{}::stream::ReaderError", self.creamy_sdk_path)
     }
 }

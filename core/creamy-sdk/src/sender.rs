@@ -3,7 +3,7 @@ use cbus_core::buffer::DynOutBuf;
 use crate::{
     message::Message,
     state::Table,
-    stream::{StreamContent, StreamId, StreamMessage, StreamWriter},
+    stream::{StreamId, StreamMessage, StreamWriter},
 };
 
 pub struct Sender {
@@ -52,8 +52,7 @@ impl Sender {
 
     pub fn send_stream<C>(&mut self, content: &C) -> bool
     where
-        C: StreamContent,
-        C::Message: StreamMessage<Content = C>,
+        C: StreamMessage,
     {
         cfg_select! {
             debug_assertions => {
@@ -68,15 +67,14 @@ impl Sender {
                 let table = unsafe { self.table.as_ref_unchecked() };
             }
         }
-        let slice = table.get(<C::Message>::PROTOCOL);
+        let slice = table.get(C::PROTOCOL);
         if slice.is_empty() {
             return false;
         }
 
         for dst in slice {
             //TODO: dynamic stream id
-            let mut writer =
-                StreamWriter::<C::Message>::new(self.buffer.clone(), *dst, StreamId::new(10));
+            let mut writer = StreamWriter::<C>::new(self.buffer.clone(), *dst, StreamId::new(10));
             writer.send(content);
         }
 

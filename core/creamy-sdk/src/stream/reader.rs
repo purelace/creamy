@@ -1,7 +1,10 @@
 use alloc::{boxed::Box, vec::Vec};
 use core::marker::PhantomData;
 
-use super::{StreamInformation, StreamLightweightContent, StreamMessage, StreamType};
+use super::{
+    StreamInformation, StreamLightweightContent, StreamMessage, StreamType,
+    message::UntypedStreamMessage,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ReaderError {
@@ -32,7 +35,10 @@ impl<W: StreamMessage> Default for StreamReader<W> {
 }
 
 impl<W: StreamMessage> StreamReader<W> {
-    pub fn accept_message(&mut self, message: &W) -> Option<Result<Converter<W>, ReaderError>> {
+    pub fn accept_message(
+        &mut self,
+        message: &UntypedStreamMessage,
+    ) -> Option<Result<Converter<W>, ReaderError>> {
         match &mut self.state {
             ReaderState::WaitInformation => {
                 let StreamType::Information = message.discriminant() else {
@@ -40,7 +46,7 @@ impl<W: StreamMessage> StreamReader<W> {
                 };
 
                 let info =
-                    unsafe { &*core::ptr::from_ref(message.data()).cast::<StreamInformation>() };
+                    unsafe { &*core::ptr::from_ref(&message.data).cast::<StreamInformation>() };
 
                 self.state = ReaderState::WaitChunks {
                     // TODO: possible overflow
@@ -56,8 +62,8 @@ impl<W: StreamMessage> StreamReader<W> {
                 };
 
                 let empty_space = buffer.capacity() - buffer.len();
-                let to_write = empty_space.min(message.data().len());
-                let slice = &message.data()[..to_write];
+                let to_write = empty_space.min(message.data.len());
+                let slice = &message.data[..to_write];
                 buffer.extend_from_slice(slice);
 
                 //TODO: possible overflow
@@ -87,5 +93,44 @@ pub struct Converter<W: StreamMessage> {
 impl<W: StreamMessage> Converter<W> {
     pub fn read(&mut self) -> &W::Lightweight {
         unsafe { W::Lightweight::new(&mut self.buffer) }
+    }
+}
+
+pub struct StreamPool<S: StreamMessage> {
+    inner: Vec<(u8, StreamReader<S>)>,
+}
+
+impl<S: StreamMessage> Default for StreamPool<S> {
+    fn default() -> Self {
+        Self { inner: Vec::new() }
+    }
+}
+
+impl<S: StreamMessage> StreamPool<S> {
+    pub fn accept_message(
+        &mut self,
+        message: &UntypedStreamMessage,
+    ) -> Option<Result<Converter<S>, ReaderError>> {
+        let result = self
+            .inner
+            .binary_search_by_key(&message.stream_id().0, |(id, _)| *id);
+
+        let (index, reader) = match result {
+            Ok(index) => (index, &mut self.inner[index].1),
+            Err(index) => (
+                index,
+                &mut self
+                    .inner
+                    .insert_mut(index, (message.stream_id().0, StreamReader::default()))
+                    .1,
+            ),
+        };
+
+        if let Some(result) = reader.accept_message(message) {
+            self.inner.remove(index);
+            return Some(result);
+        }
+
+        None
     }
 }

@@ -100,7 +100,7 @@ where
     let name = symbol.name;
     let fields = generate_lightweight_fields(args, symbol.fields.clone());
     let getters = generate_getters(content_fields);
-    let to_original = generate_to_original_function(&format!("{target}Content"), symbol.fields);
+    let to_original = generate_to_original_function(target, symbol.fields);
     quote! {
         #[repr(C)]
         pub struct $name {

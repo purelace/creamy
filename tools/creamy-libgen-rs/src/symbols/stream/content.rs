@@ -11,15 +11,16 @@ use crate::{
 
 pub fn generate_stream_content<'s, I>(
     args: &Args,
-    message: &str,
+    name: &str,
     layout: EnrichedSerializationLayout,
     fields_iter: I,
+    dispatch_value: u32,
+    protocol: u8,
+    kind: u8,
 ) -> Tokens
 where
     I: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
-    let name = &format!("{message}Content");
-
     let mut additional_size_content = Vec::new();
 
     let fields = fields_iter
@@ -50,10 +51,8 @@ where
         additional_data = String::from("0");
     }
 
-    let content_trait_path = args.stream_content_trait();
-
     let mut params = Vec::new();
-    let args = fields_iter
+    let ctor_args = fields_iter
         .filter_map(|f| {
             let name = &f.name;
 
@@ -79,6 +78,8 @@ where
         })
         .collect::<Vec<_>>();
 
+    let stream_message_trait = args.stream_message_trait_path();
+    let protocol_id = &args.protocol_id_path();
     quote! {
         #[repr(C)]
         pub struct $name {
@@ -86,7 +87,9 @@ where
         }
 
         impl $name {
-            pub const fn new($args) -> Self {
+            #[doc(hidden)]
+            pub const DISPATCH_VALUE: u32 = $dispatch_value;
+            pub const fn new($ctor_args) -> Self {
                 Self {
                     $params
                 }
@@ -95,8 +98,10 @@ where
 
         $writer_impl
 
-        impl $content_trait_path for $name {
-            type Message = super::$message;
+        impl $stream_message_trait for $name {
+            const PROTOCOL: $protocol_id = $protocol_id::new_u8($protocol).unwrap();
+            const KIND: u8 = $kind;
+            type Lightweight = $(name)Lightweight;
 
             fn additional_data(&self) -> u32 {
                 $additional_data

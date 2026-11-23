@@ -125,7 +125,7 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
     {
         let tokens = match &symbol.message_type {
             MessageType::Single => symbols::generate_single_message(&self.args, &symbol),
-            MessageType::Stream { .. } => symbols::generate_stream_message(&self.args, symbol),
+            MessageType::Stream { .. } => symbols::generate_stream_module(&self.args, symbol),
         };
         self.push_tokens(tokens);
     }
@@ -184,7 +184,7 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
     fn generate_dispatcher<P, M>(&mut self, protocols: P, messages: M)
     where
         P: Iterator<Item = ::creamy_libgen::Path>,
-        M: Iterator<Item = ::creamy_libgen::Path>,
+        M: Iterator<Item = ::creamy_libgen::Message>,
     {
         let tokens = dispatcher::generate_dispatcher(&self.args, protocols, messages);
         self.push_tokens(tokens);

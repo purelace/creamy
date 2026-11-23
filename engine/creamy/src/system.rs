@@ -4,23 +4,20 @@ use creamy_engine_core::bus::core::{SubscriberId, buffer::DynOutBuf};
 use creamy_sdk::{
     ProtocolId, Sender,
     api::Plugin,
-    stream::{StreamId, StreamMessage, StreamReader},
+    stream::{Header, ReaderError},
 };
-use hashbrown::HashMap;
 use smol_str::SmolStr;
 
 use crate::generated::{
     dispatcher::{Dispatcher, MessageHandler},
     system::{
-        ConsumerAppeared, ConsumerDisappeared, Log, LogType, ProtocolDeclared, ProtocolUndeclared,
-        StreamCancel, StreamKeepAlive,
+        ConsumerAppeared, ConsumerDisappeared, LogType, ProtocolDeclared, ProtocolUndeclared,
+        StreamCancel, StreamKeepAlive, log::LogLightweight,
     },
 };
 
 pub struct System<const MS: usize> {
     out: DynOutBuf,
-    logs: HashMap<StreamId, StreamReader<Log>, rustc_hash::FxBuildHasher>,
-
     names: Box<[Option<SmolStr>; MS]>,
     plugins: u8,
 }
@@ -35,7 +32,6 @@ impl<const MS: usize> Plugin for System<MS> {
 
         Some(Self {
             out,
-            logs: HashMap::default(),
             names: buffer,
             plugins: 1, // System plugin itself
         })
@@ -128,32 +124,25 @@ impl<const MS: usize> System<MS> {
 }
 
 impl<const MS: usize> MessageHandler for System<MS> {
-    fn handle_stream_keep_alive(&mut self, _: StreamKeepAlive) {}
     fn handle_stream_cancel(&mut self, _: StreamCancel) {}
+    fn handle_stream_keep_alive(&mut self, _: StreamKeepAlive) {}
 
-    fn handle_log(&mut self, message: Log) {
-        let stream = self.logs.entry(message.stream_id()).or_default();
+    fn handle_log(&mut self, message: &LogLightweight, header: Header) {
+        let content = str::from_utf8(message.read_content()).unwrap();
+        let target = self.names[header.src.as_usize() - Self::ARRAY_OFFSET]
+            .as_ref()
+            .unwrap();
 
-        if let Some(result) = stream.accept_message(&message) {
-            match result {
-                Ok(mut converter) => {
-                    self.logs.remove(&message.stream_id()).unwrap();
-                    let data = converter.read();
-                    let content = str::from_utf8(data.read_content()).unwrap();
-                    let target = self.names[message.src.as_usize() - Self::ARRAY_OFFSET]
-                        .as_ref()
-                        .unwrap();
-
-                    match data.kind {
-                        LogType::Debug => log::debug!(target: target, "{content}"),
-                        LogType::Info => log::info!(target: target, "{content}"),
-                        LogType::Warning => log::warn!(target:target, "{content}"),
-                        LogType::Error => log::error!(target: target, "{content}"),
-                    }
-                }
-                //TODO: don't tick the stream if an error is happened
-                Err(err) => log::error!("{err}"),
-            }
+        match message.kind {
+            LogType::Debug => log::debug!(target: target, "{content}"),
+            LogType::Info => log::info!(target: target, "{content}"),
+            LogType::Warning => log::warn!(target:target, "{content}"),
+            LogType::Error => log::error!(target: target, "{content}"),
         }
+    }
+
+    fn handle_reader_error(&mut self, error: ReaderError) {
+        //TODO: don't tick the stream if an error is happened
+        log::error!("{error}");
     }
 }

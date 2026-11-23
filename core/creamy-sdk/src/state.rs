@@ -156,6 +156,7 @@ pub struct PluginState<P: Plugin> {
     inc: DynIncBuf,
     table: Box<Table>,
     plugin: P,
+    delegate: P::Delegate,
 }
 
 impl<P: Plugin> Deref for PluginState<P> {
@@ -186,7 +187,12 @@ impl<P: Plugin> PluginState<P> {
         let sender = Sender::new(out, ptr);
 
         let plugin = P::init(sender, data)?;
-        Some(Self { inc, table, plugin })
+        Some(Self {
+            inc,
+            table,
+            plugin,
+            delegate: P::Delegate::default(),
+        })
     }
 
     pub fn notify(&mut self) {
@@ -196,7 +202,7 @@ impl<P: Plugin> PluginState<P> {
                 let message: &UntypedMessage = &message;
                 (u32::from(message.protocol) << 16 | u32::from(message.kind)) & HEADER_MASK
             };
-            Dispatcher::dispatch_message(dispatch_value, message, self);
+            Dispatcher::dispatch_message(&mut Dispatcher::default(), dispatch_value, message, self);
         }
         self.plugin.notify();
     }
@@ -226,7 +232,8 @@ impl<P: Plugin> MessageHandler for PluginState<P> {
     fn handle_stream_cancel(&mut self, _: StreamCancel) {}
 
     fn handle_unknown_message(&mut self, dispatch_value: u32, message: UntypedMessage) {
-        P::Delegate::dispatch_message(dispatch_value, message, &mut self.plugin);
+        self.delegate
+            .dispatch_message(dispatch_value, message, &mut self.plugin);
     }
 }
 

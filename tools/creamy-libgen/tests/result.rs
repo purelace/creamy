@@ -3,7 +3,7 @@
 use std::{borrow::Cow, fs::File, io::Write};
 
 use creamy_libgen::{
-    AbsolutePath,
+    AbsolutePath, Message,
     prelude::*,
     proxy::{
         EnrichedLightweightObjectSymbol, EnrichedMessageSymbol, EnrichedObjectSymbol, MessageType,
@@ -445,7 +445,7 @@ impl<'s> CodeGenerator<'s> for Mock {
     fn generate_dispatcher<G, M>(&mut self, _: G, _: M)
     where
         G: Iterator<Item = Path>,
-        M: Iterator<Item = Path>,
+        M: Iterator<Item = Message>,
     {
     }
 

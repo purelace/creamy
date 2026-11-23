@@ -1,15 +1,13 @@
-mod allocator;
+mod message;
 mod reader;
 mod writer;
 
 use core::fmt::Display;
 
+use cbus_core::{ProtocolId, SubscriberId};
 use creamy_binary::BinaryWriter;
-pub use reader::StreamReader;
-use thiserror::Error;
+pub use reader::{ReaderError, StreamPool, StreamReader};
 pub use writer::StreamWriter;
-
-use crate::message::Message;
 
 pub const MAX_STREAM_PAYLOAD: usize = 27;
 pub const STREAM_TYPE_MASK: u8 = 0b_1000_0000;
@@ -24,12 +22,6 @@ impl Array {
     }
 }
 
-pub trait StreamContent: BinaryWriter {
-    type Message: StreamMessage;
-
-    fn additional_data(&self) -> u32;
-}
-
 pub trait StreamLightweightContent: Sized {
     /// Creates a reference to `Self` by casting a raw byte slice to the target type.
     ///
@@ -40,19 +32,12 @@ pub trait StreamLightweightContent: Sized {
     unsafe fn new(data: &mut [u8]) -> &Self;
 }
 
-pub trait StreamMessage: Message {
-    const PREPARED: Self;
-    type Content: StreamContent;
+pub trait StreamMessage: BinaryWriter {
+    const PROTOCOL: ProtocolId;
+    const KIND: u8;
+
     type Lightweight: StreamLightweightContent;
-
-    fn data(&self) -> &[u8; MAX_STREAM_PAYLOAD];
-    fn data_mut(&mut self) -> &mut [u8; MAX_STREAM_PAYLOAD];
-
-    fn with_stream_id(&mut self, value: StreamId) -> &mut Self;
-    fn stream_id(&self) -> StreamId;
-
-    fn with_discriminant(&mut self, value: StreamType) -> &mut Self;
-    fn discriminant(&self) -> StreamType;
+    fn additional_data(&self) -> u32;
 }
 
 #[repr(C, packed)]
@@ -126,6 +111,7 @@ impl Display for StreamId {
     }
 }
 
+/*
 #[derive(Error, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum StreamReaderError {
     #[error("stream {stream_id} timed out while waiting for {expected:?} chunk")]
@@ -143,4 +129,12 @@ pub enum StreamReaderError {
 
     #[error("stream {stream_id} is already closed")]
     StreamAlreadyClosed { stream_id: StreamId },
+}
+*/
+#[derive(Debug, Clone, Copy)]
+pub struct Header {
+    pub dst: SubscriberId,
+    pub protocol: ProtocolId,
+    pub src: SubscriberId,
+    pub kind: u8,
 }

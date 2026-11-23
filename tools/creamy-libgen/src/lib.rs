@@ -64,6 +64,11 @@ pub enum Target {
 
 pub type GenResult = anyhow::Result<()>;
 
+pub struct Message {
+    pub path: Path,
+    pub is_stream: bool,
+}
+
 pub trait CodeGenerator<'s> {
     //TODO: start/end namespace
     fn start_protocol(&mut self, protocol: &'s str, id: Option<u8>);
@@ -102,7 +107,7 @@ pub trait CodeGenerator<'s> {
     fn generate_dispatcher<P, M>(&mut self, protocols: P, messages: M)
     where
         P: Iterator<Item = Path>,
-        M: Iterator<Item = Path>;
+        M: Iterator<Item = Message>;
 
     fn generate_plugin_protocol_table(&mut self, pht: PerfectHashTable);
 
@@ -246,7 +251,7 @@ impl Codegen {
         manifest: &'s Manifest,
         library: &'s HashMap<String, SemanticModel>,
         target: Target,
-        message_paths: &mut Vec<Path>,
+        message_paths: &mut Vec<Message>,
         protocol_paths: &mut Vec<Path>,
         generator: &mut G,
     ) {
@@ -279,10 +284,16 @@ impl Codegen {
                     || (!protocol.provide() && dir == Direction::Outgoing);
 
                 if should_add {
-                    message_paths.push(Path::from_absolute(AbsolutePath::from_iter([
-                        name.as_str(),
-                        message_symbol.ident.resolve(model.pool()),
-                    ])));
+                    message_paths.push(Message {
+                        path: Path::from_absolute(AbsolutePath::from_iter([
+                            name.as_str(),
+                            message_symbol.ident.resolve(model.pool()),
+                        ])),
+                        is_stream: matches!(
+                            message_symbol.message_type,
+                            MessageSymbolType::Stream { .. }
+                        ),
+                    });
                 }
             }
 

@@ -4,7 +4,7 @@ use core::fmt::Arguments;
 use cbus_core::SubscriberId;
 use creamy_sdk::{
     stream::{StreamId, StreamWriter},
-    system::{Log, LogType, log::LogContent},
+    system::{LogType, log::Log},
 };
 
 use crate::get_outgoing;
@@ -21,7 +21,7 @@ pub fn send_log(string: Arguments, log_type: LogType) {
     } else {
         Box::from(string.to_string().as_bytes())
     };
-    stream.send(&LogContent::new(log_type, content));
+    stream.send(&Log::new(log_type, content));
 }
 
 #[macro_export]

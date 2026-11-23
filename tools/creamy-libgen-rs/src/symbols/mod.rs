@@ -17,7 +17,7 @@ pub use flags::generate_flags;
 use genco::{lang::rust::Tokens, quote};
 pub use message::generate_single_message;
 pub use object::{generate_lightweight_object, generate_object};
-pub use stream::generate_stream_message;
+pub use stream::generate_stream_module;
 pub use r#struct::generate_struct;
 
 use crate::{Args, path_to_string};
