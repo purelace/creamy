@@ -12,7 +12,7 @@ use crate::generated::{
     dispatcher::{Dispatcher, MessageHandler},
     system::{
         ConsumerAppeared, ConsumerDisappeared, LogType, ProtocolDeclared, ProtocolUndeclared,
-        StreamCancel, StreamKeepAlive, log::LogLightweight,
+        log::LogLightweight,
     },
 };
 
@@ -124,9 +124,6 @@ impl<const MS: usize> System<MS> {
 }
 
 impl<const MS: usize> MessageHandler for System<MS> {
-    fn handle_stream_cancel(&mut self, _: StreamCancel) {}
-    fn handle_stream_keep_alive(&mut self, _: StreamKeepAlive) {}
-
     fn handle_log(&mut self, message: &LogLightweight, header: Header) {
         let content = str::from_utf8(message.read_content()).unwrap();
         let target = self.names[header.src.as_usize() - Self::ARRAY_OFFSET]

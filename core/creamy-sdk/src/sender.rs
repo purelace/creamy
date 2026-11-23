@@ -74,7 +74,8 @@ impl Sender {
 
         for dst in slice {
             //TODO: dynamic stream id
-            let mut writer = StreamWriter::<C>::new(self.buffer.clone(), *dst, StreamId::new(10));
+            let mut writer =
+                StreamWriter::<C>::new(self.buffer.clone(), *dst, StreamId::try_new(10).unwrap());
             writer.send(content);
         }
 

@@ -4,7 +4,8 @@ use cbus_core::{SubscriberId, buffer::DynOutBuf};
 use creamy_binary::{ErrorType, Write};
 
 use super::{
-    MAX_STREAM_PAYLOAD, StreamId, StreamMessage, StreamType, message::UntypedStreamMessage,
+    ChunkType, MAX_STREAM_PAYLOAD, StreamId, StreamMessage,
+    message::{HandshakeStreamMessage, UntypedStreamMessage},
 };
 
 pub struct StreamWriter<W: StreamMessage> {
@@ -37,12 +38,23 @@ impl<W: StreamMessage> StreamWriter<W> {
         }
     }
 
+    fn send_handshake_message(&mut self, additional_size: u32) {
+        self.message.with_chunk_type(ChunkType::Handshake);
+        let message = HandshakeStreamMessage {
+            dst: self.message.dst,
+            protocol: self.message.protocol,
+            src: self.message.src,
+            kind: self.message.kind,
+            meta: self.message.meta,
+            timeout: 4,
+            additional_size,
+            data: [0; 20],
+        };
+        assert!(self.buffer.send(&message));
+    }
+
     pub fn send(&mut self, content: &W) {
-        self.message.with_discriminant(StreamType::Information);
-        let bytes = content.additional_data().to_ne_bytes();
-        let start = &mut self.message.data[..4];
-        start.copy_from_slice(&bytes);
-        self.send_message();
+        self.send_handshake_message(content.additional_data());
 
         content.write_ne(self).unwrap();
         self.flush_packet();
@@ -76,7 +88,7 @@ impl<W: StreamMessage> StreamWriter<W> {
 
 impl<W: StreamMessage> Write for StreamWriter<W> {
     fn write(&mut self, buf: &[u8]) -> Result<usize, Self::Error> {
-        self.message.with_discriminant(StreamType::Chunk);
+        self.message.with_chunk_type(ChunkType::Chunk);
         for &byte in buf {
             self.message.data[self.bytes_written] = byte;
             self.bytes_written += 1;

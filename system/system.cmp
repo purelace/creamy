@@ -42,16 +42,6 @@ message[O] ConsumerDisappeared {
     consumer_id: u8,
 }
 
-message[D] StreamKeepAlive {
-    stream_kind: u8,
-    stream_id: u8,
-}
-
-message[D] StreamCancel {
-    stream_kind: u8,
-    stream_id: u8,
-}
-
 enum[u8] LogType {
     Debug   = 0,
     Info    = 1,
@@ -63,9 +53,3 @@ stream[I] Log {
     kind: LogType,
     content: Array<u8>,
 }
-
-//u8, u16, u32, u64, u128,
-//i8, i16, i32, i64, i128,
-//f32, f64,
-//char, achar, bool,
-//Array<T>, [T; N],

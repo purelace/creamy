@@ -10,12 +10,13 @@ use creamy_sdk::{
 use crate::get_outgoing;
 
 const SYSTEM: SubscriberId = SubscriberId::new_u8(1).unwrap();
+const ID: StreamId = StreamId::try_new(0).unwrap();
 
 pub fn send_log(string: Arguments, log_type: LogType) {
     // TODO: use const
     // TODO: fix allocations
     // TODO: implement dynamic stream id
-    let mut stream = StreamWriter::<Log>::new(get_outgoing(), SYSTEM, StreamId::new(0));
+    let mut stream = StreamWriter::<Log>::new(get_outgoing(), SYSTEM, ID);
     let content = if let Some(string) = string.as_str() {
         Box::from(string.as_bytes())
     } else {

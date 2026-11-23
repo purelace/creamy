@@ -11,7 +11,7 @@ use crate::{
     api::{DispatchDelegate, Plugin},
     generated::{
         dispatcher::{Dispatcher, MessageHandler},
-        system::{ConsumerAppeared, ConsumerDisappeared, StreamCancel, StreamKeepAlive},
+        system::{ConsumerAppeared, ConsumerDisappeared},
     },
     message::UntypedMessage,
     system::{ProtocolDeclared, ProtocolUndeclared},
@@ -226,10 +226,6 @@ impl<P: Plugin> MessageHandler for PluginState<P> {
     fn handle_consumer_disappeared(&mut self, message: ConsumerDisappeared) {
         self.table.remove(message.protocol_id, message.consumer_id);
     }
-
-    fn handle_stream_keep_alive(&mut self, _: StreamKeepAlive) {}
-
-    fn handle_stream_cancel(&mut self, _: StreamCancel) {}
 
     fn handle_unknown_message(&mut self, dispatch_value: u32, message: UntypedMessage) {
         self.delegate

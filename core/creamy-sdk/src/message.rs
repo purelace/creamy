@@ -8,7 +8,3 @@ pub trait Message: TypedMessage {
     const PROTOCOL: ProtocolId;
     const KIND: u8;
 }
-
-pub trait MessageContent {
-    type Message: Message;
-}
