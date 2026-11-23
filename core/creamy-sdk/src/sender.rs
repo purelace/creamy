@@ -2,8 +2,8 @@ use cbus_core::buffer::DynOutBuf;
 
 use crate::{
     message::Message,
-    state::Table,
     stream::{StreamId, StreamMessage, StreamWriter},
+    table::Table,
 };
 
 pub struct Sender {

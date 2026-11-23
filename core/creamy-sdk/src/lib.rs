@@ -16,6 +16,7 @@ pub mod message;
 mod sender;
 pub mod state;
 pub mod stream;
+mod table;
 
 pub mod binary {
     pub use creamy_binary::*;
