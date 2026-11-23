@@ -6,6 +6,7 @@ use crate::{Args, RustGen};
 
 pub fn generate_code(
     project_root: impl AsRef<std::path::Path>,
+    file_name: Option<&str>,
     outdir: impl AsRef<std::path::Path>,
     args: Args,
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -20,7 +21,7 @@ pub fn generate_code(
     library.load_all(&protocols)?;
 
     let mut outdir = outdir.as_ref().to_owned();
-    outdir.push(library.manifest().name());
+    outdir.push(file_name.unwrap_or_else(|| library.manifest().name()));
     outdir.set_extension("rs");
 
     let mut codegen = Codegen::new(library, args.target);

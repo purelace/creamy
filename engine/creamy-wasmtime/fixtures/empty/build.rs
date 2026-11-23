@@ -5,5 +5,5 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     };
 
-    generate_code("./", outdir, Args::plugin())
+    generate_code("./", None, outdir, Args::plugin())
 }
