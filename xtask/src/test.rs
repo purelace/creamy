@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::Context;
 use cargo_metadata::MetadataCommand;
@@ -18,6 +18,48 @@ struct Project {
 
 struct Projects {
     inner: Vec<Project>,
+}
+
+fn clean_output_directory(output: &Path) -> anyhow::Result<()> {
+    if output.exists() {
+        for entry in std::fs::read_dir(output)? {
+            let path = entry?.path();
+            if path.extension().is_some_and(|ext| ext == "cmy") {
+                std::fs::remove_file(path)?;
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn rename_output_files(output: &Path) -> anyhow::Result<()> {
+    for entry in std::fs::read_dir(output)? {
+        let path = entry?.path();
+        if path.extension().is_some_and(|ext| ext == "wasm") {
+            std::fs::rename(&path, path.with_extension("cmy"))?;
+        }
+    }
+
+    Ok(())
+}
+
+fn build_fixtures(sh: &Shell, fixtures: &Fixtures) -> anyhow::Result<()> {
+    let output = &fixtures.output;
+    clean_output_directory(output)?;
+
+    for fixture in &fixtures.inner {
+        sh.change_dir(fixture);
+        cmd!(
+            sh,
+            "cargo +nightly build --target wasm32-unknown-unknown --release --artifact-dir {output} -Z unstable-options"
+        )
+        .run()?;
+    }
+
+    rename_output_files(output)?;
+
+    Ok(())
 }
 
 fn collect_projects() -> anyhow::Result<Projects> {
@@ -75,15 +117,7 @@ pub fn run_all_tests() -> anyhow::Result<()> {
 
     for project in inner {
         if let Some(fixtures) = project.fixtures.as_ref() {
-            for fixture in &fixtures.inner {
-                sh.change_dir(fixture);
-                let output = &fixtures.output;
-                cmd!(
-                    sh,
-                    "cargo +nightly build --target wasm32-unknown-unknown --release --artifact-dir {output} -Z unstable-options"
-                )
-                .run()?;
-            }
+            build_fixtures(&sh, fixtures)?;
         }
     }
 
@@ -108,15 +142,7 @@ pub fn run_project_tests(project_name: &str) -> anyhow::Result<()> {
     let sh = Shell::new()?;
 
     if let Some(fixtures) = project.fixtures.as_ref() {
-        for fixture in &fixtures.inner {
-            sh.change_dir(fixture);
-            let output = &fixtures.output;
-            cmd!(
-                sh,
-                "cargo +nightly build --target wasm32-unknown-unknown --release --artifact-dir {output} -Z unstable-options"
-            )
-            .run()?;
-        }
+        build_fixtures(&sh, fixtures)?;
     }
 
     sh.change_dir(project.root);
