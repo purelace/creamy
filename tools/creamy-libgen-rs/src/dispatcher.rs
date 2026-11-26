@@ -64,10 +64,10 @@ where
             let path = Path::Absolute { components };
             let path = &path_to_string(&path);
 
-            let typed_pool = &format!("{pool}<{path}>");
+            let typed_pool = &format!("{pool}<{path}View>");
             fields.push(quote!(pool$index: $typed_pool,));
 
-            let typed_pool = &format!("{pool}::<{path}>");
+            let typed_pool = &format!("{pool}::<{path}View>");
             fields_default.push(quote!(pool$index: $typed_pool::default(),));
 
             let header = &args.stream_header_path();

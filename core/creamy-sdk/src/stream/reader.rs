@@ -4,7 +4,7 @@ use core::marker::PhantomData;
 use cbus_core::message::cast_message_ref;
 
 use super::{
-    ChunkType, MAX_STREAM_PAYLOAD, StreamMessage,
+    ChunkType, MAX_STREAM_PAYLOAD,
     message::{HandshakeStreamMessage, UntypedStreamMessage},
 };
 use crate::stream::StreamContentView;
@@ -31,12 +31,12 @@ enum ReaderState {
     Closed,
 }
 
-pub struct StreamReader<W: StreamMessage> {
-    _phantom: PhantomData<W>,
+pub struct StreamReader<S: StreamContentView> {
+    _phantom: PhantomData<S>,
     state: ReaderState,
 }
 
-impl<W: StreamMessage> Default for StreamReader<W> {
+impl<S: StreamContentView> Default for StreamReader<S> {
     fn default() -> Self {
         Self {
             _phantom: PhantomData,
@@ -45,18 +45,18 @@ impl<W: StreamMessage> Default for StreamReader<W> {
     }
 }
 
-impl<W: StreamMessage> StreamReader<W> {
+impl<S: StreamContentView> StreamReader<S> {
     pub fn accept_message(
         &mut self,
         message: &UntypedStreamMessage,
-    ) -> Option<Result<Converter<W>, ReaderError>> {
+    ) -> Option<Result<Converter<S>, ReaderError>> {
         match &mut self.state {
             ReaderState::WaitHandshake => {
                 match message.chunk_type() {
                     ChunkType::Handshake => {
                         let message: &HandshakeStreamMessage = cast_message_ref(message);
 
-                        let mut capacity = size_of::<W::View>() + message.additional_size as usize;
+                        let mut capacity = size_of::<S>() + message.additional_size as usize;
                         capacity += (capacity % MAX_STREAM_PAYLOAD) % capacity;
 
                         self.state = ReaderState::WaitChunks {
@@ -84,7 +84,7 @@ impl<W: StreamMessage> StreamReader<W> {
                         buffer.extend_from_slice(slice);
 
                         //TODO: possible overflow
-                        let expected_size = size_of::<W::View>() + *additional;
+                        let expected_size = size_of::<S>() + *additional;
                         if buffer.len() >= expected_size {
                             let buffer = core::mem::take(buffer).into_boxed_slice();
                             self.state = ReaderState::Finished;
@@ -111,13 +111,13 @@ impl<W: StreamMessage> StreamReader<W> {
 }
 
 #[derive(Debug)]
-pub struct Converter<W: StreamMessage> {
+pub struct Converter<S: StreamContentView> {
     buffer: Box<[u8]>,
-    _phantom: PhantomData<W>,
+    _phantom: PhantomData<S>,
 }
 
-impl<W: StreamMessage> Converter<W> {
-    pub fn read(&self) -> &W::View {
-        unsafe { W::View::new(&self.buffer) }
+impl<S: StreamContentView> Converter<S> {
+    pub fn read(&self) -> &S {
+        unsafe { S::new(&self.buffer) }
     }
 }

@@ -1,22 +1,22 @@
 use alloc::vec::Vec;
 
 use super::{
-    ReaderError, StreamMessage,
+    ReaderError, StreamContentView,
     message::UntypedStreamMessage,
     reader::{Converter, StreamReader},
 };
 
-pub struct StreamPool<S: StreamMessage> {
+pub struct StreamPool<S: StreamContentView> {
     inner: Vec<(u8, StreamReader<S>)>,
 }
 
-impl<S: StreamMessage> Default for StreamPool<S> {
+impl<S: StreamContentView> Default for StreamPool<S> {
     fn default() -> Self {
         Self { inner: Vec::new() }
     }
 }
 
-impl<S: StreamMessage> StreamPool<S> {
+impl<S: StreamContentView> StreamPool<S> {
     pub fn accept_message(
         &mut self,
         message: &UntypedStreamMessage,
