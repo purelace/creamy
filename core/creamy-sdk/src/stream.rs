@@ -29,7 +29,7 @@ pub trait StreamContentView: Sized {
     ///
     /// This method **is not intended for manual invocation** by end-users. Safety is
     /// guaranteed exclusively for code generated automatically.
-    unsafe fn new(data: &mut [u8]) -> &Self;
+    unsafe fn new(data: &[u8]) -> &Self;
 }
 
 pub trait StreamMessage: BinaryWriter {

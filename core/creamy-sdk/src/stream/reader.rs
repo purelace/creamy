@@ -117,7 +117,7 @@ pub struct Converter<W: StreamMessage> {
 }
 
 impl<W: StreamMessage> Converter<W> {
-    pub fn read(&mut self) -> &W::View {
-        unsafe { W::View::new(&mut self.buffer) }
+    pub fn read(&self) -> &W::View {
+        unsafe { W::View::new(&self.buffer) }
     }
 }

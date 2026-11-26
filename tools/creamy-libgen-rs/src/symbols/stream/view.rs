@@ -114,12 +114,10 @@ where
         }
 
         impl $trait_path for $name {
-            unsafe fn new(data: &mut [u8]) -> &Self {
-                const SIZE: usize = core::mem::size_of::<$name>();
-
+            unsafe fn new(data: &[u8]) -> &Self {
+                debug_assert!(data.len() >= size_of::<$name>());
                 unsafe {
-                    let main_slice = &mut *(&mut data[0] as *mut u8 as *mut [u8; SIZE]);
-                    core::mem::transmute::<&mut [u8; SIZE], &mut Self>(main_slice)
+                    &*(&raw const data[0]).cast::<Self>()
                 }
             }
         }
