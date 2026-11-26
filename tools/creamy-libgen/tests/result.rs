@@ -5,9 +5,7 @@ use std::{borrow::Cow, fs::File, io::Write};
 use creamy_libgen::{
     AbsolutePath, Message,
     prelude::*,
-    proxy::{
-        EnrichedLightweightObjectSymbol, EnrichedMessageSymbol, EnrichedObjectSymbol, MessageType,
-    },
+    proxy::{EnrichedMessageSymbol, EnrichedObjectSymbol, EnrichedObjectViewSymbol, MessageType},
 };
 use creamy_xmlc::symbols::{FieldMetadata, Number};
 use pretty_assertions::assert_eq;
@@ -96,7 +94,7 @@ where
     let MessageType::Stream {
         _phantom,
         content,
-        lightweight,
+        view,
         ..
     } = symbol.message_type
     else {
@@ -163,10 +161,8 @@ where
         ]
     );
 
-    let xd = lightweight.fields.collect::<Vec<_>>();
     assert_eq!(
-        xd,
-        //lightweight.fields.collect::<Vec<_>>(),
+        view.fields.collect::<Vec<_>>(),
         [
             EnrichedFieldSymbol {
                 name: "level".into(),
@@ -189,10 +185,7 @@ where
             EnrichedFieldSymbol {
                 name: "content".into(),
                 kind: EnrichedFieldType::Type {
-                    name: Path::from_absolute(AbsolutePath::from_iter([
-                        "system",
-                        "StringLightweight"
-                    ]))
+                    name: Path::from_absolute(AbsolutePath::from_iter(["system", "StringView"]))
                 },
                 metadata: FieldMetadata {
                     padding: false,
@@ -423,7 +416,7 @@ impl<'s> CodeGenerator<'s> for Mock {
         );
     }
 
-    fn generate_lightweight_object<I>(&mut self, symbol: EnrichedLightweightObjectSymbol<'s, I>)
+    fn generate_object_view<I>(&mut self, symbol: EnrichedObjectViewSymbol<'s, I>)
     where
         I: SymbolIterator<EnrichedFieldSymbol<'s>>,
     {

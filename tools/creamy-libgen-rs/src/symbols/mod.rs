@@ -16,7 +16,7 @@ pub use r#enum::generate_enum;
 pub use flags::generate_flags;
 use genco::{lang::rust::Tokens, quote};
 pub use message::generate_single_message;
-pub use object::{generate_lightweight_object, generate_object};
+pub use object::{generate_object, generate_object_view};
 pub use stream::generate_stream_module;
 pub use r#struct::generate_struct;
 
@@ -36,7 +36,7 @@ fn field_entry(name: &str, kind: &str, is_padding: bool) -> Tokens {
     }
 }
 
-fn generate_lightweight_fields<'s, I: SymbolIterator<EnrichedFieldSymbol<'s>>>(
+fn generate_view_fields<'s, I: SymbolIterator<EnrichedFieldSymbol<'s>>>(
     args: &Args,
     iter: I,
 ) -> Tokens {

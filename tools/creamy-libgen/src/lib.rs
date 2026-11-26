@@ -45,10 +45,10 @@ use self::{
     api::LinkSections,
     proxy::{
         BitsetValueList, EnrichedBitsetSymbol, EnrichedBitsetValueSymbol, EnrichedEnumSymbol,
-        EnrichedFieldSymbol, EnrichedFlagsSymbol, EnrichedLayoutEntry,
-        EnrichedLightweightObjectSymbol, EnrichedLightweightStream, EnrichedMessageSymbol,
-        EnrichedObjectSymbol, EnrichedSerializationLayout, EnrichedStructSymbol,
-        EnrichedVariantSymbol, FieldList, FlagUnderlyingType, MessageType, OptionList,
+        EnrichedFieldSymbol, EnrichedFlagsSymbol, EnrichedLayoutEntry, EnrichedMessageSymbol,
+        EnrichedObjectSymbol, EnrichedObjectViewSymbol, EnrichedSerializationLayout,
+        EnrichedStreamView, EnrichedStructSymbol, EnrichedVariantSymbol, FieldList,
+        FlagUnderlyingType, MessageType, OptionList,
     },
 };
 
@@ -94,7 +94,7 @@ pub trait CodeGenerator<'s> {
     where
         I: SymbolIterator<EnrichedFieldSymbol<'s>>;
 
-    fn generate_lightweight_object<I>(&mut self, symbol: EnrichedLightweightObjectSymbol<'s, I>)
+    fn generate_object_view<I>(&mut self, symbol: EnrichedObjectViewSymbol<'s, I>)
     where
         I: SymbolIterator<EnrichedFieldSymbol<'s>>;
 
@@ -412,8 +412,8 @@ impl Codegen {
                     };
                     generator.generate_object(symbol);
                 }
-                Type::LightweightObject(s) => {
-                    let symbol = EnrichedLightweightObjectSymbol {
+                Type::ObjectView(s) => {
+                    let symbol = EnrichedObjectViewSymbol {
                         name: s.ident.resolve(model.pool()),
                         fields: FieldList::new(
                             module_path.clone(),
@@ -422,7 +422,7 @@ impl Codegen {
                             s.fields.iter().copied(),
                         ),
                     };
-                    generator.generate_lightweight_object(symbol);
+                    generator.generate_object_view(symbol);
                 }
             }
         }
@@ -450,7 +450,7 @@ impl Codegen {
                 MessageSymbolType::Stream {
                     serialization_layout,
                     content,
-                    lightweight,
+                    view,
                     metadata,
                 } => {
                     let items = serialization_layout
@@ -480,13 +480,13 @@ impl Codegen {
                             model.table(),
                             content.iter().copied(),
                         ),
-                        lightweight: EnrichedLightweightStream {
-                            name: lightweight.ident.resolve(model.pool()),
+                        view: EnrichedStreamView {
+                            name: view.ident.resolve(model.pool()),
                             fields: FieldList::new(
                                 module_path.clone(),
                                 model.pool(),
                                 model.table(),
-                                lightweight.fields.iter().copied(),
+                                view.fields.iter().copied(),
                             ),
                         },
                         metadata: *metadata,

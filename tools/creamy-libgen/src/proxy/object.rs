@@ -13,7 +13,7 @@ where
 }
 
 #[derive(Clone)]
-pub struct EnrichedLightweightObjectSymbol<'s, I>
+pub struct EnrichedObjectViewSymbol<'s, I>
 where
     I: Iterator<Item = EnrichedFieldSymbol<'s>>,
 {

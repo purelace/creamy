@@ -95,8 +95,8 @@ impl Args {
         format!("{}::stream::Array", self.creamy_sdk_path)
     }
 
-    pub(crate) fn stream_lightweight_content_path(&self) -> String {
-        format!("{}::stream::StreamLightweightContent", self.creamy_sdk_path)
+    pub(crate) fn stream_content_view_path(&self) -> String {
+        format!("{}::stream::StreamContentView", self.creamy_sdk_path)
     }
 
     pub(crate) fn binary_writer_trait_path(&self) -> String {

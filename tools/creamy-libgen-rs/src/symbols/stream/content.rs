@@ -101,7 +101,7 @@ where
         impl $stream_message_trait for $name {
             const PROTOCOL: $protocol_id = $protocol_id::new_u8($protocol).unwrap();
             const KIND: u8 = $kind;
-            type Lightweight = $(name)Lightweight;
+            type View = $(name)View;
 
             fn additional_data(&self) -> u32 {
                 $additional_data

@@ -1,5 +1,5 @@
 mod content;
-mod lightweight;
+mod view;
 mod writer;
 
 use creamy_libgen::{
@@ -9,7 +9,7 @@ use creamy_libgen::{
 use genco::{lang::rust::Tokens, quote};
 use heck::ToSnakeCase;
 
-use self::{content::generate_stream_content, lightweight::generate_lightweight_content};
+use self::{content::generate_stream_content, view::generate_view_content};
 use crate::Args;
 
 pub fn generate_stream_module<'s, F, C>(
@@ -23,7 +23,7 @@ where
     let MessageType::Stream {
         serialization_layout,
         content,
-        lightweight,
+        view,
         ..
     } = symbol.message_type
     else {
@@ -32,7 +32,7 @@ where
 
     let n = symbol.name;
     let mn = symbol.name.to_snake_case();
-    let lightweight = generate_lightweight_content(args, n, content.clone(), lightweight);
+    let view = generate_view_content(args, n, content.clone(), view);
     let content = generate_stream_content(
         args,
         symbol.name,
@@ -45,10 +45,8 @@ where
     quote! {
         pub mod $mn {
             extern crate alloc;
-
             $content
-
-            $lightweight
+            $view
         }
     }
 }

@@ -18,7 +18,7 @@ pub struct EnrichedSerializationLayout<'s> {
     pub items: Vec<EnrichedLayoutEntry<'s>>,
 }
 
-pub struct EnrichedLightweightStream<'s, I>
+pub struct EnrichedStreamView<'s, I>
 where
     I: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
@@ -35,7 +35,7 @@ where
         _phantom: PhantomData<&'s str>,
         serialization_layout: EnrichedSerializationLayout<'s>,
         content: C,
-        lightweight: EnrichedLightweightStream<'s, C>,
+        view: EnrichedStreamView<'s, C>,
         metadata: StreamMetadata,
     },
 }

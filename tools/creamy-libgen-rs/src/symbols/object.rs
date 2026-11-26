@@ -1,26 +1,20 @@
 use creamy_libgen::{
     SymbolIterator,
     proxy::{
-        EnrichedFieldSymbol, EnrichedFieldType, EnrichedLightweightObjectSymbol,
-        EnrichedObjectSymbol,
+        EnrichedFieldSymbol, EnrichedFieldType, EnrichedObjectSymbol, EnrichedObjectViewSymbol,
     },
 };
 use genco::{lang::rust::Tokens, quote};
 
 use super::field_entry;
-use crate::{
-    args::Args, derive::generate_derive, path_to_string, symbols::generate_lightweight_fields,
-};
+use crate::{args::Args, derive::generate_derive, path_to_string, symbols::generate_view_fields};
 
-pub fn generate_lightweight_object<'s, I>(
-    args: &Args,
-    symbol: EnrichedLightweightObjectSymbol<'s, I>,
-) -> Tokens
+pub fn generate_object_view<'s, I>(args: &Args, symbol: EnrichedObjectViewSymbol<'s, I>) -> Tokens
 where
     I: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
     let name = symbol.name;
-    let fields = generate_lightweight_fields(args, symbol.fields);
+    let fields = generate_view_fields(args, symbol.fields);
     quote! {
         #[repr(C)]
         pub struct $(name) {

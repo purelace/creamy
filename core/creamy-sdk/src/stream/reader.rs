@@ -4,9 +4,10 @@ use core::marker::PhantomData;
 use cbus_core::message::cast_message_ref;
 
 use super::{
-    ChunkType, MAX_STREAM_PAYLOAD, StreamLightweightContent, StreamMessage,
+    ChunkType, MAX_STREAM_PAYLOAD, StreamMessage,
     message::{HandshakeStreamMessage, UntypedStreamMessage},
 };
+use crate::stream::StreamContentView;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ReaderError {
@@ -55,8 +56,7 @@ impl<W: StreamMessage> StreamReader<W> {
                     ChunkType::Handshake => {
                         let message: &HandshakeStreamMessage = cast_message_ref(message);
 
-                        let mut capacity =
-                            size_of::<W::Lightweight>() + message.additional_size as usize;
+                        let mut capacity = size_of::<W::View>() + message.additional_size as usize;
                         capacity += (capacity % MAX_STREAM_PAYLOAD) % capacity;
 
                         self.state = ReaderState::WaitChunks {
@@ -84,7 +84,7 @@ impl<W: StreamMessage> StreamReader<W> {
                         buffer.extend_from_slice(slice);
 
                         //TODO: possible overflow
-                        let expected_size = size_of::<W::Lightweight>() + *additional;
+                        let expected_size = size_of::<W::View>() + *additional;
                         if buffer.len() >= expected_size {
                             let buffer = core::mem::take(buffer).into_boxed_slice();
                             self.state = ReaderState::Finished;
@@ -117,7 +117,7 @@ pub struct Converter<W: StreamMessage> {
 }
 
 impl<W: StreamMessage> Converter<W> {
-    pub fn read(&mut self) -> &W::Lightweight {
-        unsafe { W::Lightweight::new(&mut self.buffer) }
+    pub fn read(&mut self) -> &W::View {
+        unsafe { W::View::new(&mut self.buffer) }
     }
 }

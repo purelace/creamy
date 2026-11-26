@@ -22,7 +22,7 @@ impl Array {
     }
 }
 
-pub trait StreamLightweightContent: Sized {
+pub trait StreamContentView: Sized {
     /// Creates a reference to `Self` by casting a raw byte slice to the target type.
     ///
     /// # Safety
@@ -36,7 +36,7 @@ pub trait StreamMessage: BinaryWriter {
     const PROTOCOL: ProtocolId;
     const KIND: u8;
 
-    type Lightweight: StreamLightweightContent;
+    type View: StreamContentView;
 
     /// Returns the size of additional data in `bytes`.
     fn additional_data(&self) -> u32;

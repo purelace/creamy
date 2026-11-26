@@ -1,11 +1,11 @@
 use creamy_libgen::{
     SymbolIterator,
     prelude::SpecialType,
-    proxy::{EnrichedFieldSymbol, EnrichedFieldType, EnrichedLightweightStream},
+    proxy::{EnrichedFieldSymbol, EnrichedFieldType, EnrichedStreamView},
 };
 use genco::{lang::rust::Tokens, quote};
 
-use crate::{Args, path_to_string, symbols::generate_lightweight_fields};
+use crate::{Args, path_to_string, symbols::generate_view_fields};
 
 fn generate_getters<'s, I>(fields: I) -> Tokens
 where
@@ -86,19 +86,19 @@ where
     }
 }
 
-pub fn generate_lightweight_content<'s, I>(
+pub fn generate_view_content<'s, I>(
     args: &Args,
     target: &str,
     content_fields: I,
-    symbol: EnrichedLightweightStream<'s, I>,
+    symbol: EnrichedStreamView<'s, I>,
 ) -> Tokens
 where
     I: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
-    let trait_path = args.stream_lightweight_content_path();
+    let trait_path = args.stream_content_view_path();
 
     let name = symbol.name;
-    let fields = generate_lightweight_fields(args, symbol.fields.clone());
+    let fields = generate_view_fields(args, symbol.fields.clone());
     let getters = generate_getters(content_fields);
     let to_original = generate_to_original_function(target, symbol.fields);
     quote! {

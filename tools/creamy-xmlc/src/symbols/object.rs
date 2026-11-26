@@ -12,11 +12,11 @@ pub struct ObjectSymbol {
     pub ident: StringId,
     pub metadata: ObjectMetadata,
     pub fields: Box<[FieldSymbol]>,
-    pub lightweight: TypeId,
+    pub view: TypeId,
 }
 
 #[derive(Debug)]
-pub struct LightweightObjectSymbol {
+pub struct ObjectViewSymbol {
     pub ident: StringId,
     pub fields: Box<[FieldSymbol]>,
 }

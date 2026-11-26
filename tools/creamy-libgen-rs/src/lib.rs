@@ -22,9 +22,7 @@ use std::{
 pub use args::Args;
 use creamy_libgen::{
     prelude::*,
-    proxy::{
-        EnrichedLightweightObjectSymbol, EnrichedMessageSymbol, EnrichedObjectSymbol, MessageType,
-    },
+    proxy::{EnrichedMessageSymbol, EnrichedObjectSymbol, EnrichedObjectViewSymbol, MessageType},
 };
 use genco::{lang::rust::Tokens, quote, tokens::quoted};
 pub use libgen::Target;
@@ -158,11 +156,11 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
         self.push_tokens(symbols::generate_struct(&self.args, symbol));
     }
 
-    fn generate_lightweight_object<I>(&mut self, symbol: EnrichedLightweightObjectSymbol<'s, I>)
+    fn generate_object_view<I>(&mut self, symbol: EnrichedObjectViewSymbol<'s, I>)
     where
         I: SymbolIterator<EnrichedFieldSymbol<'s>>,
     {
-        self.push_tokens(symbols::generate_lightweight_object(&self.args, symbol));
+        self.push_tokens(symbols::generate_object_view(&self.args, symbol));
     }
 
     fn generate_object<I>(&mut self, symbol: EnrichedObjectSymbol<'s, I>)

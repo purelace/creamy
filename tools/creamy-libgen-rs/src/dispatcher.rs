@@ -73,7 +73,7 @@ where
             let header = &args.stream_header_path();
 
             trait_functions.push(quote! {
-                fn handle_$postfix(&mut self, message: &$(path)Lightweight, header: $header);
+                fn handle_$postfix(&mut self, message: &$(path)View, header: $header);
             });
 
             match_branches.push(quote! {

@@ -31,11 +31,11 @@ use crate::{
     symbols::{
         ApiStatus, ArraySymbol, BitsetSymbol, BitsetValueSymbol, EnumSymbol, F32_ID, F64_ID,
         FieldMetadata, FieldSymbol, FieldType, FlagsSymbol, HeapArraySymbol, I8_ID, I16_ID, I32_ID,
-        I64_ID, I128_ID, LayoutEntry, LightweightObjectSymbol, LightweightStream, MessageSymbol,
-        MessageSymbolType, Number, ObjectMetadata, ObjectSymbol, PrimitiveRepr,
-        SerializationLayout, SpecialType, StreamMetadata, StructSymbol, T_I8_ID, T_I16_ID,
-        T_I32_ID, T_I64_ID, T_I128_ID, T_U8_ID, T_U16_ID, T_U32_ID, T_U64_ID, T_U128_ID, Type,
-        U8_ID, U16_ID, U32_ID, U64_ID, U128_ID, VariantSymbol, get_builtin_type_name,
+        I64_ID, I128_ID, LayoutEntry, MessageSymbol, MessageSymbolType, Number, ObjectMetadata,
+        ObjectSymbol, ObjectViewSymbol, PrimitiveRepr, SerializationLayout, SpecialType,
+        StreamMetadata, StreamView, StructSymbol, T_I8_ID, T_I16_ID, T_I32_ID, T_I64_ID, T_I128_ID,
+        T_U8_ID, T_U16_ID, T_U32_ID, T_U64_ID, T_U128_ID, Type, U8_ID, U16_ID, U32_ID, U64_ID,
+        U128_ID, VariantSymbol, get_builtin_type_name,
     },
     table::{FinishedSymbolTable, SymbolTable, TypeId, TypeMeta},
     tokenizer::Span,
@@ -562,12 +562,12 @@ fn collect_object_metadata(
     metadata
 }
 
-fn prepare_fields_for_lightweight_object(context: &Context, fields: &mut [FieldSymbol]) {
+fn prepare_fields_for_object_view(context: &Context, fields: &mut [FieldSymbol]) {
     for field in fields {
         field.kind = match field.kind {
             t @ FieldType::Type(id) => {
                 if let Type::Object(s) = context.table.get_type(id) {
-                    FieldType::Type(s.lightweight)
+                    FieldType::Type(s.view)
                 } else {
                     t
                 }
@@ -578,22 +578,22 @@ fn prepare_fields_for_lightweight_object(context: &Context, fields: &mut [FieldS
     }
 }
 
-fn create_lightweight_object(context: &mut Context, node: &ObjectNode) -> TypeId {
+fn create_object_view(context: &mut Context, node: &ObjectNode) -> TypeId {
     let mut fields = resolve_fields(context, &[], &node.fields, None, true);
-    prepare_fields_for_lightweight_object(context, &mut fields);
+    prepare_fields_for_object_view(context, &mut fields);
 
     let meta = get_meta(None, &fields).or_recover(&mut context.diag);
     context.table.register_type(
         meta,
-        Type::LightweightObject(LightweightObjectSymbol {
-            ident: format!("{}Lightweight", node.ident.value).intern(&mut context.pool),
+        Type::ObjectView(ObjectViewSymbol {
+            ident: format!("{}View", node.ident.value).intern(&mut context.pool),
             fields,
         }),
     )
 }
 
 fn resolve_object(context: &mut Context, node: &ObjectNode) {
-    let lightweight = create_lightweight_object(context, node);
+    let view = create_object_view(context, node);
     let fields = resolve_fields(context, &[], &node.fields, None, true);
     let fields = create_original_fields(&fields);
     let metadata = collect_object_metadata(context, &fields, &node.attributes);
@@ -602,12 +602,10 @@ fn resolve_object(context: &mut Context, node: &ObjectNode) {
         ident: node.ident.value.intern(&mut context.pool),
         metadata,
         fields,
-        lightweight,
+        view,
     };
 
-    context
-        .table
-        .register_type(lightweight.meta(), Type::Object(s));
+    context.table.register_type(view.meta(), Type::Object(s));
 }
 
 fn resolve_message_modififer(diag: &mut Diagnostics, modifier: &ModifierNode) -> Direction {
@@ -705,18 +703,18 @@ fn collect_stream_metadata(
     metadata
 }
 
-fn create_original_fields(lightweight_content: &[FieldSymbol]) -> Box<[FieldSymbol]> {
-    let mut original_content = lightweight_content.to_vec();
+fn create_original_fields(view_content: &[FieldSymbol]) -> Box<[FieldSymbol]> {
+    let mut original_content = view_content.to_vec();
     original_content.retain(|f| !f.metadata.padding);
     original_content.into_boxed_slice()
 }
 
-fn create_lightweight_stream(context: &mut Context, node: &MessageNode) -> LightweightStream {
+fn create_stream_view(context: &mut Context, node: &MessageNode) -> StreamView {
     let mut fields = resolve_fields(context, &[], &node.fields, None, true);
-    prepare_fields_for_lightweight_object(context, &mut fields);
+    prepare_fields_for_object_view(context, &mut fields);
 
-    LightweightStream {
-        ident: format!("{}Lightweight", node.ident.value).intern(&mut context.pool),
+    StreamView {
+        ident: format!("{}View", node.ident.value).intern(&mut context.pool),
         fields,
     }
 }
@@ -746,7 +744,7 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
             }
         }
         MessageNodeType::Stream => {
-            let lightweight = create_lightweight_stream(context, node);
+            let view = create_stream_view(context, node);
 
             let basic_fields = stream_message_fields(context);
             let fields = resolve_fields(context, &[], &node.fields, None, true);
@@ -763,7 +761,7 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
                 message_type: MessageSymbolType::Stream {
                     serialization_layout: layout,
                     content,
-                    lightweight,
+                    view,
                     metadata,
                 },
             }

@@ -33,18 +33,18 @@ fn object_layout() {
 
     let original = object.fields.clone().to_vec();
 
-    let Type::LightweightObject(s) = protocol.table().get_type(object.lightweight) else {
+    let Type::ObjectView(s) = protocol.table().get_type(object.view) else {
         panic!("invalid type");
     };
 
-    let lightweight = s.fields.clone().to_vec();
+    let view = s.fields.clone().to_vec();
 
     assert_eq!(original.len(), 2);
     assert!(!original[0].metadata.padding);
     assert!(!original[1].metadata.padding);
 
-    assert_eq!(lightweight.len(), 3);
-    assert!(!lightweight[0].metadata.padding);
-    assert!(lightweight[1].metadata.padding);
-    assert!(!lightweight[2].metadata.padding);
+    assert_eq!(view.len(), 3);
+    assert!(!view[0].metadata.padding);
+    assert!(view[1].metadata.padding);
+    assert!(!view[2].metadata.padding);
 }
