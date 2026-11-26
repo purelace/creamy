@@ -2,7 +2,7 @@
 
 use std::num::NonZeroU8;
 
-use creamy::{define_engine, sdk::SubscriberId};
+use creamy::{Unused, define_engine, sdk::SubscriberId};
 use creamy_wasmtime::{
     WTRuntime,
     loader::{Loader, config::LoaderConfig},
@@ -16,7 +16,7 @@ define_engine! {
     max_subscribers: 32,
 }
 
-fn init_engine() -> anyhow::Result<PluginEngine<WTRuntime, ()>> {
+fn init_engine() -> anyhow::Result<PluginEngine<WTRuntime, Unused>> {
     const HEAP_SIZE: u32 = 67_108_864;
     let cfg = LoaderConfig {
         plugin_directory: "$CREAMY_TEST_PLUGIN_DIR".into(),

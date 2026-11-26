@@ -2,7 +2,10 @@
 
 include!(concat!(env!("OUT_DIR"), "/ping.rs"));
 
-use creamy_sdk::{Sender, api::Plugin};
+use creamy_sdk::{
+    Sender,
+    api::{Panic, Plugin},
+};
 use creamy_sdk_wasm::{declare_plugin, error, info, warn};
 
 use self::generated::{
@@ -13,18 +16,23 @@ use self::generated::{
 declare_plugin!(PingPlugin);
 
 struct PingPlugin {
-    sender: Sender,
+    sender: Sender<Panic>,
 }
 
 impl Plugin for PingPlugin {
     type CustomData = ();
     type Delegate = Dispatcher<Self>;
+    type OnOverflow = Panic;
 
-    fn init(sender: Sender, _: Self::CustomData) -> Option<Self> {
+    fn init(sender: Sender<Panic>, _: Self::CustomData) -> Option<Self> {
         info!("Hello, World!");
         warn!("Дарова, заебал!");
         error!("Как дела?");
         Some(Self { sender })
+    }
+
+    fn sender(&mut self) -> &mut Sender<Self::OnOverflow> {
+        &mut self.sender
     }
 
     fn notify(&mut self) {

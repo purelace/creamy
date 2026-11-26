@@ -3,7 +3,7 @@ use alloc::boxed::Box;
 use creamy_engine_core::bus::core::{SubscriberId, buffer::DynOutBuf};
 use creamy_sdk::{
     ProtocolId, Sender,
-    api::Plugin,
+    api::{Panic, Plugin},
     stream::{Header, ReaderError},
 };
 use smol_str::SmolStr;
@@ -17,16 +17,19 @@ use crate::generated::{
 };
 
 pub struct System<const MS: usize> {
+    // TODO: Maybe don't using it?
     out: DynOutBuf,
     names: Box<[Option<SmolStr>; MS]>,
     plugins: u8,
+    sender: Sender<Panic>,
 }
 
 impl<const MS: usize> Plugin for System<MS> {
     type CustomData = DynOutBuf;
     type Delegate = Dispatcher<Self>;
+    type OnOverflow = Panic;
 
-    fn init(_: Sender, out: Self::CustomData) -> Option<Self> {
+    fn init(sender: Sender<Self::OnOverflow>, out: Self::CustomData) -> Option<Self> {
         let mut buffer: Box<[Option<SmolStr>; MS]> = unsafe { Box::new_zeroed().assume_init() };
         buffer.fill(None);
 
@@ -34,7 +37,12 @@ impl<const MS: usize> Plugin for System<MS> {
             out,
             names: buffer,
             plugins: 1, // System plugin itself
+            sender,
         })
+    }
+
+    fn sender(&mut self) -> &mut Sender<Self::OnOverflow> {
+        &mut self.sender
     }
 }
 

@@ -50,7 +50,8 @@ impl<P: Plugin> PluginState<P> {
     pub fn new(inc: DynIncBuf, out: DynOutBuf, data: P::CustomData) -> Option<Self> {
         let table = Box::new(Table::EMPTY);
         let ptr = core::ptr::from_ref(table.as_ref());
-        let sender = Sender::new(out, ptr);
+        let handler = P::OnOverflow::default();
+        let sender = Sender::new(out, ptr, handler);
 
         let plugin = P::init(sender, data)?;
         Some(Self {
@@ -63,6 +64,7 @@ impl<P: Plugin> PluginState<P> {
 
     pub fn notify(&mut self) {
         const HEADER_MASK: u32 = 0x00_FF_00_FF;
+        self.plugin.sender().flush();
         while let Some(message) = self.inc.pop() {
             let dispatch_value = {
                 let message: &UntypedMessage = &message;

@@ -1,3 +1,4 @@
+#![cfg_attr(coverage_nightly, feature(coverage_attribute))]
 #![no_std]
 
 extern crate alloc;
@@ -11,7 +12,10 @@ mod plugin;
 mod registry;
 mod scanner;
 mod system;
+mod unused;
 mod utils;
+
+pub use unused::Unused;
 
 pub mod core {
     pub use creamy_engine_core::*;

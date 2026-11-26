@@ -1,24 +1,32 @@
-use cbus_core::buffer::DynOutBuf;
+use cbus_core::{buffer::DynOutBuf, message::cast_message};
 
 use crate::{
+    api::OverflowHandler,
     message::Message,
     stream::{StreamId, StreamMessage, StreamWriter},
     table::Table,
 };
 
-pub struct Sender {
+pub struct Sender<H: OverflowHandler> {
     buffer: DynOutBuf,
     table: *const Table,
+    handler: H,
 }
 
-impl Sender {
-    pub(crate) const fn new(buffer: DynOutBuf, table: *const Table) -> Self {
-        Self { buffer, table }
+impl<H: OverflowHandler> Sender<H> {
+    pub(crate) const fn new(buffer: DynOutBuf, table: *const Table, handler: H) -> Self {
+        Self {
+            buffer,
+            table,
+            handler,
+        }
     }
 
-    /// # Returns
-    /// Returns `false` if the buffer is full or a destination point is not set
-    pub fn send<T: Message>(&mut self, mut message: T) -> bool {
+    pub(crate) fn flush(&mut self) {
+        self.handler.flush(&mut self.buffer);
+    }
+
+    pub fn send<T: Message>(&mut self, mut message: T) {
         cfg_select! {
             debug_assertions => {
                 #[allow(clippy::missing_panics_doc)]
@@ -33,16 +41,15 @@ impl Sender {
             }
         }
         let slice = table.get(T::PROTOCOL);
-        let mut success = !slice.is_empty();
         for dst in slice {
             message.with_dst(*dst);
             message.with_protocol(T::PROTOCOL);
             message.with_kind(T::KIND);
 
-            success &= self.buffer.send(&message);
+            if !self.buffer.send(&message) {
+                self.handler.handle(cast_message(message));
+            }
         }
-
-        success
     }
 
     #[must_use]

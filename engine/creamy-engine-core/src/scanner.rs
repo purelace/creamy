@@ -39,19 +39,3 @@ pub trait ApiScanner {
         experimental_symbol: &str,
     ) -> ProtocolApi;
 }
-
-impl ApiScanner for () {
-    fn scan_manifest(&mut self, _: &str) -> Option<&[u8]> {
-        None
-    }
-
-    fn scan_api(&mut self, _: &str, _: &str, _: &str, _: &str, _: &str) -> ProtocolApi {
-        ProtocolApi {
-            name: None,
-            contract: None,
-            stable: None,
-            extension: None,
-            experimental: None,
-        }
-    }
-}

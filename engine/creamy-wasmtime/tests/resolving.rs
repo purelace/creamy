@@ -3,6 +3,7 @@ mod general;
 
 use std::num::NonZeroU8;
 
+use creamy::Unused;
 use creamy_wasmtime::WTRuntime;
 
 use self::general::{PluginEngine, TestContext, fixtures_path, init_engine};
@@ -15,7 +16,7 @@ fn read_plugin(plugin: &str) -> anyhow::Result<Box<[u8]>> {
     Ok(plugin)
 }
 
-fn load_and_wait(engine: &mut PluginEngine<WTRuntime, ()>, plugin: &str) -> anyhow::Result<()> {
+fn load_and_wait(engine: &mut PluginEngine<WTRuntime, Unused>, plugin: &str) -> anyhow::Result<()> {
     engine.runtime_mut().load_manually(read_plugin(plugin)?);
     engine.tick(ROUNDTRIP);
     println!("Loaded plugins: {}", engine.loaded_plugins());

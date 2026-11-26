@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use anyhow::Context;
-use creamy::define_engine;
+use creamy::{Unused, define_engine};
 use creamy_wasmtime::{
     WTRuntime,
     loader::{Loader, config::LoaderConfig},
@@ -16,7 +16,7 @@ define_engine! {
     max_subscribers: 32,
 }
 
-pub async fn init_engine() -> anyhow::Result<PluginEngine<WTRuntime, ()>> {
+pub async fn init_engine() -> anyhow::Result<PluginEngine<WTRuntime, Unused>> {
     const HEAP_SIZE: u32 = 67_108_864;
     let loader = Loader::new(
         LoaderConfig {
