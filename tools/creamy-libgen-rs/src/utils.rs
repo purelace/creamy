@@ -19,12 +19,12 @@ pub fn generate_message_const_block(
         #[doc(hidden)]
         pub const DISPATCH_VALUE: u32 = $dispatch_value;
         pub const PREPARED: Self = {
-            let mut bytes = [0u8; core::mem::size_of::<Self>()];
+            let mut bytes = [0u8; size_of::<Self>()];
             bytes[0] = 1;
             bytes[1] = 1;
             bytes[2] = 1;
             bytes[3] = 1;
-            let mut value = unsafe { core::mem::transmute::<[u8; core::mem::size_of::<Self>()], Self>(bytes) };
+            let mut value = unsafe { core::mem::transmute::<[u8; size_of::<Self>()], Self>(bytes) };
             value.protocol = $protocol_id::new_u8($protocol).unwrap();
             value.kind = $kind;
             value

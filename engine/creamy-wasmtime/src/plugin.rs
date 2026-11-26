@@ -182,7 +182,7 @@ impl<const M: usize> Module<M> for WasmPlugin {
                 .unwrap();
 
             let offset = ptr.get(&mut self.store).i32().unwrap() as usize;
-            let expected_bytes_len = size as usize * core::mem::size_of::<u64>();
+            let expected_bytes_len = size as usize * size_of::<u64>();
             (size, offset..offset + expected_bytes_len)
         };
 
