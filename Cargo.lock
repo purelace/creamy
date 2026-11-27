@@ -362,7 +362,6 @@ name = "cbus"
 version = "0.1.0"
 dependencies = [
  "as-guard",
- "bitflags 2.13.2",
  "cbus-core",
  "criterion",
  "idmint",
@@ -796,7 +795,6 @@ dependencies = [
 name = "creamy"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "creamy-binary",
  "creamy-engine-core",
  "creamy-libgen-rs",
@@ -808,7 +806,6 @@ dependencies = [
  "rustc-hash",
  "smol_str",
  "thiserror 2.0.21",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -845,7 +842,6 @@ dependencies = [
  "clap",
  "clap_complete",
  "console",
- "creamy-binary",
  "creamy-template",
  "creamy-xmlc",
  "fs-err",
@@ -853,7 +849,6 @@ dependencies = [
  "ptree",
  "rustyline",
  "serde",
- "tempfile",
  "toml 1.2.3+spec-1.1.0",
 ]
 
@@ -862,7 +857,6 @@ name = "creamy-engine-core"
 version = "0.1.0"
 dependencies = [
  "cbus",
- "creamy-binary",
  "creamy-manifest",
 ]
 
@@ -922,10 +916,8 @@ name = "creamy-sdk-wasm"
 version = "0.1.0"
 dependencies = [
  "cbus-core",
- "creamy-binary",
  "creamy-sdk",
  "rlsf",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -965,7 +957,6 @@ dependencies = [
  "creamy-binary",
  "hashbrown 0.17.2",
  "miette",
- "owo-colors",
  "petgraph 0.8.3",
  "pretty_assertions",
  "semver",

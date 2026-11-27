@@ -8,7 +8,6 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-creamy-binary = { path = "../../core/creamy-binary", features = ["std"] }
 creamy-xmlc.workspace = true
 
 creamy-template.workspace = true
@@ -23,7 +22,6 @@ console = "0.16.6"
 
 [dev-dependencies]
 assert_cmd = "2.2.2"
-tempfile.workspace = true
 predicates = "3.1.4"
 
 [build-dependencies]

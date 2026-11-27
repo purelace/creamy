@@ -19,9 +19,5 @@ hashbrown = "0.17.2"
 heapless = "0.9.4"
 idmint = "0.2.2"
 
-[dev-dependencies]
-anyhow.workspace = true
-tracing-subscriber.workspace = true
-
 [build-dependencies]
 creamy-libgen-rs.workspace = true

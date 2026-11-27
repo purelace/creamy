@@ -11,8 +11,6 @@ workspace = true
 crate-type = ["rlib"]
 
 [dependencies]
-creamy-binary = { path = "../creamy-binary" }
 creamy-sdk.workspace = true
 cbus-core.workspace = true
-thiserror.workspace = true
 rlsf = "0.2.3"

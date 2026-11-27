@@ -249,10 +249,8 @@ name = "creamy-sdk-wasm"
 version = "0.1.0"
 dependencies = [
  "cbus-core",
- "creamy-binary",
  "creamy-sdk",
  "rlsf",
- "thiserror",
 ]
 
 [[package]]
@@ -263,7 +261,6 @@ dependencies = [
  "creamy-binary",
  "hashbrown 0.17.2",
  "miette",
- "owo-colors",
  "petgraph",
  "semver",
  "smol_str",

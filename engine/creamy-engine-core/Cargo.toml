@@ -8,6 +8,5 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-creamy-binary.path = "../../core/creamy-binary"
 creamy-manifest.workspace = true
 cbus.workspace = true
