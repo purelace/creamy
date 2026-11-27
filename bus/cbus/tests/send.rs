@@ -126,32 +126,32 @@ impl<const A: usize> Subscriber for TestSender<A> {
 
 subscribers! {
     TSubs1,
-    Sender => TestSender::<1>,
-    Listener => TestListener::<1>,
+    Sender => TestSender<1>,
+    Listener => TestListener<1>,
 }
 
 subscribers! {
     TSubs13,
-    Sender => TestSender::<13>,
-    Listener => TestListener::<13>,
+    Sender => TestSender<13>,
+    Listener => TestListener<13>,
 }
 
 subscribers! {
     TSubs100,
-    Sender => TestSender::<100>,
-    Listener => TestListener::<100>,
+    Sender => TestSender<100>,
+    Listener => TestListener<100>,
 }
 
 subscribers! {
     TSubs1000,
-    Sender => TestSender::<1000>,
-    Listener => TestListener::<1000>,
+    Sender => TestSender<1000>,
+    Listener => TestListener<1000>,
 }
 
 subscribers! {
     TSubs10000,
-    Sender => TestSender::<10000>,
-    Listener => TestListener::<10000>,
+    Sender => TestSender<10000>,
+    Listener => TestListener<10000>,
 }
 
 #[test]

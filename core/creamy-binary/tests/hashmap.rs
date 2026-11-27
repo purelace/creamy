@@ -27,7 +27,7 @@ struct Maps {
 fn serialization() -> Result<(), Box<dyn core::error::Error>> {
     let maps = Maps {
         std_map: map! {
-            std::collections::HashMap::<String, i8>,
+            std::collections::HashMap<String, i8>,
             [String::new(), 0],
             ["positive_max".into(), i8::MAX],
             ["negative_min".into(), i8::MIN],
@@ -38,7 +38,7 @@ fn serialization() -> Result<(), Box<dyn core::error::Error>> {
         },
 
         hashbrown_map: map! {
-            hashbrown::HashMap::<String, i64>,
+            hashbrown::HashMap<String, i64>,
             ["String".into(), 1],
             ["zero".into(), 0],
             ["huge_positive".into(), i64::MAX],
