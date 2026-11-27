@@ -313,7 +313,7 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
     fn flush(&mut self) -> GenResult {
         assert_eq!(self.modules.len(), 1);
         if let Some(global_module) = self.modules.pop() {
-            let content = global_module.into_tokens().to_string().unwrap();
+            let content = global_module.into_tokens().to_string()?;
             self.writer.write_all(content.as_bytes())?;
             self.writer.flush()?;
             Ok(())
