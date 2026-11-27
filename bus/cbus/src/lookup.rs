@@ -40,7 +40,7 @@ impl<const MG: usize, const MS: usize> LookupTable<MG, MS> {
         }
     }
 
-    fn set_values(&mut self, id: usize, data: SubscriberLookupData) {
+    const fn set_values(&mut self, id: usize, data: SubscriberLookupData) {
         let slice = id * MG;
         let src_index = slice + data.consumer_protocol_id as usize;
         self.input[src_index] = data.provider_protocol_id;
