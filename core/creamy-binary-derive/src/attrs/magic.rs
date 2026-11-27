@@ -13,7 +13,7 @@ fn parse_magic_bytes(attr: &Attribute) -> syn::Result<Vec<u8>> {
     match expr {
         // Формат: Байтовый строковый литерал (b"WIN!" или br#"WIN!"#)
         Expr::Lit(syn::ExprLit {
-            lit: syn::Lit::ByteStr(lit_byte_str),
+            lit: Lit::ByteStr(lit_byte_str),
             ..
         }) => {
             // .value() для байтовых строк возвращает Vec<u8>,

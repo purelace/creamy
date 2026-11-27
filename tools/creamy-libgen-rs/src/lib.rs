@@ -181,8 +181,8 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
 
     fn generate_dispatcher<P, M>(&mut self, protocols: P, messages: M)
     where
-        P: Iterator<Item = ::creamy_libgen::Path>,
-        M: Iterator<Item = ::creamy_libgen::Message>,
+        P: Iterator<Item = Path>,
+        M: Iterator<Item = creamy_libgen::Message>,
     {
         let tokens = dispatcher::generate_dispatcher(&self.args, protocols, messages);
         self.push_tokens(tokens);

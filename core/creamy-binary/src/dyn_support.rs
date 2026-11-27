@@ -100,7 +100,7 @@ impl<'a> DynWriter<'a> {
     }
 }
 
-impl embedded_io::ErrorType for DynWriter<'_> {
+impl ErrorType for DynWriter<'_> {
     type Error = DynError;
 }
 

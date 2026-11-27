@@ -30,7 +30,7 @@ impl WTRuntime {
     ///
     /// # Errors
     ///
-    /// See [`wasmtime::engine::Engine::new()`].
+    /// See [`Engine::new()`].
     pub fn new(heap_size: u32, loader: Loader) -> Result<Self, RuntimeError> {
         Ok(Self {
             heap_size,

@@ -389,7 +389,7 @@ impl<'s> CodeGenerator<'s> for Mock {
             [EnrichedFieldSymbol {
                 name: "value".into(),
                 kind: EnrichedFieldType::Type {
-                    name: creamy_libgen::Path::from_global("u64")
+                    name: Path::from_global("u64")
                 },
                 metadata: FieldMetadata::default(),
             }]

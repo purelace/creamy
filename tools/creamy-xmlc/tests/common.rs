@@ -7,7 +7,7 @@ use creamy_xmlc::{
 use miette::SourceSpan;
 
 pub fn compile(content: &str) -> Result<SemanticModel, Vec<ProtocolError>> {
-    match creamy_xmlc::SemanticModel::compile(content) {
+    match SemanticModel::compile(content) {
         Ok(value) => Ok(value),
         Err(err) => Err(err.into_inner()),
     }

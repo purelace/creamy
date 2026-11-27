@@ -45,7 +45,7 @@ impl<const M: usize> OutBuf<M> {
     where
         T: TypedMessage,
         I: IntoIterator<Item = T>,
-        <I as core::iter::IntoIterator>::IntoIter: core::iter::DoubleEndedIterator,
+        <I as IntoIterator>::IntoIter: DoubleEndedIterator,
     {
         let iter = iter.into_iter();
 
@@ -82,7 +82,7 @@ impl<const M: usize> OutBuf<M> {
         T: TypedMessage,
         I: IntoIterator<Item = T>,
         I::IntoIter: ExactSizeIterator,
-        <I as core::iter::IntoIterator>::IntoIter: core::iter::DoubleEndedIterator,
+        <I as IntoIterator>::IntoIter: DoubleEndedIterator,
     {
         let iter = iter.into_iter();
         let count = iter.len();
@@ -213,7 +213,7 @@ impl DynOutBuf {
     where
         T: TypedMessage,
         I: IntoIterator<Item = T>,
-        <I as core::iter::IntoIterator>::IntoIter: core::iter::DoubleEndedIterator,
+        <I as IntoIterator>::IntoIter: DoubleEndedIterator,
     {
         let iter = iter.into_iter();
 
@@ -247,7 +247,7 @@ impl DynOutBuf {
         T: TypedMessage,
         I: IntoIterator<Item = T>,
         I::IntoIter: ExactSizeIterator,
-        <I as core::iter::IntoIterator>::IntoIter: core::iter::DoubleEndedIterator,
+        <I as IntoIterator>::IntoIter: DoubleEndedIterator,
     {
         let iter = iter.into_iter();
         let count = iter.len();

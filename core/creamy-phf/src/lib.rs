@@ -10,7 +10,7 @@ use core::hash::{BuildHasher, Hasher};
 pub fn get_hash(seed: u64, value: &[u8]) -> u64 {
     let builder = wyhash::WyHasherBuilder::new(seed);
     let mut hasher = builder.build_hasher();
-    core::hash::Hasher::write(&mut hasher, value);
+    Hasher::write(&mut hasher, value);
     hasher.finish()
 }
 

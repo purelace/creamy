@@ -17,7 +17,7 @@ impl BinaryWriter for SmolStr {
 impl BinaryReader for SmolStr {
     fn read<R: embedded_io::Read, E: crate::Endianness>(
         reader: &mut R,
-    ) -> Result<Self, crate::ReadError<R::Error>> {
+    ) -> Result<Self, ReadError<R::Error>> {
         let len = u32::read::<R, E>(reader)?;
         let mut temp = SmallVec::<[u8; 22]>::with_capacity(len as usize);
         for _ in 0..len {

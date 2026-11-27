@@ -1,7 +1,5 @@
 use creamy_binary::BinWrite;
 
-use self::Align::{B1, B2, B4, B8, B16};
-
 /// # Available values:
 /// * 0 `[000]` - 1 byte,
 /// * 1 `[001]` - 2 bytes,
@@ -22,22 +20,22 @@ impl Align {
     #[must_use]
     pub const fn size(self) -> u64 {
         match self {
-            Align::B1 => 1,
-            Align::B2 => 2,
-            Align::B4 => 4,
-            Align::B8 => 8,
-            Align::B16 => 16,
+            Self::B1 => 1,
+            Self::B2 => 2,
+            Self::B4 => 4,
+            Self::B8 => 8,
+            Self::B16 => 16,
         }
     }
 
     #[must_use]
     pub const fn new(value: u64) -> Option<Self> {
         match value {
-            1 => Some(B1),
-            2 => Some(B2),
-            4 => Some(B4),
-            8 => Some(B8),
-            16 => Some(B16),
+            1 => Some(Self::B1),
+            2 => Some(Self::B2),
+            4 => Some(Self::B4),
+            8 => Some(Self::B8),
+            16 => Some(Self::B16),
             _ => None,
         }
     }
