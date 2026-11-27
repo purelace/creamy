@@ -287,7 +287,7 @@ mod tests {
     fn shared_ref_in_vec() {
         let mut i = 0;
         let vec = core::iter::repeat_with(|| {
-            assert!(i != 12, "zaebal");
+            assert_ne!(i, 12, "zaebal");
             i += 1;
             SharedBuf::<1024>::new()
         })

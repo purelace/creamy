@@ -120,7 +120,7 @@ struct Sender {
 
 impl Subscriber for Sender {
     fn notify(&mut self) {
-        assert!(self.inc.count() == 0, "{:#?}", { self.inc.pop_all() });
+        assert_eq!(self.inc.count(), 0, "{:#?}", { self.inc.pop_all() });
     }
 }
 

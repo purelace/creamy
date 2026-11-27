@@ -43,7 +43,7 @@ struct Fuzzer {
 
 impl Subscriber for Fuzzer {
     fn notify(&mut self) {
-        assert!(self.inc.count() == 0, "{:#?}", { self.inc.pop_all() });
+        assert_eq!(self.inc.count(), 0, "{:#?}", { self.inc.pop_all() });
     }
 }
 

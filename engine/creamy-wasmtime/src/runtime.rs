@@ -85,7 +85,7 @@ impl<const M: usize> Runtime<M> for WTRuntime {
 
         let init_func = instance.get_typed_func::<u32, u32>(&mut store, "internal__init_plugin")?;
         let result = init_func.call(&mut store, self.heap_size)?;
-        assert!(result == 0, "plugin init error");
+        assert_eq!(result, 0, "plugin init error");
 
         let notify_func = instance.get_typed_func::<(), ()>(&mut store, "internal__notify")?;
 

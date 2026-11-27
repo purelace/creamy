@@ -46,7 +46,7 @@ impl Table {
 
     //TODO: represent dst and protocol as SubscriberId
     pub fn add(&mut self, protocol: u8, dst: u8) {
-        assert!(self.total != u8::MAX, "Table is full");
+        assert_ne!(self.total, u8::MAX, "Table is full");
 
         let protocol = protocol as usize;
 
