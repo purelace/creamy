@@ -28,21 +28,19 @@ impl<H: OverflowHandler> Sender<H> {
         self.handler.flush(&mut self.buffer);
     }
 
-    pub fn send<T: Message>(&mut self, mut message: T) {
+    #[inline(always)]
+    fn get_table<'a>(ptr: *const Table) -> &'a Table {
         cfg_select! {
-            debug_assertions => {
-                #[allow(clippy::missing_panics_doc)]
-                let table = unsafe {
-                    self.table
-                        .as_ref()
-                        .expect("cast pointer to shared reference bug")
-                };
-            }
-            _ => {
-                let table = unsafe { self.table.as_ref_unchecked() };
-            }
+            debug_assertions => {#[allow(clippy::missing_panics_doc)]
+            unsafe {
+                ptr.as_ref().expect("cast pointer to shared reference bug")
+            }}
+            _ => {unsafe { ptr.as_ref_unchecked() }}
         }
-        let slice = table.get(T::PROTOCOL);
+    }
+
+    pub fn send<T: Message>(&mut self, mut message: T) {
+        let slice = Self::get_table(self.table).get(T::PROTOCOL);
         for dst in slice {
             message.with_dst(*dst);
             message.with_protocol(T::PROTOCOL);
@@ -63,20 +61,7 @@ impl<H: OverflowHandler> Sender<H> {
     where
         C: StreamMessage,
     {
-        cfg_select! {
-            debug_assertions => {
-                #[allow(clippy::missing_panics_doc)]
-                let table = unsafe {
-                    self.table
-                        .as_ref()
-                        .expect("cast pointer to shared reference bug")
-                };
-            }
-            _ => {
-                let table = unsafe { self.table.as_ref_unchecked() };
-            }
-        }
-        let slice = table.get(C::PROTOCOL);
+        let slice = Self::get_table(self.table).get(C::PROTOCOL);
         if slice.is_empty() {
             return false;
         }
