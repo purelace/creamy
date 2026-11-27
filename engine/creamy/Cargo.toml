@@ -15,7 +15,7 @@ thiserror.workspace = true
 smol_str.workspace = true
 log.workspace = true
 rustc-hash = { version = "2.1.3", default-features = false}
-hashbrown = "0.17.1"
+hashbrown = "0.17.2"
 heapless = "0.9.4"
 idmint = "0.2.2"
 
