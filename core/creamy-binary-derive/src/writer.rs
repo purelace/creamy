@@ -1,4 +1,4 @@
-use quote::quote;
+use quote::{quote, ToTokens};
 use syn::{
     Data, DataEnum, DataStruct, DeriveInput, FieldsNamed, FieldsUnnamed, Index, spanned::Spanned,
 };
@@ -8,11 +8,12 @@ use crate::{
     utility::{Repr, TokenContext, collect_write_variants},
 };
 
-fn impl_writer_for_named_fields(
+fn writer_trait_impl(
     ctx: TokenContext,
-    fields: &FieldsNamed,
-) -> proc_macro::TokenStream {
-    let names = fields.named.iter().map(|field| field.ident.as_ref());
+    body: impl ToTokens,
+) -> proc_macro::TokenStream
+where
+{
     let TokenContext {
         name,
         impl_generics,
@@ -26,19 +27,25 @@ fn impl_writer_for_named_fields(
             fn write<W: creamy_binary::Write<Error: Send + Sync + 'static>, E: creamy_binary::Endianness>(&self, writer: &mut W)
                 -> Result<(), creamy_binary::WriteError<W::Error>> {
                 #magic
-                #(
-                    self.#names.write::<W, E>(writer)?;
-                )*
+                #body
 
                 Ok(())
             }
         }
     }
-    .into()
+        .into()
+}
+
+fn impl_writer_for_named_fields(
+    ctx: TokenContext,
+    fields: &FieldsNamed,
+) -> proc_macro::TokenStream {
+    let names = fields.named.iter().filter_map(|field| field.ident.as_ref());
+    writer_trait_impl(ctx, quote! {#(self.#names.write::<W, E>(writer)?;)*})
 }
 
 fn impl_writer_for_unnamed_fields(
-    base: TokenContext,
+    ctx: TokenContext,
     fields: &FieldsUnnamed,
 ) -> proc_macro::TokenStream {
     let names = fields
@@ -46,84 +53,30 @@ fn impl_writer_for_unnamed_fields(
         .iter()
         .enumerate()
         .map(|(i, _)| Index::from(i));
-
-    let TokenContext {
-        name,
-        impl_generics,
-        ty_generics,
-        where_clause,
-        magic,
-    } = base;
-
-    quote! {
-        impl #impl_generics creamy_binary::BinaryWriter for #name #ty_generics #where_clause {
-            fn write<W: creamy_binary::Write<Error: Send + Sync + 'static>, E: creamy_binary::Endianness>(&self, writer: &mut W)
-                -> Result<(), creamy_binary::WriteError<W::Error>> {
-                #magic
-                #(
-                    self.#names.write::<W, E>(writer)?;
-                )*
-
-                Ok(())
-            }
-        }
-    }
-    .into()
+    writer_trait_impl(ctx, quote! {#(self.#names.write::<W, E>(writer)?;)*})
 }
 
-fn impl_writer_for_unit(base: TokenContext) -> proc_macro::TokenStream {
-    let TokenContext {
-        name,
-        impl_generics,
-        ty_generics,
-        where_clause,
-        magic,
-    } = base;
-
-    quote! {
-        impl #impl_generics creamy_binary::BinaryWriter for #name #ty_generics #where_clause {
-            fn write<W: creamy_binary::Write<Error: Send + Sync + 'static>, E: creamy_binary::Endianness>(&self, writer: &mut W)
-                -> Result<(), creamy_binary::WriteError<W::Error>> {
-                #magic
-                Ok(())
-            }
-        }
-    }
-    .into()
+fn impl_writer_for_unit(ctx: TokenContext) -> proc_macro::TokenStream {
+    writer_trait_impl(ctx, quote!())
 }
 
-fn impl_writer_for_struct(base: TokenContext, s: &DataStruct) -> proc_macro::TokenStream {
+fn impl_writer_for_struct(ctx: TokenContext, s: &DataStruct) -> proc_macro::TokenStream {
     match &s.fields {
-        syn::Fields::Named(f) => impl_writer_for_named_fields(base, f),
-        syn::Fields::Unnamed(f) => impl_writer_for_unnamed_fields(base, f),
-        syn::Fields::Unit => impl_writer_for_unit(base),
+        syn::Fields::Named(f) => impl_writer_for_named_fields(ctx, f),
+        syn::Fields::Unnamed(f) => impl_writer_for_unnamed_fields(ctx, f),
+        syn::Fields::Unit => impl_writer_for_unit(ctx),
     }
 }
 
-fn impl_writer_for_enum(base: TokenContext, repr: Repr, s: &DataEnum) -> proc_macro::TokenStream {
+fn impl_writer_for_enum(ctx: TokenContext, repr: Repr, s: &DataEnum) -> proc_macro::TokenStream {
     let variants = collect_write_variants(repr, s);
-    let TokenContext {
-        name,
-        impl_generics,
-        ty_generics,
-        where_clause,
-        magic,
-    } = base;
-
-    quote! {
-        impl #impl_generics creamy_binary::BinaryWriter for #name #ty_generics #where_clause {
-            fn write<W: creamy_binary::Write<Error: Send + Sync + 'static>, E: creamy_binary::Endianness>(&self, writer: &mut W)
-                -> Result<(), creamy_binary::WriteError<W::Error>> {
-                    #magic
-                    match self {
-                        #(#variants)*
-                    }
-
-                    Ok(())
+    writer_trait_impl(ctx,
+        quote! {
+            match self {
+                #(#variants)*
             }
         }
-    }
-    .into()
+    )
 }
 
 pub fn generate_writer_impl(ast: &DeriveInput) -> proc_macro::TokenStream {
