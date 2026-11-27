@@ -14,7 +14,6 @@ pub struct StreamWriter<W: StreamMessage> {
     frame: u8,
     bytes_written: usize,
     _phantom: PhantomData<W>,
-    //id: StreamId,
 }
 
 impl<W: StreamMessage> ErrorType for StreamWriter<W> {

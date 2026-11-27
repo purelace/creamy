@@ -3,7 +3,7 @@ use cbus_core::{buffer::DynOutBuf, message::cast_message};
 use crate::{
     api::OverflowHandler,
     message::Message,
-    stream::{StreamId, StreamMessage, StreamWriter},
+    stream::{StreamIdPool, StreamMessage, StreamWriter},
     table::Table,
 };
 
@@ -11,14 +11,16 @@ pub struct Sender<H: OverflowHandler> {
     buffer: DynOutBuf,
     table: *const Table,
     handler: H,
+    pool: StreamIdPool,
 }
 
 impl<H: OverflowHandler> Sender<H> {
-    pub(crate) const fn new(buffer: DynOutBuf, table: *const Table, handler: H) -> Self {
+    pub(crate) fn new(buffer: DynOutBuf, table: *const Table, handler: H) -> Self {
         Self {
             buffer,
             table,
             handler,
+            pool: StreamIdPool::default(),
         }
     }
 
@@ -80,9 +82,11 @@ impl<H: OverflowHandler> Sender<H> {
         }
 
         for dst in slice {
-            //TODO: dynamic stream id
-            let mut writer =
-                StreamWriter::<C>::new(self.buffer.clone(), *dst, StreamId::try_new(10).unwrap());
+            let mut writer = StreamWriter::<C>::new(
+                self.buffer.clone(),
+                *dst,
+                self.pool.alloc_id(C::PROTOCOL, C::KIND),
+            );
             writer.send(content);
         }
 

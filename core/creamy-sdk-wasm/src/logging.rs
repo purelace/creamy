@@ -3,7 +3,7 @@ use core::fmt::Arguments;
 
 use cbus_core::SubscriberId;
 use creamy_sdk::{
-    stream::{StreamId, StreamWriter},
+    stream::StreamId,
     system::{LogType, log::Log},
 };
 
@@ -16,7 +16,7 @@ pub fn send_log(string: Arguments, log_type: LogType) {
     // TODO: use const
     // TODO: fix allocations
     // TODO: implement dynamic stream id
-    let mut stream = StreamWriter::<Log>::new(get_outgoing(), SYSTEM, ID);
+    let mut stream = creamy_sdk::stream::StreamWriter::<Log>::new(get_outgoing(), SYSTEM, ID);
     let content = if let Some(string) = string.as_str() {
         Box::from(string.as_bytes())
     } else {

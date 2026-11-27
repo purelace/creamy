@@ -3,6 +3,7 @@ mod pool;
 mod reader;
 mod writer;
 
+use alloc::vec::Vec;
 use core::fmt::Display;
 
 use cbus_core::{ProtocolId, SubscriberId};
@@ -113,4 +114,33 @@ pub struct Header {
     pub protocol: ProtocolId,
     pub src: SubscriberId,
     pub kind: u8,
+}
+
+// TODO: compile time map
+#[derive(Default)]
+pub struct StreamIdPool {
+    inner: Vec<(u16, u8)>,
+}
+
+impl StreamIdPool {
+    pub fn alloc_id(&mut self, protocol: ProtocolId, kind: u8) -> StreamId {
+        let key = (u16::from(protocol.as_u8()) << 8) & u16::from(kind);
+        let result = self.inner.binary_search_by_key(&key, |(k, _)| *k);
+
+        match result {
+            Ok(index) => {
+                let value = &mut self.inner[index].1;
+                if let Some(id) = StreamId::try_new(*value) {
+                    id
+                } else {
+                    *value = 0;
+                    StreamId(0)
+                }
+            }
+            Err(index) => {
+                self.inner.insert(index, (key, 0));
+                StreamId(0)
+            }
+        }
+    }
 }
