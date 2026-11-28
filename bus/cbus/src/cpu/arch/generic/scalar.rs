@@ -37,14 +37,7 @@ impl ScalarInstructionSet {
     #[inline(always)]
     pub fn send_to(read: &[UntypedMessage], write: &mut [UntypedMessage]) {
         let len = core::cmp::min(read.len(), write.len());
-        let read = &read[..len];
-        let write = &mut write[..len];
-
-        for i in 0..len {
-            unsafe {
-                *write.get_unchecked_mut(i) = *read.get_unchecked(i);
-            }
-        }
+        write[..len].clone_from_slice(&read[..len]);
     }
 
     #[inline(always)]
@@ -56,14 +49,9 @@ impl ScalarInstructionSet {
         write: &mut [UntypedMessage],
     ) {
         let len = core::cmp::min(read.len(), write.len());
-        let read = &read[..len];
-        let write = &mut write[..len];
-
-        for i in 0..len {
-            unsafe {
-                *write.get_unchecked_mut(i) = *read.get_unchecked(i);
-                Self::prepare_single_message(lut, range, src, write.get_unchecked_mut(i));
-            }
+        write[..len].clone_from_slice(&read[..len]);
+        for message in write {
+            Self::prepare_single_message(lut, range, src, message);
         }
     }
 }
@@ -117,17 +105,12 @@ where
         src: u8,
         chunk: &mut [UntypedMessage; 1],
     ) {
-        let message = &mut chunk[0];
-        Self::prepare_single_message(data.lookup_table, data.subscriber_range, src, message);
+        let mut message = chunk[0];
+        Self::prepare_single_message(data.lookup_table, data.subscriber_range, src, &mut message);
         let mut buffer = data.memory.get_mut_inc_buf(message.dst as usize);
 
-        let write_ptr = buffer.write_slice_mut(1).as_mut_ptr();
-        let read_ptr = core::ptr::from_ref(message);
-
-        // SAFETY: TODO
+        buffer.write_slice_mut(1)[0] = message;
         unsafe {
-            core::ptr::copy_nonoverlapping(read_ptr, write_ptr, 1);
-
             // Инкрементируем count если dst не равен 0
             // Это нужно чтобы все сообщения с dst == 0 отправлялись в мусорку (/dev/null)
             buffer.add_count(u32::from(message.dst != 0));
