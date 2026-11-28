@@ -1,5 +1,7 @@
 #![allow(unused)]
 
+use std::iter::Peekable;
+
 use crate::{
     Diagnostics,
     error::SyntaxError,
@@ -11,6 +13,20 @@ enum ControlFlow {
     Skip,
     Break,
     Return,
+}
+
+macro_rules! any {
+    ($($element:ident),* $(,)?) => {
+        &[$(
+            Token::$element(Span::default()),
+        )*]
+    };
+}
+
+#[derive(Debug)]
+pub enum Parsed<T: core::fmt::Debug> {
+    Ok(T),
+    Broken(Span),
 }
 
 #[derive(Debug)]
@@ -39,7 +55,7 @@ pub enum DefineValueNode<'src> {
 
 #[derive(Debug)]
 pub struct DirectiveNode<'src> {
-    pub ident: IdentifierNode<'src>,
+    pub ident: Parsed<IdentifierNode<'src>>,
     pub value: DefineValueNode<'src>,
 }
 
@@ -90,22 +106,22 @@ pub struct AttributeListNode<'src> {
 
 #[derive(Debug)]
 pub struct StaticArrayNode<'src> {
-    pub kind: IdentifierNode<'src>,
+    pub kind: Parsed<IdentifierNode<'src>>,
     pub size: NumberNode<'src>,
 }
 
 #[derive(Debug)]
 pub enum TypeRefNode<'src> {
-    Identifier(IdentifierNode<'src>),
+    Identifier(Parsed<IdentifierNode<'src>>),
     StaticArray(StaticArrayNode<'src>),
     DynamicArray(Box<TypeRefNode<'src>>),
 }
 
 impl<'src> TypeRefNode<'src> {
-    pub const fn ident(&self) -> &'src str {
+    pub const fn ident(&self) -> &Parsed<IdentifierNode<'src>> {
         match self {
-            TypeRefNode::Identifier(n) => n.value,
-            TypeRefNode::StaticArray(n) => n.kind.value,
+            TypeRefNode::Identifier(n) => n,
+            TypeRefNode::StaticArray(n) => &n.kind,
             TypeRefNode::DynamicArray(n) => n.ident(),
         }
     }
@@ -121,19 +137,19 @@ pub struct FieldNode<'src> {
 pub struct StructNode<'src> {
     pub documentation: DocumentationNode,
     pub attributes: Vec<AttributeListNode<'src>>,
-    pub ident: IdentifierNode<'src>,
+    pub ident: Parsed<IdentifierNode<'src>>,
     pub fields: Vec<FieldNode<'src>>,
 }
 
 #[derive(Debug)]
 pub struct VariantNode<'src> {
-    pub ident: IdentifierNode<'src>,
+    pub ident: Parsed<IdentifierNode<'src>>,
     pub value: NumberNode<'src>,
 }
 
 #[derive(Debug)]
 pub struct ModifierNode<'src> {
-    pub ident: IdentifierNode<'src>,
+    pub ident: Parsed<IdentifierNode<'src>>,
 }
 
 #[derive(Debug)]
@@ -141,7 +157,7 @@ pub struct EnumNode<'src> {
     pub documentation: DocumentationNode,
     pub attributes: Vec<AttributeListNode<'src>>,
     pub modifier: ModifierNode<'src>,
-    pub ident: IdentifierNode<'src>,
+    pub ident: Parsed<IdentifierNode<'src>>,
     pub variants: Vec<VariantNode<'src>>,
 }
 
@@ -154,13 +170,13 @@ pub struct OptionNode<'src> {
 pub struct FlagsNode<'src> {
     pub documentation: DocumentationNode,
     pub attributes: Vec<AttributeListNode<'src>>,
-    pub ident: IdentifierNode<'src>,
+    pub ident: Parsed<IdentifierNode<'src>>,
     pub options: Vec<OptionNode<'src>>,
 }
 
 #[derive(Debug)]
 pub struct BitsetValueTypeNode<'src> {
-    pub ident: IdentifierNode<'src>,
+    pub ident: Parsed<IdentifierNode<'src>>,
     pub width: NumberNode<'src>,
     pub span: Span,
 }
@@ -176,7 +192,7 @@ pub struct BitsetValueNode<'src> {
 pub struct BitsetNode<'src> {
     pub documentation: DocumentationNode,
     pub attributes: Vec<AttributeListNode<'src>>,
-    pub ident: IdentifierNode<'src>,
+    pub ident: Parsed<IdentifierNode<'src>>,
     pub values: Vec<BitsetValueNode<'src>>,
 }
 
@@ -184,7 +200,7 @@ pub struct BitsetNode<'src> {
 pub struct ObjectNode<'src> {
     pub documentation: DocumentationNode,
     pub attributes: Vec<AttributeListNode<'src>>,
-    pub ident: IdentifierNode<'src>,
+    pub ident: Parsed<IdentifierNode<'src>>,
     pub fields: Vec<FieldNode<'src>>,
 }
 
@@ -198,7 +214,7 @@ pub enum MessageNodeType {
 pub struct MessageNode<'src> {
     pub documentation: DocumentationNode,
     pub attributes: Vec<AttributeListNode<'src>>,
-    pub ident: IdentifierNode<'src>,
+    pub ident: Parsed<IdentifierNode<'src>>,
     pub modifier: ModifierNode<'src>,
     pub fields: Vec<FieldNode<'src>>,
     pub kind: MessageNodeType,
@@ -212,11 +228,11 @@ pub enum ComplexType<'src> {
 }
 
 impl ComplexType<'_> {
-    pub const fn ident(&self) -> &str {
+    pub const fn ident(&self) -> &Parsed<IdentifierNode<'_>> {
         match self {
-            ComplexType::Struct(n) => n.ident.value,
-            ComplexType::Object(n) => n.ident.value,
-            ComplexType::Message(n) => n.ident.value,
+            ComplexType::Struct(n) => &n.ident,
+            ComplexType::Object(n) => &n.ident,
+            ComplexType::Message(n) => &n.ident,
         }
     }
 
@@ -231,7 +247,7 @@ impl ComplexType<'_> {
 
 pub struct SyntaxTreeBuilder<'src> {
     source: &'src str,
-    tokenizer: Tokenizer<'src>,
+    tokenizer: Peekable<Tokenizer<'src>>,
     eof_reported: bool,
 }
 
@@ -239,7 +255,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
     pub fn new(source: &'src str) -> Self {
         Self {
             source,
-            tokenizer: Tokenizer::new(source),
+            tokenizer: Tokenizer::new(source).peekable(),
             eof_reported: false,
         }
     }
@@ -326,17 +342,24 @@ impl<'src> SyntaxTreeBuilder<'src> {
         &self.source[span.as_range()]
     }
 
-    fn consume_ident(&mut self, diag: &mut Diagnostics) -> IdentifierNode<'src> {
-        let token = self.tokenizer.next();
-        match token {
-            Some(Token::Ident(span)) => IdentifierNode {
+    fn consume_ident(&mut self) -> Result<IdentifierNode<'src>, Token> {
+        match self.tokenizer.next() {
+            Some(Token::Ident(span)) => Ok(IdentifierNode {
                 value: self.slice_for(span),
                 span,
-            },
-            Some(other) => {
-                todo!("report an unexpected token error and return broken node ({other:#?})");
-            }
+            }),
+            Some(other) => Err(other),
             None => todo!("end of file"),
+        }
+    }
+
+    fn consume_ident_or_skip_until(&mut self, slice: &[Token]) -> Parsed<IdentifierNode<'src>> {
+        match self.consume_ident() {
+            Ok(node) => Parsed::Ok(node),
+            Err(err) => match self.skip_until(slice) {
+                Some(token) => Parsed::Broken(Span::extend(err.span(), token.span())),
+                None => Parsed::Broken(err.span()),
+            },
         }
     }
 
@@ -359,7 +382,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
     fn parse_directive_node(&mut self, diag: &mut Diagnostics) -> DirectiveNode<'src> {
         DirectiveNode {
-            ident: self.consume_ident(diag),
+            ident: self.consume_ident_or_skip_until(any!(String, Number)),
             value: self.consume_define_value_node(diag),
         }
     }
@@ -372,14 +395,20 @@ impl<'src> SyntaxTreeBuilder<'src> {
         }
     }
 
-    fn consume_equals(&mut self, diag: &mut Diagnostics) -> bool {
+    fn consume_equals(&mut self, diag: &mut Diagnostics) -> Result<(), Token> {
         match self.tokenizer.next() {
-            Some(Token::Equals(_)) => true,
-            Some(other) => diag.report_err(SyntaxError::UnexpectedToken {
-                expected: "=",
-                span: other.span().into(),
-            }),
-            None => diag.report_err(SyntaxError::UnexpectedEOF),
+            Some(Token::Equals(_)) => Ok(()),
+            Some(other) => {
+                diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                    expected: "=",
+                    span: other.span().into(),
+                });
+                Err(other)
+            }
+            None => {
+                diag.report_err::<()>(SyntaxError::UnexpectedEOF);
+                Ok(()) //TODO: fix
+            }
         }
     }
 
@@ -393,6 +422,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
             span: ident_span,
         };
 
+        //TODO: fix
         self.consume_equals(diag);
 
         match self.tokenizer.next() {
@@ -576,7 +606,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
     ) -> FlagsNode<'src> {
-        let ident = self.consume_ident(diag);
+        let ident = self.consume_ident_or_skip_until(any!(LBrace));
         self.consume_lbrace(diag);
         let options = self.consume_option_list_node(diag);
 
@@ -607,7 +637,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
     fn consume_modifier(&mut self, diag: &mut Diagnostics) -> ModifierNode<'src> {
         self.consume_lbracket(diag);
         let node = ModifierNode {
-            ident: self.consume_ident(diag),
+            ident: self.consume_ident_or_skip_until(any!(RBracket)),
         };
         self.consume_rbracket(diag);
         node
@@ -625,9 +655,16 @@ impl<'src> SyntaxTreeBuilder<'src> {
     }
 
     fn skip_until(&mut self, slice: &[Token]) -> Option<Token> {
-        self.tokenizer
-            .by_ref()
-            .find(|token| slice.iter().any(|t| t.matches(token)))
+        let mut token = None;
+        while let Some(next_token) = self.tokenizer.peek() {
+            if slice.iter().any(|t| t.matches(next_token)) {
+                return token;
+            }
+
+            token = self.tokenizer.next();
+        }
+
+        token
     }
 
     fn report_eof(&mut self, diag: &mut Diagnostics) {
@@ -639,22 +676,46 @@ impl<'src> SyntaxTreeBuilder<'src> {
         diag.report_err::<()>(SyntaxError::UnexpectedEOF);
     }
 
-    fn consume_equals_or_skip(&mut self, diag: &mut Diagnostics) -> ControlFlow {
-        if self.consume_equals(diag) {
-            return ControlFlow::Continue;
-        }
+    fn consume_variant(&mut self, diag: &mut Diagnostics) -> VariantNode<'src> {
+        let ident = self.consume_ident_or_skip_until(any!(Equals));
+        let number = match self.consume_equals(diag) {
+            Ok(()) => self.consume_number(diag),
+            Err(token) => match token {
+                Token::Number(span) => NumberNode {
+                    value: self.slice_for(span),
+                    span,
+                },
+                err => {
+                    let span = match self.skip_until(any!(Number, Comma, RBrace)) {
+                        Some(token) => Span::extend(err.span(), token.span()),
+                        None => err.span(),
+                    };
 
-        match self.skip_until(&[
-            Token::RBrace(Span::default()),
-            Token::Comma(Span::default()),
-        ]) {
-            Some(Token::RBrace(_)) => ControlFlow::Break,
-            Some(Token::Comma(_)) => ControlFlow::Skip,
-            Some(_) => unreachable!(),
-            None => {
-                self.report_eof(diag);
-                ControlFlow::Return
-            }
+                    match self.tokenizer.peek() {
+                        Some(&Token::Number(span)) => {
+                            self.tokenizer.next();
+                            NumberNode {
+                                value: self.slice_for(span),
+                                span,
+                            }
+                        }
+                        Some(&Token::Comma(_) | &Token::RBrace(_)) => {
+                            //TODO
+                            NumberNode { value: "0", span }
+                        }
+                        None => {
+                            self.report_eof(diag);
+                            NumberNode { value: "0", span }
+                        }
+                        _ => unreachable!(),
+                    }
+                }
+            },
+        };
+
+        VariantNode {
+            ident,
+            value: number,
         }
     }
 
@@ -662,36 +723,20 @@ impl<'src> SyntaxTreeBuilder<'src> {
         let mut inner = Vec::new();
 
         loop {
+            if let Some(Token::RBrace(_)) = self.tokenizer.peek() {
+                self.tokenizer.next();
+                break;
+            }
+
+            let variant = self.consume_variant(diag);
+            inner.push(variant);
             match self.tokenizer.next() {
-                Some(Token::Ident(span)) => {
-                    let ident = IdentifierNode {
-                        value: self.slice_for(span),
-                        span,
-                    };
-
-                    match self.consume_equals_or_skip(diag) {
-                        ControlFlow::Continue => {}
-                        ControlFlow::Skip => continue,
-                        ControlFlow::Break => break,
-                        ControlFlow::Return => return inner,
-                    }
-
-                    let value = self.consume_number(diag);
-                    inner.push(VariantNode { ident, value });
-
-                    match self.tokenizer.next() {
-                        Some(Token::RBrace(_)) => break,
-                        Some(Token::Comma(_)) => {}
-                        Some(other) => todo!("other: {other:#?}"),
-                        None => todo!("end of file"),
-                    }
-                }
                 Some(Token::RBrace(_)) => break,
+                Some(Token::Comma(_)) => {}
                 Some(other) => todo!("other: {other:#?}"),
                 None => todo!("end of file"),
             }
         }
-
         inner
     }
 
@@ -702,7 +747,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         diag: &mut Diagnostics,
     ) -> EnumNode<'src> {
         let modifier = self.consume_modifier(diag);
-        let ident = self.consume_ident(diag);
+        let ident = self.consume_ident_or_skip_until(any!(LBrace));
         self.consume_lbrace(diag);
         let variants = self.consume_variants_list_node(diag);
 
@@ -738,12 +783,17 @@ impl<'src> SyntaxTreeBuilder<'src> {
                     };
 
                     self.consume_colon(diag);
-                    let kind = self.consume_ident(diag);
+                    let kind = self.consume_ident_or_skip_until(any!(Colon));
                     self.consume_colon(diag);
                     let width = self.consume_number(diag);
 
+                    let kind_span = match &kind {
+                        Parsed::Ok(node) => node.span,
+                        Parsed::Broken(span) => *span,
+                    };
+
                     let kind = BitsetValueTypeNode {
-                        span: Span::extend(kind.span, width.span),
+                        span: Span::extend(kind_span, width.span),
                         ident: kind,
                         width,
                     };
@@ -776,7 +826,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
     ) -> BitsetNode<'src> {
-        let ident = self.consume_ident(diag);
+        let ident = self.consume_ident_or_skip_until(any!(LBrace));
         self.consume_lbrace(diag);
         let values = self.consume_bitset_value_list_node(diag);
 
@@ -824,11 +874,11 @@ impl<'src> SyntaxTreeBuilder<'src> {
                     self.consume_rangle(diag);
                     TypeRefNode::DynamicArray(Box::new(kind))
                 } else {
-                    TypeRefNode::Identifier(IdentifierNode { value: ident, span })
+                    TypeRefNode::Identifier(Parsed::Ok(IdentifierNode { value: ident, span }))
                 }
             }
             Some(Token::LBracket(_)) => {
-                let kind = self.consume_ident(diag);
+                let kind = self.consume_ident_or_skip_until(any!(Semicolon));
                 self.consume_semicolon(diag);
                 let size = self.consume_number(diag);
                 self.consume_rbracket(diag);
@@ -876,7 +926,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
     ) -> ComplexType<'src> {
-        let ident = self.consume_ident(diag);
+        let ident = self.consume_ident_or_skip_until(any!(LBrace));
         self.consume_lbrace(diag);
         let fields = self.consume_field_list(diag);
 
@@ -894,7 +944,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
     ) -> ComplexType<'src> {
-        let ident = self.consume_ident(diag);
+        let ident = self.consume_ident_or_skip_until(any!(LBrace));
         self.consume_lbrace(diag);
         let fields = self.consume_field_list(diag);
 
@@ -913,7 +963,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         diag: &mut Diagnostics,
     ) -> ComplexType<'src> {
         let modifier = self.consume_modifier(diag);
-        let ident = self.consume_ident(diag);
+        let ident = self.consume_ident_or_skip_until(any!(LBrace));
         self.consume_lbrace(diag);
         let fields = self.consume_field_list(diag);
 
@@ -934,7 +984,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         diag: &mut Diagnostics,
     ) -> ComplexType<'src> {
         let modifier = self.consume_modifier(diag);
-        let ident = self.consume_ident(diag);
+        let ident = self.consume_ident_or_skip_until(any!(LBrace));
         self.consume_lbrace(diag);
         let fields = self.consume_field_list(diag);
 

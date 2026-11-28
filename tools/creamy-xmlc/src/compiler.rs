@@ -24,8 +24,8 @@ use crate::{
     ast::{
         AttributeListNode, BitsetNode, BitsetValueNode, ComplexType, DefineValueNode,
         DirectiveNode, EnumNode, FieldNode, FlagsNode, IdentifierNode, MessageNode,
-        MessageNodeType, ModifierNode, NumberNode, ObjectNode, OptionNode, StructNode, SyntaxTree,
-        SyntaxTreeBuilder, TypeRefNode, VariantNode,
+        MessageNodeType, ModifierNode, NumberNode, ObjectNode, OptionNode, Parsed, StructNode,
+        SyntaxTree, SyntaxTreeBuilder, TypeRefNode, VariantNode,
     },
     error::{ProtocolErrorExt, SemanticError, SyntaxError},
     symbols::{
@@ -45,6 +45,23 @@ use crate::{
         strpool::{StringId, StringPool, StringPoolIntern, StringPoolResolver},
     },
 };
+
+macro_rules! get_ident_or {
+    ($node: expr, $context: expr, $behavior: expr) => {
+        match $node {
+            Parsed::Ok(node) => node,
+            &Parsed::Broken(span) => {
+                $context
+                    .diag
+                    .report_err::<()>(SyntaxError::UnexpectedToken {
+                        expected: "identifier",
+                        span: span.into(),
+                    });
+                $behavior
+            }
+        }
+    };
+}
 
 #[derive(Default)]
 pub struct Scope {
@@ -81,7 +98,7 @@ pub struct Context {
 }
 
 impl Context {
-    fn new(types: u16) -> Self {
+    fn new(types: u16, diag: Diagnostics) -> Self {
         let mut pool = StringPool::default();
         assert_eq!(pool.get_id_or_add("u8"), U8_ID);
         assert_eq!(pool.get_id_or_add("u16"), U16_ID);
@@ -100,7 +117,7 @@ impl Context {
 
         Self {
             scope: vec![Scope::default()],
-            diag: Diagnostics::default(),
+            diag,
             pool,
             table: SymbolTable::new(types),
             messages: vec![],
@@ -137,8 +154,7 @@ impl Context {
 }
 
 fn build_dependency_graph<'src>(
-    pool: &mut StringPool,
-    table: &SymbolTable,
+    context: &mut Context,
     tree: &'src SyntaxTree<'src>,
 ) -> (HashMap<NodeIndex, usize>, DiGraph<&'src str, ()>) {
     let mut map = HashMap::new();
@@ -146,27 +162,26 @@ fn build_dependency_graph<'src>(
     let mut graph = DiGraph::<&str, ()>::new();
 
     for (i, node) in tree.complex.iter().enumerate() {
-        let index = graph.add_node(node.ident());
-        map.insert(node.ident(), index);
+        let ident = get_ident_or!(node.ident(), context, continue);
+        let index = graph.add_node(ident.value);
+        map.insert(ident.value, index);
         transform.insert(index, i);
     }
 
-    let mut f = |root_ident: &str, fields: &[FieldNode]| {
-        for node in fields {
-            let ident = node.kind.ident();
-            let id = ident.intern(pool);
-            if table.contains_name(id) {
-                return;
+    for root in &tree.complex {
+        let root_ident = get_ident_or!(root.ident(), context, continue);
+
+        for node in root.fields() {
+            let ident = get_ident_or!(node.kind.ident(), context, continue);
+            let id = ident.value.intern(&mut context.pool);
+            if context.table.contains_name(id) {
+                break;
             }
 
-            let a = *map.get(root_ident).unwrap();
-            let b = *map.get(ident).unwrap();
+            let a = *map.get(root_ident.value).unwrap();
+            let b = *map.get(ident.value).unwrap();
             graph.add_edge(a, b, ());
         }
-    };
-
-    for root in &tree.complex {
-        f(root.ident(), root.fields());
     }
 
     (transform, graph)
@@ -205,7 +220,8 @@ fn get_flags_type_metadata(diag: &mut Diagnostics, options_count: usize) -> Type
 
 fn resolve_flags(context: &mut Context, nodes: &[FlagsNode<'_>]) {
     for root in nodes {
-        if context.contains_name_in_scope(&root.ident) {
+        let ident = get_ident_or!(&root.ident, context, continue);
+        if context.contains_name_in_scope(ident) {
             continue;
         }
 
@@ -213,7 +229,7 @@ fn resolve_flags(context: &mut Context, nodes: &[FlagsNode<'_>]) {
         context.table.register_type(
             get_flags_type_metadata(&mut context.diag, root.options.len()),
             Type::Flags(FlagsSymbol {
-                ident: root.ident.value.intern(&mut context.pool),
+                ident: ident.value.intern(&mut context.pool),
                 options,
             }),
         );
@@ -236,8 +252,7 @@ pub fn to_number(node: &NumberNode, repr: PrimitiveRepr) -> Result<Number, Parse
 }
 
 fn resolve_variants(
-    diag: &mut Diagnostics,
-    pool: &mut StringPool,
+    context: &mut Context,
     nodes: &[VariantNode<'_>],
     repr: PrimitiveRepr,
 ) -> Box<[VariantSymbol]> {
@@ -245,25 +260,35 @@ fn resolve_variants(
 
     let mut variants = Vec::with_capacity(nodes.len());
     for root in nodes {
-        match to_number(&root.value, repr) {
+        let VariantNode { ident, value } = root;
+        let ident = get_ident_or!(ident, context, continue);
+
+        match to_number(value, repr) {
             Ok(value) => {
-                let ident = root.ident.value.intern(pool);
-                if !scope.insert(ident) {
-                    diag.report_err::<()>(SemanticError::NameDefinedMultipleTimes {
-                        name: root.ident.value.to_string(),
-                        span: root.ident.span.into(),
-                    });
+                let ident_id = ident.value.intern(&mut context.pool);
+                if !scope.insert(ident_id) {
+                    context
+                        .diag
+                        .report_err::<()>(SemanticError::NameDefinedMultipleTimes {
+                            name: ident.value.to_string(),
+                            span: ident.span.into(),
+                        });
                     continue;
                 }
 
-                variants.push(VariantSymbol { ident, value });
+                variants.push(VariantSymbol {
+                    ident: ident_id,
+                    value,
+                });
             }
             Err(_) => {
-                diag.report_err::<()>(SemanticError::EnumVariantValueOutOfRange {
-                    value: root.value.value.to_string(),
-                    min: repr.get_min(),
-                    max: repr.get_max(),
-                });
+                context
+                    .diag
+                    .report_err::<()>(SemanticError::EnumVariantValueOutOfRange {
+                        value: value.value.to_string(),
+                        min: repr.get_min(),
+                        max: repr.get_max(),
+                    });
             }
         }
     }
@@ -271,9 +296,19 @@ fn resolve_variants(
     variants.into_boxed_slice()
 }
 
+fn recovery_repr(variants: usize) -> PrimitiveRepr {
+    match variants {
+        0..=8 => PrimitiveRepr::U8,
+        9..16 => PrimitiveRepr::U16,
+        16..32 => PrimitiveRepr::U32,
+        _ => PrimitiveRepr::U64,
+    }
+}
+
 fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
     for root in nodes {
-        if context.contains_name_in_scope(&root.ident) {
+        let ident = get_ident_or!(&root.ident, context, continue);
+        if context.contains_name_in_scope(ident) {
             continue;
         }
 
@@ -283,14 +318,23 @@ fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
                 .report_err::<()>(SemanticError::InvalidSize { actual: 0 });
         }
 
-        let repr = PrimitiveRepr::try_from(root.modifier.ident.value).or_recover(&mut context.diag);
+        let repr = match &root.modifier.ident {
+            Parsed::Ok(node) => PrimitiveRepr::try_from(node.value).or_recover(&mut context.diag),
+            &Parsed::Broken(span) => {
+                context.diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                    expected: "identifier",
+                    span: span.into(),
+                });
+                recovery_repr(root.variants.len())
+            }
+        };
 
         let attributes = resolve_attribute_list(context, &root.attributes);
         //TODO: attributes support
         let symbol = EnumSymbol {
-            ident: root.ident.value.intern(&mut context.pool),
+            ident: ident.value.intern(&mut context.pool),
             repr,
-            variants: resolve_variants(&mut context.diag, &mut context.pool, &root.variants, repr),
+            variants: resolve_variants(context, &root.variants, repr),
             builtin: attributes.builtin,
         };
         context.table.register_type(
@@ -314,6 +358,16 @@ const fn is_numeric_type(type_id: TypeId) -> bool {
             | T_I64_ID
             | T_I128_ID
     )
+}
+
+const fn recover_bitset_value_repr_from_width(width: u64) -> TypeId {
+    match width {
+        0..=8 => T_U8_ID,
+        9..16 => T_U16_ID,
+        16..32 => T_U32_ID,
+        32..64 => T_U64_ID,
+        _ => T_U128_ID,
+    }
 }
 
 fn resolve_bitset_values(
@@ -341,24 +395,35 @@ fn resolve_bitset_values(
         }
 
         let mut has_error = false;
-
-        let repr = if let Some(t) = context
-            .table
-            .get_type_by_name(root.kind.ident.value.intern(&mut context.pool))
-        {
-            if is_numeric_type(t) {
-                t
-            } else {
-                has_error = true;
-                context.diag.report_err(SemanticError::ForbiddenType {
-                    span: root.kind.ident.span.into(),
-                })
+        let repr = match &root.kind.ident {
+            Parsed::Ok(node) => {
+                if let Some(t) = context
+                    .table
+                    .get_type_by_name(node.value.intern(&mut context.pool))
+                {
+                    if is_numeric_type(t) {
+                        t
+                    } else {
+                        has_error = true;
+                        context.diag.report_err(SemanticError::ForbiddenType {
+                            span: node.span.into(),
+                        })
+                    }
+                } else {
+                    has_error = true;
+                    context.diag.report_err(SemanticError::ForbiddenType {
+                        span: node.span.into(),
+                    })
+                }
             }
-        } else {
-            has_error = true;
-            context.diag.report_err(SemanticError::ForbiddenType {
-                span: root.kind.ident.span.into(),
-            })
+            &Parsed::Broken(span) => {
+                has_error = true;
+                context.diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                    expected: "identifier",
+                    span: span.into(),
+                });
+                recover_bitset_value_repr_from_width(width)
+            }
         };
 
         if width > repr.size().value() * 8 && !has_error {
@@ -397,7 +462,8 @@ fn resolve_bitset_values(
 
 fn resolve_bitsets(context: &mut Context, nodes: &[BitsetNode<'_>]) {
     for root in nodes {
-        if context.contains_name_in_scope(&root.ident) {
+        let ident = get_ident_or!(&root.ident, context, continue);
+        if context.contains_name_in_scope(ident) {
             continue;
         }
 
@@ -413,53 +479,88 @@ fn resolve_bitsets(context: &mut Context, nodes: &[BitsetNode<'_>]) {
         context.table.register_type(
             meta,
             Type::Bitset(BitsetSymbol {
-                ident: root.ident.value.intern(&mut context.pool),
+                ident: ident.value.intern(&mut context.pool),
                 values,
             }),
         );
     }
 }
 
-fn resolve_field(
-    diag: &mut Diagnostics,
-    pool: &mut StringPool,
-    table: &mut SymbolTable,
-    node: &FieldNode,
-    is_object: bool,
-) -> FieldSymbol {
+fn resolve_field(context: &mut Context, node: &FieldNode, is_object: bool) -> FieldSymbol {
     let mut heap_ref = false;
     let kind = match &node.kind {
-        TypeRefNode::Identifier(n) => FieldType::Type(
-            table
-                .get_type_by_name(n.value.intern(pool))
-                .inspect(|id| {
-                    if let Type::Object(s) = table.get_type(*id)
-                        && s.metadata.heap_ref
-                    {
-                        heap_ref = true;
-                    }
-                })
-                .unwrap_or_else(|| panic!("type {} not found", n.value)),
-        ),
-        TypeRefNode::StaticArray(n) => {
-            let kind = table.get_type_by_name(n.kind.value.intern(pool)).unwrap();
-            let size = n.size.value.parse::<u64>().unwrap();
-            let len = Size::try_new(size).or_recover(diag);
+        TypeRefNode::Identifier(node) => {
+            let ident = match node {
+                Parsed::Ok(node) => node.value,
+                &Parsed::Broken(span) => {
+                    context.diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                        expected: "identifier",
+                        span: span.into(),
+                    });
+                    "u8"
+                }
+            };
+
+            FieldType::Type(
+                context
+                    .table
+                    .get_type_by_name(ident.intern(&mut context.pool))
+                    .inspect(|id| {
+                        if let Type::Object(s) = context.table.get_type(*id)
+                            && s.metadata.heap_ref
+                        {
+                            heap_ref = true;
+                        }
+                    })
+                    .unwrap_or_else(|| panic!("type {ident} not found")),
+            )
+        }
+        TypeRefNode::StaticArray(node) => {
+            let ident = match &node.kind {
+                Parsed::Ok(node) => node.value,
+                &Parsed::Broken(span) => {
+                    context.diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                        expected: "identifier",
+                        span: span.into(),
+                    });
+                    "u8"
+                }
+            };
+            let kind = context
+                .table
+                .get_type_by_name(ident.intern(&mut context.pool))
+                .unwrap();
+            let size = node.size.value.parse::<u64>().unwrap();
+            let len = Size::try_new(size).or_recover(&mut context.diag);
             FieldType::StaticArray(ArraySymbol { kind, len })
         }
-        TypeRefNode::DynamicArray(n) => {
+        TypeRefNode::DynamicArray(node) => {
             if !is_object {
                 todo!("report err")
             }
 
+            let ident = match node.ident() {
+                Parsed::Ok(node) => node.value,
+                &Parsed::Broken(span) => {
+                    context.diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                        expected: "identifier",
+                        span: span.into(),
+                    });
+                    "u8"
+                }
+            };
+
             heap_ref = true;
 
-            let kind = table.get_type_by_name(n.ident().intern(pool)).unwrap();
+            let kind = context
+                .table
+                .get_type_by_name(ident.intern(&mut context.pool))
+                .unwrap();
             FieldType::HeapArray(HeapArraySymbol { kind })
         }
     };
     FieldSymbol {
-        ident: node.ident.value.intern(pool),
+        ident: node.ident.value.intern(&mut context.pool),
         kind,
         metadata: FieldMetadata {
             heap_ref,
@@ -481,15 +582,7 @@ fn resolve_fields(
         header
             .iter()
             .copied()
-            .chain(nodes.iter().map(|f| {
-                resolve_field(
-                    &mut context.diag,
-                    &mut context.pool,
-                    &mut context.table,
-                    f,
-                    is_object,
-                )
-            }))
+            .chain(nodes.iter().map(|f| resolve_field(context, f, is_object)))
             .collect::<Vec<_>>()
             .into_iter(),
     );
@@ -517,6 +610,8 @@ fn resolve_fields(
 }
 
 fn resolve_struct(context: &mut Context, node: &StructNode) {
+    let ident = get_ident_or!(&node.ident, context, return);
+
     let attributes = resolve_attribute_list(context, &node.attributes);
     //TODO: attributes support
     let fields = resolve_fields(context, &[], &node.fields, None, false);
@@ -527,7 +622,7 @@ fn resolve_struct(context: &mut Context, node: &StructNode) {
         });
     }
     let s = StructSymbol {
-        ident: node.ident.value.intern(&mut context.pool),
+        ident: ident.value.intern(&mut context.pool),
         fields,
         builtin: attributes.builtin,
     };
@@ -578,7 +673,7 @@ fn prepare_fields_for_object_view(context: &Context, fields: &mut [FieldSymbol])
     }
 }
 
-fn create_object_view(context: &mut Context, node: &ObjectNode) -> TypeId {
+fn create_object_view(context: &mut Context, node: &ObjectNode, ident: &str) -> TypeId {
     let mut fields = resolve_fields(context, &[], &node.fields, None, true);
     prepare_fields_for_object_view(context, &mut fields);
 
@@ -586,20 +681,21 @@ fn create_object_view(context: &mut Context, node: &ObjectNode) -> TypeId {
     context.table.register_type(
         meta,
         Type::ObjectView(ObjectViewSymbol {
-            ident: format!("{}View", node.ident.value).intern(&mut context.pool),
+            ident: format!("{ident}View").intern(&mut context.pool),
             fields,
         }),
     )
 }
 
 fn resolve_object(context: &mut Context, node: &ObjectNode) {
-    let view = create_object_view(context, node);
+    let ident = get_ident_or!(&node.ident, context, return);
+    let view = create_object_view(context, node, ident.value);
     let fields = resolve_fields(context, &[], &node.fields, None, true);
     let fields = create_original_fields(&fields);
     let metadata = collect_object_metadata(context, &fields, &node.attributes);
 
     let s = ObjectSymbol {
-        ident: node.ident.value.intern(&mut context.pool),
+        ident: ident.value.intern(&mut context.pool),
         metadata,
         fields,
         view,
@@ -609,7 +705,18 @@ fn resolve_object(context: &mut Context, node: &ObjectNode) {
 }
 
 fn resolve_message_modififer(diag: &mut Diagnostics, modifier: &ModifierNode) -> Direction {
-    match Direction::from_str(modifier.ident.value) {
+    let ident = match modifier.ident {
+        Parsed::Ok(IdentifierNode { value, .. }) => value,
+        Parsed::Broken(span) => {
+            diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                expected: "identifier",
+                span: span.into(),
+            });
+            "I"
+        }
+    };
+
+    match Direction::from_str(ident) {
         Ok(d) => d,
         Err(_) => todo!(),
     }
@@ -709,17 +816,18 @@ fn create_original_fields(view_content: &[FieldSymbol]) -> Box<[FieldSymbol]> {
     original_content.into_boxed_slice()
 }
 
-fn create_stream_view(context: &mut Context, node: &MessageNode) -> StreamView {
+fn create_stream_view(context: &mut Context, node: &MessageNode, ident: &str) -> StreamView {
     let mut fields = resolve_fields(context, &[], &node.fields, None, true);
     prepare_fields_for_object_view(context, &mut fields);
 
     StreamView {
-        ident: format!("{}View", node.ident.value).intern(&mut context.pool),
+        ident: format!("{ident}View").intern(&mut context.pool),
         fields,
     }
 }
 
 fn resolve_message(context: &mut Context, node: &MessageNode) {
+    let ident = get_ident_or!(&node.ident, context, return);
     let attributes = resolve_attribute_list(context, &node.attributes);
     let api = attributes.get_api_status(context);
     let symbol = match node.kind {
@@ -735,7 +843,7 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
             }
 
             MessageSymbol {
-                ident: node.ident.value.intern(&mut context.pool),
+                ident: ident.value.intern(&mut context.pool),
                 fields,
                 direction: resolve_message_modififer(&mut context.diag, &node.modifier),
                 kind: 0,
@@ -744,7 +852,7 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
             }
         }
         MessageNodeType::Stream => {
-            let view = create_stream_view(context, node);
+            let view = create_stream_view(context, node, ident.value);
 
             let basic_fields = stream_message_fields(context);
             let fields = resolve_fields(context, &[], &node.fields, None, true);
@@ -753,7 +861,7 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
             let metadata = collect_stream_metadata(context, &fields, &attributes);
 
             MessageSymbol {
-                ident: node.ident.value.intern(&mut context.pool),
+                ident: ident.value.intern(&mut context.pool),
                 fields: basic_fields,
                 direction: resolve_message_modififer(&mut context.diag, &node.modifier),
                 kind: 0,
@@ -772,7 +880,7 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
 }
 
 fn resolve_complex_types(tree: &SyntaxTree, context: &mut Context) {
-    let (transform, graph) = build_dependency_graph(&mut context.pool, &context.table, tree);
+    let (transform, graph) = build_dependency_graph(context, tree);
     match toposort(&graph, None) {
         Ok(order) => {
             for ty in order
@@ -812,7 +920,8 @@ fn resolve_directive_list(context: &mut Context, nodes: &[DirectiveNode]) -> Dir
     let mut schema = None;
 
     for root in nodes {
-        match root.ident.value {
+        let ident = get_ident_or!(&root.ident, context, continue);
+        match ident.value {
             "name" if name.is_none() => match &root.value {
                 DefineValueNode::String(n) => {
                     name = Some(n.value.to_string());
@@ -892,11 +1001,11 @@ impl SemanticModel {
     pub fn compile(source: &str) -> Result<Self, Diagnostics> {
         let mut diag = Diagnostics::default();
         let tree: SyntaxTree = SyntaxTreeBuilder::new(source).run(&mut diag);
-        if diag.has_errors() {
-            return Err(diag);
-        }
+        //if diag.has_errors() {
+        //    return Err(diag);
+        //}
 
-        let mut context = Context::new(tree.type_count() as u16);
+        let mut context = Context::new(tree.type_count() as u16, diag);
         let directives = resolve_directive_list(&mut context, &tree.directives);
         resolve_flags(&mut context, &tree.flags);
         resolve_enums(&mut context, &tree.enums);

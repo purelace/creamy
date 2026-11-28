@@ -26,6 +26,11 @@ fn ast_errors() {
                 expected: "=",
                 span: zero_span()
             }
+            .into(),
+            SyntaxError::UnexpectedToken {
+                expected: "identifier",
+                span: zero_span()
+            }
             .into()
         ],
         SAMPLE

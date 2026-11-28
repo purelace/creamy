@@ -3,8 +3,17 @@
 #access  "Private"
 #schema  1
 
+// unknown keyword
 class
 
 enum[i64] Missing {
-    bytes: u16
+    // unexpected token
+    bytes: u16,
+}
+
+
+// unexpected token
+enum[16] Answer {
+    Yes = 0,
+    No = 1
 }

@@ -55,7 +55,7 @@ macro_rules! assert_diag {
         $content: expr $(,)?) => {
         let mut o = $left.clone();
         common::zeroize_errors(&mut o);
-        pretty_assertions::assert_eq!(o, $right);
         creamy_xmlc::Diagnostics::from($left).print($path, $content);
+        pretty_assertions::assert_eq!(o, $right);
     };
 }
