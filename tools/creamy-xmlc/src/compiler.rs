@@ -20,22 +20,20 @@ use self::{
     template::{message_header, stream_message_fields},
 };
 use crate::{
-    Diagnostics, MAX_PAYLOAD,
+    Diagnostics,
     ast::{
-        AttributeListNode, BitsetNode, BitsetValueNode, ComplexType, DefineValueNode,
-        DirectiveNode, EnumNode, FieldNode, FlagsNode, IdentifierNode, MessageNode,
-        MessageNodeType, ModifierNode, NumberNode, ObjectNode, OptionNode, Parsed, StructNode,
-        SyntaxTree, SyntaxTreeBuilder, TypeRefNode, VariantNode,
+        AttributeListNode, ComplexType, DefineValueNode, DirectiveNode, EnumNode, FieldNode,
+        FlagsNode, IdentifierNode, MessageNode, MessageNodeType, ModifierNode, NumberNode,
+        ObjectNode, OptionNode, Parsed, StructNode, SyntaxTree, SyntaxTreeBuilder, TypeRefNode,
+        VariantNode,
     },
     error::{ProtocolErrorExt, SemanticError, SyntaxError},
     symbols::{
-        ApiStatus, ArraySymbol, BitsetSymbol, BitsetValueSymbol, EnumSymbol, F32_ID, F64_ID,
-        FieldMetadata, FieldSymbol, FieldType, FlagsSymbol, HeapArraySymbol, I8_ID, I16_ID, I32_ID,
-        I64_ID, I128_ID, LayoutEntry, MessageSymbol, MessageSymbolType, Number, ObjectMetadata,
-        ObjectSymbol, ObjectViewSymbol, PrimitiveRepr, SerializationLayout, SpecialType,
-        StreamMetadata, StreamView, StructSymbol, T_I8_ID, T_I16_ID, T_I32_ID, T_I64_ID, T_I128_ID,
-        T_U8_ID, T_U16_ID, T_U32_ID, T_U64_ID, T_U128_ID, Type, U8_ID, U16_ID, U32_ID, U64_ID,
-        U128_ID, VariantSymbol, get_builtin_type_name,
+        ApiStatus, ArraySymbol, EnumSymbol, F32_ID, F64_ID, FieldMetadata, FieldSymbol, FieldType,
+        FlagsSymbol, HeapArraySymbol, I8_ID, I16_ID, I32_ID, I64_ID, I128_ID, LayoutEntry,
+        MessageSymbol, MessageSymbolType, Number, ObjectMetadata, ObjectSymbol, ObjectViewSymbol,
+        PrimitiveRepr, SerializationLayout, SpecialType, StreamMetadata, StreamView, StructSymbol,
+        T_U8_ID, Type, U8_ID, U16_ID, U32_ID, U64_ID, U128_ID, VariantSymbol,
     },
     table::{FinishedSymbolTable, SymbolTable, TypeId, TypeMeta},
     tokenizer::Span,
@@ -353,149 +351,6 @@ fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
         context.table.register_type(
             symbol.meta().or_recover(&mut context.diag),
             Type::Enum(symbol),
-        );
-    }
-}
-
-const fn is_numeric_type(type_id: TypeId) -> bool {
-    matches!(
-        type_id,
-        T_U8_ID
-            | T_U16_ID
-            | T_U32_ID
-            | T_U64_ID
-            | T_U128_ID
-            | T_I8_ID
-            | T_I16_ID
-            | T_I32_ID
-            | T_I64_ID
-            | T_I128_ID
-    )
-}
-
-const fn recover_bitset_value_repr_from_width(width: u64) -> TypeId {
-    match width {
-        0..=8 => T_U8_ID,
-        9..16 => T_U16_ID,
-        16..32 => T_U32_ID,
-        32..64 => T_U64_ID,
-        _ => T_U128_ID,
-    }
-}
-
-fn resolve_bitset_values(
-    context: &mut Context,
-    nodes: &[BitsetValueNode<'_>],
-) -> (u64, Box<[BitsetValueSymbol]>) {
-    context.push_scope();
-
-    let mut values = Vec::with_capacity(nodes.len());
-    let mut total_bits = 0;
-    for root in nodes {
-        if context.contains_name_in_scope(&root.ident) {
-            continue;
-        }
-
-        let width_node = get_number_or!(&root.kind.width, context, continue);
-        let width = width_node.value.parse::<u64>().unwrap();
-
-        if width == 0 {
-            context
-                .diag
-                .report_err::<()>(SemanticError::ZeroBitsetValueWidth {
-                    span: width_node.span.into(),
-                });
-            continue;
-        }
-
-        let mut has_error = false;
-        let repr = match &root.kind.ident {
-            Parsed::Ok(node) => {
-                if let Some(t) = context
-                    .table
-                    .get_type_by_name(node.value.intern(&mut context.pool))
-                {
-                    if is_numeric_type(t) {
-                        t
-                    } else {
-                        has_error = true;
-                        context.diag.report_err(SemanticError::ForbiddenType {
-                            span: node.span.into(),
-                        })
-                    }
-                } else {
-                    has_error = true;
-                    context.diag.report_err(SemanticError::ForbiddenType {
-                        span: node.span.into(),
-                    })
-                }
-            }
-            &Parsed::Broken(span) => {
-                has_error = true;
-                context.diag.report_err::<()>(SyntaxError::UnexpectedToken {
-                    expected: "identifier",
-                    span: span.into(),
-                });
-                recover_bitset_value_repr_from_width(width)
-            }
-        };
-
-        if width > repr.size().value() * 8 && !has_error {
-            context
-                .diag
-                .report_err::<()>(SemanticError::BitsetValueExceedsRepr {
-                    actual: width,
-                    repr: get_builtin_type_name(repr)
-                        .resolve(&context.pool)
-                        .to_string(),
-                    max_possible: repr.size().value() * 8,
-                    span: root.kind.span.into(),
-                });
-            total_bits += 1;
-        } else {
-            total_bits += width;
-        }
-        values.push(BitsetValueSymbol {
-            ident: root.ident.value.intern(&mut context.pool),
-            repr,
-            width: width as u8,
-        });
-    }
-
-    let bytes = total_bits.div_ceil(8);
-    let values = if bytes > MAX_PAYLOAD {
-        Box::default()
-    } else {
-        values.into_boxed_slice()
-    };
-
-    context.pop_scope();
-
-    (bytes, values)
-}
-
-fn resolve_bitsets(context: &mut Context, nodes: &[BitsetNode<'_>]) {
-    for root in nodes {
-        let ident = get_ident_or!(&root.ident, context, continue);
-        if context.contains_name_in_scope(ident) {
-            continue;
-        }
-
-        let (bytes, values) = resolve_bitset_values(context, &root.values);
-        let meta = TypeMeta::try_new(bytes, 1).or_recover(&mut context.diag);
-        let meta = if meta.size().value() > MAX_PAYLOAD {
-            context.diag.report_err(SemanticError::InvalidSize {
-                actual: meta.size().value(),
-            })
-        } else {
-            meta
-        };
-        context.table.register_type(
-            meta,
-            Type::Bitset(BitsetSymbol {
-                ident: ident.value.intern(&mut context.pool),
-                values,
-            }),
         );
     }
 }
@@ -1038,7 +893,6 @@ impl SemanticModel {
         let directives = resolve_directive_list(&mut context, &tree.directives);
         resolve_flags(&mut context, &tree.flags);
         resolve_enums(&mut context, &tree.enums);
-        resolve_bitsets(&mut context, &tree.bitsets);
         resolve_complex_types(&tree, &mut context);
 
         // Sort by name and API type

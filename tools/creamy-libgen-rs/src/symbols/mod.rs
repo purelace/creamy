@@ -1,4 +1,3 @@
-mod bitset;
 mod r#enum;
 mod flags;
 mod message;
@@ -6,7 +5,6 @@ mod object;
 mod stream;
 mod r#struct;
 
-pub use bitset::generate_bitset;
 use creamy_libgen::{
     SymbolIterator,
     prelude::SpecialType,

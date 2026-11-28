@@ -1,6 +1,5 @@
 #![cfg_attr(coverage_nightly, coverage(off))]
 
-mod bitset;
 mod enumeration;
 mod field;
 mod flags;
@@ -9,7 +8,6 @@ mod numeric;
 mod object;
 mod repr;
 
-pub use bitset::*;
 use creamy_binary::BinWrite;
 pub use enumeration::{EnumSymbol, Number, VariantSymbol};
 pub use field::*;
@@ -29,7 +27,6 @@ pub enum Type {
     Numeric(NumericSymbol),
     Flags(FlagsSymbol),
     Enum(EnumSymbol),
-    Bitset(BitsetSymbol),
     Struct(StructSymbol),
     Object(ObjectSymbol),
     ObjectView(ObjectViewSymbol),
@@ -42,7 +39,6 @@ impl Type {
             Type::Numeric(s) => s.name(),
             Type::Flags(s) => s.ident,
             Type::Enum(s) => s.ident,
-            Type::Bitset(s) => s.ident,
             Type::Struct(s) => s.ident,
             Type::Object(s) => s.ident,
             Type::ObjectView(s) => s.ident,

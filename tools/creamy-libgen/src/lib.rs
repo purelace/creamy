@@ -18,9 +18,8 @@ pub mod prelude {
         CodeGenerator, Codegen, GenResult, Path, ProtocolLibrary, SymbolIterator, Target,
         api::{LinkSectionEntry, LinkSections, ManifestData, ProtocolEntry},
         proxy::{
-            EnrichedBitsetSymbol, EnrichedBitsetValueSymbol, EnrichedEnumSymbol,
-            EnrichedFieldSymbol, EnrichedFieldType, EnrichedFlagsSymbol, EnrichedStructSymbol,
-            EnrichedVariantSymbol, FlagUnderlyingType,
+            EnrichedEnumSymbol, EnrichedFieldSymbol, EnrichedFieldType, EnrichedFlagsSymbol,
+            EnrichedStructSymbol, EnrichedVariantSymbol, FlagUnderlyingType,
         },
     };
 }
@@ -44,11 +43,10 @@ pub use utils::{AbsolutePath, Path};
 use self::{
     api::LinkSections,
     proxy::{
-        BitsetValueList, EnrichedBitsetSymbol, EnrichedBitsetValueSymbol, EnrichedEnumSymbol,
-        EnrichedFieldSymbol, EnrichedFlagsSymbol, EnrichedLayoutEntry, EnrichedMessageSymbol,
-        EnrichedObjectSymbol, EnrichedObjectViewSymbol, EnrichedSerializationLayout,
-        EnrichedStreamView, EnrichedStructSymbol, EnrichedVariantSymbol, FieldList,
-        FlagUnderlyingType, MessageType, OptionList,
+        EnrichedEnumSymbol, EnrichedFieldSymbol, EnrichedFlagsSymbol, EnrichedLayoutEntry,
+        EnrichedMessageSymbol, EnrichedObjectSymbol, EnrichedObjectViewSymbol,
+        EnrichedSerializationLayout, EnrichedStreamView, EnrichedStructSymbol,
+        EnrichedVariantSymbol, FieldList, FlagUnderlyingType, MessageType, OptionList,
     },
 };
 
@@ -77,10 +75,6 @@ pub trait CodeGenerator<'s> {
     where
         F: SymbolIterator<EnrichedFieldSymbol<'s>>,
         C: SymbolIterator<EnrichedFieldSymbol<'s>>;
-
-    fn generate_bitset<I>(&mut self, symbol: EnrichedBitsetSymbol<'s, I>)
-    where
-        I: SymbolIterator<EnrichedBitsetValueSymbol<'s>>;
 
     fn generate_flags<I>(&mut self, symbol: EnrichedFlagsSymbol<'s, I>)
     where
@@ -379,13 +373,6 @@ impl Codegen {
                         options: OptionList::new(model.pool(), &s.options),
                     };
                     generator.generate_flags(symbol);
-                }
-                Type::Bitset(s) => {
-                    let symbol = EnrichedBitsetSymbol {
-                        name: s.ident.resolve(model.pool()),
-                        values: BitsetValueList::new(model.pool(), &s.values),
-                    };
-                    generator.generate_bitset(symbol);
                 }
                 Type::Struct(s) => {
                     let symbol = EnrichedStructSymbol {

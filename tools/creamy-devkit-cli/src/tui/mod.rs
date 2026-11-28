@@ -108,7 +108,6 @@ fn make_flat_report(model: &SemanticModel, report: &mut MemoryReport, fields: &[
                     });
                 }
                 Type::Flags(_) => todo!(),
-                Type::Bitset(_) => todo!(),
                 Type::Object(_) => todo!(),
                 Type::ObjectView(_) => todo!(),
             },
@@ -174,7 +173,6 @@ fn make_report(model: &SemanticModel, report: &mut MemoryReport, fields: &[Field
                 });
             }
             Type::Flags(_) => todo!(),
-            Type::Bitset(_) => todo!(),
             Type::Object(_) => todo!(),
             Type::ObjectView(_) => todo!(),
         }

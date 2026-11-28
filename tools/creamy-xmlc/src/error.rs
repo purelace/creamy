@@ -195,32 +195,6 @@ pub enum SemanticError {
     #[diagnostic(help("max 256"))]
     TooManyMessages,
 
-    #[error(
-        "[P212] Forbidden type in bitset value representation: only primitive numeric types are allowed."
-    )]
-    #[diagnostic(code(semantic::forbidden_type))]
-    #[diagnostic(help("u8, u16, u32, u64, u128, i8, i16, i32, i64, i128"))]
-    ForbiddenType {
-        #[label("Here")]
-        span: SourceSpan,
-    },
-
-    #[error("[P213] Zero width of bitset values is not allowed")]
-    #[diagnostic(code(semantic::zero_value_width))]
-    ZeroBitsetValueWidth {
-        #[label("Here")]
-        span: SourceSpan,
-    },
-
-    #[error("[] Bitset value width {actual} is larger than {repr} (max {max_possible} bits)")]
-    BitsetValueExceedsRepr {
-        actual: u64,
-        repr: String,
-        max_possible: u64,
-        #[label("Here")]
-        span: SourceSpan,
-    },
-
     #[error("The name `{name}` is defined multiple times")]
     NameDefinedMultipleTimes { name: String, span: SourceSpan },
 

@@ -12,5 +12,3 @@ struct test1 {}
 enum[u8] test2 {}
 
 flags test3 {}
-
-bitset test4 {}

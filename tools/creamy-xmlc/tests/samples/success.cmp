@@ -10,12 +10,6 @@ flags TypeOptions {
     Setup,
 }
 
-bitset TypeMeta {
-    len:  u8:5,
-    size: i32:10,
-    data: i64:3,
-}
-
 enum[u8] LogType {
     Debug   = 0,
     Info    = 1,

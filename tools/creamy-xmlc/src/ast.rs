@@ -168,28 +168,6 @@ pub struct FlagsNode<'src> {
 }
 
 #[derive(Debug)]
-pub struct BitsetValueTypeNode<'src> {
-    pub ident: Parsed<IdentifierNode<'src>>,
-    pub width: Parsed<NumberNode<'src>>,
-    pub span: Span,
-}
-
-#[derive(Debug)]
-pub struct BitsetValueNode<'src> {
-    pub ident: IdentifierNode<'src>,
-    pub kind: BitsetValueTypeNode<'src>,
-    pub span: Span,
-}
-
-#[derive(Debug)]
-pub struct BitsetNode<'src> {
-    pub documentation: DocumentationNode,
-    pub attributes: Vec<AttributeListNode<'src>>,
-    pub ident: Parsed<IdentifierNode<'src>>,
-    pub values: Vec<BitsetValueNode<'src>>,
-}
-
-#[derive(Debug)]
 pub struct ObjectNode<'src> {
     pub documentation: DocumentationNode,
     pub attributes: Vec<AttributeListNode<'src>>,
@@ -293,11 +271,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
                         diag,
                     )),
                     "enum" => tree.enums.push(self.consume_enum(
-                        core::mem::take(&mut documentation),
-                        core::mem::take(&mut attributes),
-                        diag,
-                    )),
-                    "bitset" => tree.bitsets.push(self.consume_bitset(
                         core::mem::take(&mut documentation),
                         core::mem::take(&mut attributes),
                         diag,
@@ -752,81 +725,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
         }
     }
 
-    fn consume_bitset_value_list_node(
-        &mut self,
-        diag: &mut Diagnostics,
-    ) -> Vec<BitsetValueNode<'src>> {
-        let mut inner = Vec::new();
-
-        loop {
-            match self.tokenizer.next() {
-                Some(Token::Ident(span)) => {
-                    let ident = IdentifierNode {
-                        value: self.slice_for(span),
-                        span,
-                    };
-
-                    self.consume_colon(diag);
-                    let kind = self.consume_ident_or_skip_until(any!(Colon));
-                    self.consume_colon(diag);
-                    let width = self.consume_number_or_skip_until(any!(RBrace, Comma));
-
-                    let kind_span = match &kind {
-                        Parsed::Ok(node) => node.span,
-                        Parsed::Broken(span) => *span,
-                    };
-
-                    let width_span = match &width {
-                        Parsed::Ok(node) => node.span,
-                        Parsed::Broken(span) => *span,
-                    };
-
-                    let kind = BitsetValueTypeNode {
-                        span: Span::extend(kind_span, width_span),
-                        ident: kind,
-                        width,
-                    };
-
-                    inner.push(BitsetValueNode {
-                        span: Span::extend(ident.span, kind.span),
-                        ident,
-                        kind,
-                    });
-
-                    match self.tokenizer.next() {
-                        Some(Token::RBrace(_)) => break,
-                        Some(Token::Comma(_)) => {}
-                        Some(other) => todo!(),
-                        None => todo!("end of file"),
-                    }
-                }
-                Some(Token::RBrace(_)) => break,
-                Some(other) => todo!("other: {other:#?}"),
-                None => todo!("end of file"),
-            }
-        }
-
-        inner
-    }
-
-    fn consume_bitset(
-        &mut self,
-        documentation: DocumentationNode,
-        attributes: Vec<AttributeListNode<'src>>,
-        diag: &mut Diagnostics,
-    ) -> BitsetNode<'src> {
-        let ident = self.consume_ident_or_skip_until(any!(LBrace));
-        self.consume_lbrace(diag);
-        let values = self.consume_bitset_value_list_node(diag);
-
-        BitsetNode {
-            documentation,
-            attributes,
-            ident,
-            values,
-        }
-    }
-
     fn consume_langle(&mut self, diag: &mut Diagnostics) -> bool {
         match self.tokenizer.next() {
             Some(Token::LAngle(_)) => true,
@@ -993,7 +891,6 @@ pub struct SyntaxTree<'src> {
     pub directives: Vec<DirectiveNode<'src>>,
     pub flags: Vec<FlagsNode<'src>>,
     pub enums: Vec<EnumNode<'src>>,
-    pub bitsets: Vec<BitsetNode<'src>>,
     pub complex: Vec<ComplexType<'src>>,
 }
 
@@ -1001,7 +898,6 @@ impl SyntaxTree<'_> {
     pub fn type_count(&self) -> usize {
         self.flags.len()
             + self.enums.len()
-            + self.bitsets.len()
             + self
                 .complex
                 .iter()

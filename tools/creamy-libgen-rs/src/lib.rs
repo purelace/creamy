@@ -14,7 +14,6 @@ mod symbols;
 mod utils;
 
 use std::{
-    borrow::Cow,
     fmt::{Display, Write as FmtWrite},
     io::Write as IoWrite,
 };
@@ -26,19 +25,6 @@ use creamy_libgen::{
 };
 use genco::{lang::rust::Tokens, quote, tokens::quoted};
 pub use libgen::Target;
-
-const fn repr_to_string(repr: PrimitiveRepr) -> Cow<'static, str> {
-    Cow::Borrowed(match repr {
-        PrimitiveRepr::U8 => "u8",
-        PrimitiveRepr::U16 => "u16",
-        PrimitiveRepr::U32 => "u32",
-        PrimitiveRepr::U64 => "u64",
-        PrimitiveRepr::I8 => "i8",
-        PrimitiveRepr::I16 => "i16",
-        PrimitiveRepr::I32 => "i32",
-        PrimitiveRepr::I64 => "i64",
-    })
-}
 
 enum Access {
     Pub,
@@ -126,13 +112,6 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
             MessageType::Stream { .. } => symbols::generate_stream_module(&self.args, symbol),
         };
         self.push_tokens(tokens);
-    }
-
-    fn generate_bitset<I>(&mut self, symbol: EnrichedBitsetSymbol<'s, I>)
-    where
-        I: SymbolIterator<EnrichedBitsetValueSymbol<'s>>,
-    {
-        self.push_tokens(symbols::generate_bitset(&self.args, symbol));
     }
 
     fn generate_flags<I>(&mut self, symbol: EnrichedFlagsSymbol<'s, I>)

@@ -16,7 +16,7 @@ fn success_path() {
     };
     assert_eq!(protocol.name(), "test");
     assert_eq!(protocol.version(), &Version::new(0, 0, 1));
-    assert_eq!(protocol.table().type_count(), 19); //Builtin (12) + Custom (7)
+    assert_eq!(protocol.table().type_count(), 18); //Builtin (12) + Custom (6)
     let first = &protocol.table().types()[12];
     assert_eq!(first.ident().resolve(protocol.pool()), "TypeOptions");
 

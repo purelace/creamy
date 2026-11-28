@@ -40,7 +40,6 @@ fn semantic_errors_zero_sized_types() {
             SemanticError::InvalidSize { actual: 0 }.into(),
             SemanticError::InvalidSize { actual: 0 }.into(),
             SemanticError::InvalidSize { actual: 0 }.into(),
-            SemanticError::InvalidSize { actual: 0 }.into(),
         ],
         SAMPLE1,
     );
