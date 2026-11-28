@@ -28,6 +28,16 @@ fn ast_errors() {
             }
             .into(),
             SyntaxError::UnexpectedToken {
+                expected: "number",
+                span: zero_span()
+            }
+            .into(),
+            SyntaxError::UnexpectedToken {
+                expected: "number",
+                span: zero_span()
+            }
+            .into(),
+            SyntaxError::UnexpectedToken {
                 expected: "identifier",
                 span: zero_span()
             }

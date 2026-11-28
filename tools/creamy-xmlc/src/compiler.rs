@@ -46,20 +46,32 @@ use crate::{
     },
 };
 
-macro_rules! get_ident_or {
-    ($node: expr, $context: expr, $behavior: expr) => {
+macro_rules! get_inner_or {
+    ($node: expr, $context: expr, $behavior: expr, $expected: expr) => {
         match $node {
             Parsed::Ok(node) => node,
             &Parsed::Broken(span) => {
                 $context
                     .diag
                     .report_err::<()>(SyntaxError::UnexpectedToken {
-                        expected: "identifier",
+                        expected: $expected,
                         span: span.into(),
                     });
                 $behavior
             }
         }
+    };
+}
+
+macro_rules! get_ident_or {
+    ($node: expr, $context: expr, $behavior: expr) => {
+        get_inner_or!($node, $context, $behavior, "identifier")
+    };
+}
+
+macro_rules! get_number_or {
+    ($node: expr, $context: expr, $behavior: expr) => {
+        get_inner_or!($node, $context, $behavior, "number")
     };
 }
 
@@ -262,6 +274,7 @@ fn resolve_variants(
     for root in nodes {
         let VariantNode { ident, value } = root;
         let ident = get_ident_or!(ident, context, continue);
+        let value = get_number_or!(value, context, continue);
 
         match to_number(value, repr) {
             Ok(value) => {
@@ -383,13 +396,14 @@ fn resolve_bitset_values(
             continue;
         }
 
-        let width = root.kind.width.value.parse::<u64>().unwrap();
+        let width_node = get_number_or!(&root.kind.width, context, continue);
+        let width = width_node.value.parse::<u64>().unwrap();
 
         if width == 0 {
             context
                 .diag
                 .report_err::<()>(SemanticError::ZeroBitsetValueWidth {
-                    span: root.kind.width.span.into(),
+                    span: width_node.span.into(),
                 });
             continue;
         }
@@ -526,11 +540,21 @@ fn resolve_field(context: &mut Context, node: &FieldNode, is_object: bool) -> Fi
                     "u8"
                 }
             };
+            let number = match &node.size {
+                Parsed::Ok(node) => node.value,
+                &Parsed::Broken(span) => {
+                    context.diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                        expected: "number",
+                        span: span.into(),
+                    });
+                    "0"
+                }
+            };
             let kind = context
                 .table
                 .get_type_by_name(ident.intern(&mut context.pool))
                 .unwrap();
-            let size = node.size.value.parse::<u64>().unwrap();
+            let size = number.parse::<u64>().unwrap();
             let len = Size::try_new(size).or_recover(&mut context.diag);
             FieldType::StaticArray(ArraySymbol { kind, len })
         }

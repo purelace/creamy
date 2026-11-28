@@ -7,12 +7,16 @@
 class
 
 enum[i64] Missing {
-    // unexpected token
+    // expected '='
+    // expected number
     bytes: u16,
+
+    // expected number
+    West = East
 }
 
 
-// unexpected token
+// expected identifier
 enum[16] Answer {
     Yes = 0,
     No = 1

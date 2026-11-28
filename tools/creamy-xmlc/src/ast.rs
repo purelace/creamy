@@ -8,13 +8,6 @@ use crate::{
     tokenizer::{Span, Token, Tokenizer},
 };
 
-enum ControlFlow {
-    Continue,
-    Skip,
-    Break,
-    Return,
-}
-
 macro_rules! any {
     ($($element:ident),* $(,)?) => {
         &[$(
@@ -107,7 +100,7 @@ pub struct AttributeListNode<'src> {
 #[derive(Debug)]
 pub struct StaticArrayNode<'src> {
     pub kind: Parsed<IdentifierNode<'src>>,
-    pub size: NumberNode<'src>,
+    pub size: Parsed<NumberNode<'src>>,
 }
 
 #[derive(Debug)]
@@ -144,7 +137,7 @@ pub struct StructNode<'src> {
 #[derive(Debug)]
 pub struct VariantNode<'src> {
     pub ident: Parsed<IdentifierNode<'src>>,
-    pub value: NumberNode<'src>,
+    pub value: Parsed<NumberNode<'src>>,
 }
 
 #[derive(Debug)]
@@ -177,7 +170,7 @@ pub struct FlagsNode<'src> {
 #[derive(Debug)]
 pub struct BitsetValueTypeNode<'src> {
     pub ident: Parsed<IdentifierNode<'src>>,
-    pub width: NumberNode<'src>,
+    pub width: Parsed<NumberNode<'src>>,
     pub span: Span,
 }
 
@@ -355,6 +348,27 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
     fn consume_ident_or_skip_until(&mut self, slice: &[Token]) -> Parsed<IdentifierNode<'src>> {
         match self.consume_ident() {
+            Ok(node) => Parsed::Ok(node),
+            Err(err) => match self.skip_until(slice) {
+                Some(token) => Parsed::Broken(Span::extend(err.span(), token.span())),
+                None => Parsed::Broken(err.span()),
+            },
+        }
+    }
+
+    fn consume_number(&mut self) -> Result<NumberNode<'src>, Token> {
+        match self.tokenizer.next() {
+            Some(Token::Number(span)) => Ok(NumberNode {
+                value: self.slice_for(span),
+                span,
+            }),
+            Some(other) => Err(other),
+            None => todo!("end of file"),
+        }
+    }
+
+    fn consume_number_or_skip_until(&mut self, slice: &[Token]) -> Parsed<NumberNode<'src>> {
+        match self.consume_number() {
             Ok(node) => Parsed::Ok(node),
             Err(err) => match self.skip_until(slice) {
                 Some(token) => Parsed::Broken(Span::extend(err.span(), token.span())),
@@ -643,17 +657,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
         node
     }
 
-    fn consume_number(&mut self, diag: &mut Diagnostics) -> NumberNode<'src> {
-        match self.tokenizer.next() {
-            Some(Token::Number(span)) => NumberNode {
-                value: self.slice_for(span),
-                span,
-            },
-            Some(other) => todo!("other: {other:#?}"),
-            None => todo!("end of file"),
-        }
-    }
-
     fn skip_until(&mut self, slice: &[Token]) -> Option<Token> {
         let mut token = None;
         while let Some(next_token) = self.tokenizer.peek() {
@@ -678,45 +681,18 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
     fn consume_variant(&mut self, diag: &mut Diagnostics) -> VariantNode<'src> {
         let ident = self.consume_ident_or_skip_until(any!(Equals));
-        let number = match self.consume_equals(diag) {
-            Ok(()) => self.consume_number(diag),
+        let value = match self.consume_equals(diag) {
+            Ok(()) => self.consume_number_or_skip_until(any!(Comma, RBrace)),
             Err(token) => match token {
-                Token::Number(span) => NumberNode {
+                Token::Number(span) => Parsed::Ok(NumberNode {
                     value: self.slice_for(span),
                     span,
-                },
-                err => {
-                    let span = match self.skip_until(any!(Number, Comma, RBrace)) {
-                        Some(token) => Span::extend(err.span(), token.span()),
-                        None => err.span(),
-                    };
-
-                    match self.tokenizer.peek() {
-                        Some(&Token::Number(span)) => {
-                            self.tokenizer.next();
-                            NumberNode {
-                                value: self.slice_for(span),
-                                span,
-                            }
-                        }
-                        Some(&Token::Comma(_) | &Token::RBrace(_)) => {
-                            //TODO
-                            NumberNode { value: "0", span }
-                        }
-                        None => {
-                            self.report_eof(diag);
-                            NumberNode { value: "0", span }
-                        }
-                        _ => unreachable!(),
-                    }
-                }
+                }),
+                err => self.consume_number_or_skip_until(any!(Comma, RBrace)),
             },
         };
 
-        VariantNode {
-            ident,
-            value: number,
-        }
+        VariantNode { ident, value }
     }
 
     fn consume_variants_list_node(&mut self, diag: &mut Diagnostics) -> Vec<VariantNode<'src>> {
@@ -728,8 +704,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
                 break;
             }
 
-            let variant = self.consume_variant(diag);
-            inner.push(variant);
+            inner.push(self.consume_variant(diag));
             match self.tokenizer.next() {
                 Some(Token::RBrace(_)) => break,
                 Some(Token::Comma(_)) => {}
@@ -785,15 +760,20 @@ impl<'src> SyntaxTreeBuilder<'src> {
                     self.consume_colon(diag);
                     let kind = self.consume_ident_or_skip_until(any!(Colon));
                     self.consume_colon(diag);
-                    let width = self.consume_number(diag);
+                    let width = self.consume_number_or_skip_until(any!(RBrace, Comma));
 
                     let kind_span = match &kind {
                         Parsed::Ok(node) => node.span,
                         Parsed::Broken(span) => *span,
                     };
 
+                    let width_span = match &width {
+                        Parsed::Ok(node) => node.span,
+                        Parsed::Broken(span) => *span,
+                    };
+
                     let kind = BitsetValueTypeNode {
-                        span: Span::extend(kind_span, width.span),
+                        span: Span::extend(kind_span, width_span),
                         ident: kind,
                         width,
                     };
@@ -880,7 +860,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
             Some(Token::LBracket(_)) => {
                 let kind = self.consume_ident_or_skip_until(any!(Semicolon));
                 self.consume_semicolon(diag);
-                let size = self.consume_number(diag);
+                let size = self.consume_number_or_skip_until(any!(RBracket));
                 self.consume_rbracket(diag);
                 TypeRefNode::StaticArray(StaticArrayNode { kind, size })
             }
