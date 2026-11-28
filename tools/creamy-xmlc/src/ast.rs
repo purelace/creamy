@@ -589,22 +589,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
         }
     }
 
-    fn consume_rbrace(&mut self, diag: &mut Diagnostics) {
-        match self.tokenizer.next() {
-            Some(Token::RBrace(_)) => {}
-            Some(other) => todo!(),
-            None => todo!("end of file"),
-        }
-    }
-
-    fn consume_comma(&mut self, diag: &mut Diagnostics) {
-        match self.tokenizer.next() {
-            Some(Token::Comma(_)) => {}
-            Some(other) => todo!(),
-            None => todo!("end of file"),
-        }
-    }
-
     fn consume_option_list_node(&mut self, diag: &mut Diagnostics) -> Vec<OptionNode<'src>> {
         let mut inner = Vec::new();
 
@@ -688,15 +672,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
         }
 
         token
-    }
-
-    fn report_eof(&mut self, diag: &mut Diagnostics) {
-        if self.eof_reported {
-            return;
-        }
-
-        self.eof_reported = true;
-        diag.report_err::<()>(SyntaxError::UnexpectedEOF);
     }
 
     fn consume_variant(&mut self, diag: &mut Diagnostics) -> VariantNode<'src> {
