@@ -245,4 +245,11 @@ pub enum SemanticError {
         #[label("Here")]
         span: SourceSpan,
     },
+
+    #[error("unknown message modifier")]
+    #[diagnostic(help("allowed only `I` and `O`"))]
+    UnknownMessageModifier {
+        #[label("Here")]
+        span: SourceSpan,
+    },
 }

@@ -1,0 +1,13 @@
+#name    "message"
+#version "0.0.1"
+#access  "Public"
+#schema  1
+
+// unknown message modifier
+message[R] Reset {}
+
+// unknown message modifier
+message[_1] SysCall {}
+
+// expected identifier
+message[42] Answer {}

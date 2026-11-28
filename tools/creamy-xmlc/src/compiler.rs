@@ -729,9 +729,9 @@ fn resolve_object(context: &mut Context, node: &ObjectNode) {
 }
 
 fn resolve_message_modififer(diag: &mut Diagnostics, modifier: &ModifierNode) -> Direction {
-    let ident = match modifier.ident {
+    let ident = match &modifier.ident {
         Parsed::Ok(IdentifierNode { value, .. }) => value,
-        Parsed::Broken(span) => {
+        &Parsed::Broken(span) => {
             diag.report_err::<()>(SyntaxError::UnexpectedToken {
                 expected: "identifier",
                 span: span.into(),
@@ -740,9 +740,14 @@ fn resolve_message_modififer(diag: &mut Diagnostics, modifier: &ModifierNode) ->
         }
     };
 
+    let span = match &modifier.ident {
+        Parsed::Ok(node) => node.span,
+        &Parsed::Broken(span) => span,
+    };
+
     match Direction::from_str(ident) {
         Ok(d) => d,
-        Err(_) => todo!(),
+        Err(()) => diag.report_err(SemanticError::UnknownMessageModifier { span: span.into() }),
     }
 }
 

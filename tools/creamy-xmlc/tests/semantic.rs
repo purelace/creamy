@@ -1,8 +1,8 @@
 mod common;
 
-use creamy_xmlc::error::SemanticError;
+use creamy_xmlc::error::{SemanticError, SyntaxError};
 
-use crate::common::compile;
+use crate::common::{compile, zero_span};
 
 const SAMPLE0: &str = include_str!("samples/semantic_errors/size_limit.cmp");
 const SAMPLE0_PATH: &str = concat!(
@@ -69,6 +69,31 @@ fn semantic_errors_enums() {
             .into(),
         ],
         SAMPLE2,
+    );
+}
+
+const SAMPLE3: &str = include_str!("samples/semantic_errors/message.cmp");
+const SAMPLE3_PATH: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/samples/semantic_errors/message.cmp"
+);
+
+#[test]
+fn semantic_message_errors() {
+    let errors = compile(SAMPLE3).unwrap_err();
+    assert_diag!(
+        SAMPLE3_PATH,
+        errors,
+        vec![
+            SemanticError::UnknownMessageModifier { span: zero_span() }.into(),
+            SemanticError::UnknownMessageModifier { span: zero_span() }.into(),
+            SyntaxError::UnexpectedToken {
+                expected: "identifier",
+                span: zero_span()
+            }
+            .into(),
+        ],
+        SAMPLE3,
     );
 }
 

@@ -1,4 +1,5 @@
 #![allow(clippy::missing_errors_doc)]
+#![allow(unused)]
 
 use creamy_xmlc::{
     SemanticModel,
@@ -35,6 +36,7 @@ pub fn zeroize_span(err: &mut ProtocolError) {
             SemanticError::ForbiddenType { span }
             | SemanticError::ZeroBitsetValueWidth { span }
             | SemanticError::BitsetValueExceedsRepr { span, .. }
+            | SemanticError::UnknownMessageModifier { span, .. }
             | SemanticError::NameDefinedMultipleTimes { span, .. } => *span = zero_span(),
             _ => {}
         },
