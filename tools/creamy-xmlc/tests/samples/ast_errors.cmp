@@ -11,6 +11,9 @@ enum[i64] Missing {
     // expected number
     bytes: u16,
 
+    // expected one of `,` or `}`
+    Value = 0
+
     // expected number
     West = East
 }

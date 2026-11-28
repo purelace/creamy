@@ -238,9 +238,26 @@ impl ComplexType<'_> {
     }
 }
 
+struct PeekableTokenizer<'src> {
+    tokenizer: Peekable<Tokenizer<'src>>,
+    previous_span: Span,
+}
+
+impl PeekableTokenizer<'_> {
+    fn next(&mut self) -> Option<Token> {
+        self.tokenizer
+            .next()
+            .inspect(|t| self.previous_span = t.span())
+    }
+
+    fn peek(&mut self) -> Option<&Token> {
+        self.tokenizer.peek()
+    }
+}
+
 pub struct SyntaxTreeBuilder<'src> {
     source: &'src str,
-    tokenizer: Peekable<Tokenizer<'src>>,
+    tokenizer: PeekableTokenizer<'src>,
     eof_reported: bool,
 }
 
@@ -248,7 +265,10 @@ impl<'src> SyntaxTreeBuilder<'src> {
     pub fn new(source: &'src str) -> Self {
         Self {
             source,
-            tokenizer: Tokenizer::new(source).peekable(),
+            tokenizer: PeekableTokenizer {
+                tokenizer: Tokenizer::new(source).peekable(),
+                previous_span: Span::default(),
+            },
             eof_reported: false,
         }
     }
@@ -705,10 +725,24 @@ impl<'src> SyntaxTreeBuilder<'src> {
             }
 
             inner.push(self.consume_variant(diag));
-            match self.tokenizer.next() {
-                Some(Token::RBrace(_)) => break,
-                Some(Token::Comma(_)) => {}
-                Some(other) => todo!("other: {other:#?}"),
+            match self.tokenizer.peek() {
+                Some(Token::RBrace(_)) => {
+                    self.tokenizer.next();
+                    break;
+                }
+                Some(Token::Comma(_)) => {
+                    self.tokenizer.next();
+                }
+                Some(other) => {
+                    diag.report_err::<()>(SyntaxError::UnexpectedTokenWithList {
+                        list: &[",", "}"],
+                        span: {
+                            let previous = self.tokenizer.previous_span;
+                            Span::new(previous.offset() + 1, previous.length().saturating_sub(1))
+                                .into()
+                        },
+                    });
+                }
                 None => todo!("end of file"),
             }
         }

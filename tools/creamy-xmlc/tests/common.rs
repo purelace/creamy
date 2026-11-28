@@ -27,6 +27,7 @@ pub fn zeroize_span(err: &mut ProtocolError) {
             | SyntaxError::IntParse { span, .. }
             | SyntaxError::UnknownKeyword { span, .. }
             | SyntaxError::UnexpectedToken { span, .. }
+            | SyntaxError::UnexpectedTokenWithList { span, .. }
             | SyntaxError::NotANumber { span } => *span = zero_span(),
             SyntaxError::UnexpectedEOF => (),
         },

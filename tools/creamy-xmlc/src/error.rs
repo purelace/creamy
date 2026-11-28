@@ -5,6 +5,23 @@ use thiserror::Error;
 
 use crate::Diagnostics;
 
+fn format_list(list: &[&str]) -> String {
+    match list {
+        [] => "nothing".to_string(),
+        [item] => format!("`{item}`"),
+        [a, b] => format!("`{a}` or `{b}`"),
+        _ => {
+            let (last, elements) = list.split_last().unwrap();
+            let joined = elements
+                .iter()
+                .map(|s| format!("`{s}`"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!("{joined}, or `{last}`")
+        }
+    }
+}
+
 #[derive(Debug, Error, Diagnostic, Clone, PartialEq, Eq)]
 #[diagnostic(severity(Error))]
 pub enum SyntaxError {
@@ -50,6 +67,13 @@ pub enum SyntaxError {
     #[error("Syntax Error: expected '{expected}'")]
     UnexpectedToken {
         expected: &'static str,
+        #[label("Here")]
+        span: SourceSpan,
+    },
+
+    #[error("expected one of {}", format_list(.list))]
+    UnexpectedTokenWithList {
+        list: &'static [&'static str],
         #[label("Here")]
         span: SourceSpan,
     },

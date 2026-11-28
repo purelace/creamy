@@ -27,6 +27,11 @@ fn ast_errors() {
                 span: zero_span()
             }
             .into(),
+            SyntaxError::UnexpectedTokenWithList {
+                list: &[",", "}"],
+                span: zero_span(),
+            }
+            .into(),
             SyntaxError::UnexpectedToken {
                 expected: "number",
                 span: zero_span()

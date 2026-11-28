@@ -15,6 +15,18 @@ impl From<Span> for SourceSpan {
 }
 
 impl Span {
+    pub const fn new(offset: usize, length: usize) -> Span {
+        Span { offset, length }
+    }
+
+    pub const fn offset(&self) -> usize {
+        self.offset
+    }
+
+    pub const fn length(&self) -> usize {
+        self.length
+    }
+
     pub const fn as_range(&self) -> core::ops::Range<usize> {
         self.offset..self.offset + self.length
     }
