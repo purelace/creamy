@@ -352,45 +352,32 @@ impl<'src> SyntaxTreeBuilder<'src> {
         &self.source[span.as_range()]
     }
 
-    fn consume_ident(&mut self) -> Result<IdentifierNode<'src>, Token> {
-        match self.tokenizer.next() {
-            Some(Token::Ident(span)) => Ok(IdentifierNode {
-                value: self.slice_for(span),
-                span,
-            }),
-            Some(other) => Err(other),
-            None => todo!("end of file"),
+    fn fallback<T: core::fmt::Debug>(&mut self, other: &Token, slice: &[Token]) -> Parsed<T> {
+        match self.skip_until(slice) {
+            Some(token) => Parsed::Broken(Span::extend(other.span(), token.span())),
+            None => Parsed::Broken(other.span()),
         }
     }
 
     fn consume_ident_or_skip_until(&mut self, slice: &[Token]) -> Parsed<IdentifierNode<'src>> {
-        match self.consume_ident() {
-            Ok(node) => Parsed::Ok(node),
-            Err(err) => match self.skip_until(slice) {
-                Some(token) => Parsed::Broken(Span::extend(err.span(), token.span())),
-                None => Parsed::Broken(err.span()),
-            },
-        }
-    }
-
-    fn consume_number(&mut self) -> Result<NumberNode<'src>, Token> {
         match self.tokenizer.next() {
-            Some(Token::Number(span)) => Ok(NumberNode {
+            Some(Token::Ident(span)) => Parsed::Ok(IdentifierNode {
                 value: self.slice_for(span),
                 span,
             }),
-            Some(other) => Err(other),
+            Some(other) => self.fallback(&other, slice),
             None => todo!("end of file"),
         }
     }
 
     fn consume_number_or_skip_until(&mut self, slice: &[Token]) -> Parsed<NumberNode<'src>> {
-        match self.consume_number() {
-            Ok(node) => Parsed::Ok(node),
-            Err(err) => match self.skip_until(slice) {
-                Some(token) => Parsed::Broken(Span::extend(err.span(), token.span())),
-                None => Parsed::Broken(err.span()),
-            },
+        match self.tokenizer.next() {
+            Some(Token::Number(span)) => Parsed::Ok(NumberNode {
+                value: self.slice_for(span),
+                span,
+            }),
+            Some(other) => self.fallback(&other, slice),
+            None => todo!("end of file"),
         }
     }
 
