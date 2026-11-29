@@ -73,6 +73,12 @@ macro_rules! get_number_or {
     };
 }
 
+macro_rules! get_type_or {
+    ($node: expr, $context: expr, $behavior: expr) => {
+        get_inner_or!($node, $context, $behavior, "type")
+    };
+}
+
 #[derive(Default)]
 pub struct Scope {
     inner: HashSet<StringId>,
@@ -182,7 +188,9 @@ fn build_dependency_graph<'src>(
         let root_ident = get_ident_or!(root.ident(), context, continue);
 
         for node in root.fields() {
-            let ident = get_ident_or!(node.kind.ident(), context, continue);
+            let kind = get_type_or!(&node.kind, context, continue);
+            let kind_ident = kind.ident();
+            let ident = get_ident_or!(&kind_ident, context, continue);
             let id = ident.value.intern(&mut context.pool);
             if context.table.contains_name(id) {
                 break;
@@ -355,97 +363,110 @@ fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
     }
 }
 
-fn resolve_field(context: &mut Context, node: &FieldNode, is_object: bool) -> FieldSymbol {
+fn resolve_field(context: &mut Context, node: &FieldNode, is_object: bool) -> Option<FieldSymbol> {
     let mut heap_ref = false;
+    let ident = get_ident_or!(&node.ident, context, return None);
     let kind = match &node.kind {
-        TypeRefNode::Identifier(node) => {
-            let ident = match node {
-                Parsed::Ok(node) => node.value,
-                &Parsed::Broken(span) => {
-                    context.diag.report_err::<()>(SyntaxError::UnexpectedToken {
-                        expected: "identifier",
-                        span: span.into(),
-                    });
-                    "u8"
-                }
-            };
-
-            FieldType::Type(
-                context
-                    .table
-                    .get_type_by_name(ident.intern(&mut context.pool))
-                    .inspect(|id| {
-                        if let Type::Object(s) = context.table.get_type(*id)
-                            && s.metadata.heap_ref
-                        {
-                            heap_ref = true;
+        Parsed::Ok(node) => {
+            match &node {
+                TypeRefNode::Identifier(node) => {
+                    let ident = match node {
+                        Parsed::Ok(node) => node.value,
+                        &Parsed::Broken(span) => {
+                            context.diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                                expected: "identifier",
+                                span: span.into(),
+                            });
+                            "u8"
                         }
-                    })
-                    .unwrap_or_else(|| panic!("type {ident} not found")),
-            )
-        }
-        TypeRefNode::StaticArray(node) => {
-            let ident = match &node.kind {
-                Parsed::Ok(node) => node.value,
-                &Parsed::Broken(span) => {
-                    context.diag.report_err::<()>(SyntaxError::UnexpectedToken {
-                        expected: "identifier",
-                        span: span.into(),
-                    });
-                    "u8"
+                    };
+
+                    FieldType::Type(
+                        context
+                            .table
+                            .get_type_by_name(ident.intern(&mut context.pool))
+                            .inspect(|id| {
+                                if let Type::Object(s) = context.table.get_type(*id)
+                                    && s.metadata.heap_ref
+                                {
+                                    heap_ref = true;
+                                }
+                            })
+                            .unwrap_or_else(|| panic!("type {ident} not found")),
+                    )
                 }
-            };
-            let number = match &node.size {
-                Parsed::Ok(node) => node.value,
-                &Parsed::Broken(span) => {
-                    context.diag.report_err::<()>(SyntaxError::UnexpectedToken {
-                        expected: "number",
-                        span: span.into(),
-                    });
-                    "0"
+                TypeRefNode::StaticArray(node) => {
+                    let ident = match &node.kind {
+                        Parsed::Ok(node) => node.value,
+                        &Parsed::Broken(span) => {
+                            context.diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                                expected: "identifier",
+                                span: span.into(),
+                            });
+                            "u8"
+                        }
+                    };
+                    // TODO: don't calculate the size of arrays when malformed
+                    let number = match &node.size {
+                        Parsed::Ok(node) => node.value,
+                        &Parsed::Broken(span) => {
+                            context.diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                                expected: "number",
+                                span: span.into(),
+                            });
+                            "1"
+                        }
+                    };
+                    let kind = context
+                        .table
+                        .get_type_by_name(ident.intern(&mut context.pool))
+                        .unwrap();
+                    let size = number.parse::<u64>().unwrap();
+                    let len = Size::try_new(size).or_recover(&mut context.diag);
+                    FieldType::StaticArray(ArraySymbol { kind, len })
                 }
-            };
-            let kind = context
-                .table
-                .get_type_by_name(ident.intern(&mut context.pool))
-                .unwrap();
-            let size = number.parse::<u64>().unwrap();
-            let len = Size::try_new(size).or_recover(&mut context.diag);
-            FieldType::StaticArray(ArraySymbol { kind, len })
-        }
-        TypeRefNode::DynamicArray(node) => {
-            if !is_object {
-                todo!("report err")
+                TypeRefNode::DynamicArray(node) => {
+                    if !is_object {
+                        todo!("report err")
+                    }
+
+                    let ident_node = match node.as_ref() {
+                        Parsed::Ok(node) => node.ident(),
+                        Parsed::Broken(_) => return None,
+                    };
+
+                    let ident = match ident_node {
+                        Parsed::Ok(node) => node.value,
+                        Parsed::Broken(span) => {
+                            context.diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                                expected: "identifier",
+                                span: span.into(),
+                            });
+                            "u8"
+                        }
+                    };
+
+                    heap_ref = true;
+
+                    let kind = context
+                        .table
+                        .get_type_by_name(ident.intern(&mut context.pool))
+                        .unwrap();
+                    FieldType::HeapArray(HeapArraySymbol { kind })
+                }
             }
-
-            let ident = match node.ident() {
-                Parsed::Ok(node) => node.value,
-                &Parsed::Broken(span) => {
-                    context.diag.report_err::<()>(SyntaxError::UnexpectedToken {
-                        expected: "identifier",
-                        span: span.into(),
-                    });
-                    "u8"
-                }
-            };
-
-            heap_ref = true;
-
-            let kind = context
-                .table
-                .get_type_by_name(ident.intern(&mut context.pool))
-                .unwrap();
-            FieldType::HeapArray(HeapArraySymbol { kind })
         }
+        Parsed::Broken(span) => return None,
     };
-    FieldSymbol {
-        ident: node.ident.value.intern(&mut context.pool),
+
+    Some(FieldSymbol {
+        ident: ident.value.intern(&mut context.pool),
         kind,
         metadata: FieldMetadata {
             heap_ref,
             padding: false,
         },
-    }
+    })
 }
 
 fn resolve_fields(
@@ -461,7 +482,11 @@ fn resolve_fields(
         header
             .iter()
             .copied()
-            .chain(nodes.iter().map(|f| resolve_field(context, f, is_object)))
+            .chain(
+                nodes
+                    .iter()
+                    .filter_map(|f| resolve_field(context, f, is_object)),
+            )
             .collect::<Vec<_>>()
             .into_iter(),
     );

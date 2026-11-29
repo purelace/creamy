@@ -88,6 +88,12 @@ pub enum SyntaxError {
         #[label("Here")]
         span: SourceSpan,
     },
+
+    #[error("unexpected trailing tokens")]
+    UnexpectedTrailingTokens {
+        #[label("Here")]
+        span: SourceSpan,
+    },
 }
 
 #[derive(Debug, Error, Diagnostic, Clone, PartialEq, Eq)]

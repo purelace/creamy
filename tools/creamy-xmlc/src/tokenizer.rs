@@ -41,6 +41,7 @@ impl Span {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Token {
     Ident(Span),
     /// "..."

@@ -1,4 +1,4 @@
-#![allow(unused)]
+//#![allow(unused)]
 
 use std::iter::Peekable;
 
@@ -16,13 +16,34 @@ macro_rules! any {
     };
 }
 
+macro_rules! any_matches {
+    (
+        $token:ident,
+        $($element:ident),* $(,)?) => {{
+            const SLICE: &[Token] = &[$(
+                Token::$element(Span::new(0, 0)),
+            )*];
+            SLICE.iter().any(|t| t.matches($token))
+        }
+    };
+}
+
 #[derive(Debug)]
 pub enum Parsed<T: core::fmt::Debug> {
     Ok(T),
     Broken(Span),
 }
 
-#[derive(Debug)]
+impl<T: Clone + core::fmt::Debug> Clone for Parsed<T> {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Ok(node) => Self::Ok(node.clone()),
+            Self::Broken(span) => Self::Broken(*span),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct IdentifierNode<'src> {
     pub value: &'src str,
     pub span: Span,
@@ -107,23 +128,26 @@ pub struct StaticArrayNode<'src> {
 pub enum TypeRefNode<'src> {
     Identifier(Parsed<IdentifierNode<'src>>),
     StaticArray(StaticArrayNode<'src>),
-    DynamicArray(Box<TypeRefNode<'src>>),
+    DynamicArray(Box<Parsed<TypeRefNode<'src>>>),
 }
 
 impl<'src> TypeRefNode<'src> {
-    pub const fn ident(&self) -> &Parsed<IdentifierNode<'src>> {
+    pub fn ident(&self) -> Parsed<IdentifierNode<'src>> {
         match self {
-            TypeRefNode::Identifier(n) => n,
-            TypeRefNode::StaticArray(n) => &n.kind,
-            TypeRefNode::DynamicArray(n) => n.ident(),
+            TypeRefNode::Identifier(n) => n.clone(),
+            TypeRefNode::StaticArray(n) => n.kind.clone(),
+            TypeRefNode::DynamicArray(n) => match n.as_ref() {
+                Parsed::Ok(n) => n.ident(),
+                Parsed::Broken(span) => Parsed::Broken(*span),
+            },
         }
     }
 }
 
 #[derive(Debug)]
 pub struct FieldNode<'src> {
-    pub ident: IdentifierNode<'src>,
-    pub kind: TypeRefNode<'src>,
+    pub ident: Parsed<IdentifierNode<'src>>,
+    pub kind: Parsed<TypeRefNode<'src>>,
 }
 
 #[derive(Debug)]
@@ -412,10 +436,35 @@ impl<'src> SyntaxTreeBuilder<'src> {
                 });
                 Err(other)
             }
-            None => {
-                diag.report_err::<()>(SyntaxError::UnexpectedEOF);
-                Ok(()) //TODO: fix
+            None => todo!("end of file"),
+        }
+    }
+
+    fn consume_semicolon(&mut self, diag: &mut Diagnostics) -> Result<(), Token> {
+        match self.tokenizer.next() {
+            Some(Token::Semicolon(_)) => Ok(()),
+            Some(other) => {
+                diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                    expected: ";",
+                    span: other.span().into(),
+                });
+                Err(other)
             }
+            None => todo!("end of file"),
+        }
+    }
+
+    fn consume_colon(&mut self, diag: &mut Diagnostics) -> Result<(), Token> {
+        match self.tokenizer.next() {
+            Some(Token::Colon(_)) => Ok(()),
+            Some(other) => {
+                diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                    expected: ":",
+                    span: other.span().into(),
+                });
+                Err(other)
+            }
+            None => todo!("end of file"),
         }
     }
 
@@ -656,7 +705,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
                     value: self.slice_for(span),
                     span,
                 }),
-                err => self.consume_number_or_skip_until(any!(Comma, RBrace)),
+                _ => self.consume_number_or_skip_until(any!(Comma, RBrace)),
             },
         };
 
@@ -681,7 +730,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
                 Some(Token::Comma(_)) => {
                     self.tokenizer.next();
                 }
-                Some(other) => {
+                Some(_) => {
                     diag.report_err::<()>(SyntaxError::UnexpectedTokenWithList {
                         list: &[",", "}"],
                         span: {
@@ -717,14 +766,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
         }
     }
 
-    fn consume_colon(&mut self, diag: &mut Diagnostics) {
-        match self.tokenizer.next() {
-            Some(Token::Colon(_)) => {}
-            Some(other) => todo!(),
-            None => todo!("end of file"),
-        }
-    }
-
     fn consume_langle(&mut self, diag: &mut Diagnostics) -> bool {
         match self.tokenizer.next() {
             Some(Token::LAngle(_)) => true,
@@ -743,63 +784,147 @@ impl<'src> SyntaxTreeBuilder<'src> {
         }
     }
 
-    fn consume_semicolon(&mut self, diag: &mut Diagnostics) {
-        match self.tokenizer.next() {
-            Some(Token::Semicolon(_)) => {}
-            Some(other) => todo!(),
-            None => todo!("end of file"),
-        }
-    }
+    fn consume_type_ref_node_with(
+        &mut self,
+        diag: &mut Diagnostics,
+        token: Token,
+    ) -> Parsed<TypeRefNode<'src>> {
+        // [x; y]
+        // Array<..>
+        // Iter
 
-    fn consume_type_ref_node(&mut self, diag: &mut Diagnostics) -> TypeRefNode<'src> {
-        match self.tokenizer.next() {
-            Some(Token::Ident(span)) => {
+        match token {
+            Token::Ident(span) => {
                 let ident = self.slice_for(span);
                 if ident == "Array" {
                     self.consume_langle(diag);
                     let kind = self.consume_type_ref_node(diag);
                     self.consume_rangle(diag);
-                    TypeRefNode::DynamicArray(Box::new(kind))
+                    Parsed::Ok(TypeRefNode::DynamicArray(Box::new(kind)))
                 } else {
-                    TypeRefNode::Identifier(Parsed::Ok(IdentifierNode { value: ident, span }))
+                    Parsed::Ok(TypeRefNode::Identifier(Parsed::Ok(IdentifierNode {
+                        value: ident,
+                        span,
+                    })))
                 }
             }
-            Some(Token::LBracket(_)) => {
+            Token::LBracket(_) => {
                 let kind = self.consume_ident_or_skip_until(any!(Semicolon));
-                self.consume_semicolon(diag);
-                let size = self.consume_number_or_skip_until(any!(RBracket));
+                let size = match self.consume_semicolon(diag) {
+                    Ok(()) => self.consume_number_or_skip_until(any!(RBracket)),
+                    Err(err) => match err {
+                        Token::Number(span) => Parsed::Ok(NumberNode {
+                            value: self.slice_for(span),
+                            span,
+                        }),
+                        _ => self.consume_number_or_skip_until(any!(RBracket)),
+                    },
+                };
                 self.consume_rbracket(diag);
-                TypeRefNode::StaticArray(StaticArrayNode { kind, size })
+                Parsed::Ok(TypeRefNode::StaticArray(StaticArrayNode { kind, size }))
             }
-            Some(other) => todo!("other: {other:#?}"),
+            other => todo!("other: {other:#?}"),
+        }
+    }
+
+    fn consume_type_ref_node(&mut self, diag: &mut Diagnostics) -> Parsed<TypeRefNode<'src>> {
+        match self.tokenizer.next() {
+            Some(token) => self.consume_type_ref_node_with(diag, token),
             None => todo!("end of file"),
         }
+    }
+
+    fn consume_type_ref_or_skip_until(
+        &mut self,
+        diag: &mut Diagnostics,
+        slice: &[Token],
+    ) -> Parsed<TypeRefNode<'src>> {
+        match self.consume_type_ref_node(diag) {
+            Parsed::Ok(node) => Parsed::Ok(node),
+            Parsed::Broken(span) => match self.skip_until(slice) {
+                Some(token) => Parsed::Broken(Span::extend(span, token.span())),
+                None => Parsed::Broken(span),
+            },
+        }
+    }
+
+    fn consume_field(&mut self, diag: &mut Diagnostics) -> FieldNode<'src> {
+        let ident = self.consume_ident_or_skip_until(any!(Colon, Comma, RBrace));
+        let kind = match self.tokenizer.peek() {
+            Some(Token::Colon(_)) => {
+                self.tokenizer.next();
+                self.consume_type_ref_node(diag)
+            }
+            Some(&Token::Comma(span) | &Token::RBrace(span)) => {
+                diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                    expected: "type",
+                    span: span.into(),
+                });
+                Parsed::Broken(span)
+            }
+            Some(&token) => {
+                self.tokenizer.next();
+                match token {
+                    Token::Ident(_) => self.consume_type_ref_node_with(diag, token),
+                    _ => self.consume_type_ref_or_skip_until(diag, any!(Comma, RBrace)),
+                }
+            }
+            None => todo!("end of file"),
+        };
+
+        FieldNode { ident, kind }
     }
 
     fn consume_field_list(&mut self, diag: &mut Diagnostics) -> Vec<FieldNode<'src>> {
         let mut inner = Vec::new();
 
         loop {
-            match self.tokenizer.next() {
-                Some(Token::Ident(span)) => {
-                    let ident = IdentifierNode {
-                        value: self.slice_for(span),
-                        span,
-                    };
-                    self.consume_colon(diag);
-                    let kind = self.consume_type_ref_node(diag);
+            if let Some(Token::RBrace(_)) = self.tokenizer.peek() {
+                self.tokenizer.next();
+                break;
+            }
 
-                    inner.push(FieldNode { ident, kind });
+            inner.push(self.consume_field(diag));
+            match self.tokenizer.peek() {
+                Some(Token::RBrace(_)) => {
+                    self.tokenizer.next();
+                    break;
+                }
+                Some(Token::Comma(_)) => {
+                    self.tokenizer.next();
+                }
+                Some(err) => {
+                    if any_matches!(err, LBracket, Ident) {
+                        diag.report_err::<()>(SyntaxError::UnexpectedTokenWithList {
+                            list: &[",", "}"],
+                            span: {
+                                let previous = self.tokenizer.previous_span;
+                                Span::new(
+                                    previous.offset() + 1,
+                                    previous.length().saturating_sub(1),
+                                )
+                                .into()
+                            },
+                        });
+                    } else {
+                        let err = err.span();
+                        let span = match self.skip_until(any!(Comma, RBrace)) {
+                            Some(token) => Span::extend(err, token.span()),
+                            None => err,
+                        };
 
-                    match self.tokenizer.next() {
-                        Some(Token::RBrace(_)) => break,
-                        Some(Token::Comma(_)) => {}
-                        Some(other) => todo!("other: {other:#?}"),
-                        None => todo!("end of file"),
+                        diag.report_err::<()>(SyntaxError::UnexpectedTrailingTokens {
+                            span: span.into(),
+                        });
+
+                        match self.tokenizer.next() {
+                            Some(Token::Comma(_)) => {}
+                            Some(Token::RBrace(_)) => break,
+                            None => todo!("end of file"),
+                            _ => unreachable!(),
+                        }
                     }
                 }
-                Some(Token::RBrace(_)) => break,
-                Some(other) => todo!("other: {other:#?}"),
                 None => todo!("end of file"),
             }
         }
@@ -885,6 +1010,10 @@ impl<'src> SyntaxTreeBuilder<'src> {
         })
     }
 }
+
+//struct Test {
+//    value: u16; 10dfsfsf,
+//}
 
 #[derive(Default, Debug)]
 pub struct SyntaxTree<'src> {

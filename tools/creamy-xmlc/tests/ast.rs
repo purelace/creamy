@@ -33,6 +33,17 @@ fn ast_errors() {
             }
             .into(),
             SyntaxError::UnexpectedToken {
+                expected: ";",
+                span: zero_span()
+            }
+            .into(),
+            SyntaxError::UnexpectedTokenWithList {
+                list: &[",", "}"],
+                span: zero_span(),
+            }
+            .into(),
+            SyntaxError::UnexpectedTrailingTokens { span: zero_span() }.into(),
+            SyntaxError::UnexpectedToken {
                 expected: "number",
                 span: zero_span()
             }
@@ -46,7 +57,17 @@ fn ast_errors() {
                 expected: "identifier",
                 span: zero_span()
             }
-            .into()
+            .into(),
+            SyntaxError::UnexpectedToken {
+                expected: "identifier",
+                span: zero_span()
+            }
+            .into(),
+            SyntaxError::UnexpectedToken {
+                expected: "number",
+                span: zero_span()
+            }
+            .into(),
         ],
         SAMPLE
     );
