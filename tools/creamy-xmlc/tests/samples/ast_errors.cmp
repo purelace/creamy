@@ -28,7 +28,9 @@ enum[16] Answer {
 struct Data {
     value0: [u8: 1],
     value1: [@; _]
-    value2: u16; 10],
-    //value3: [u32; 100,
-    //value4: u64: 20,
+    value2: u16; 1],
+    value3: [u32; 1,
+    value4: u64: 20,
 }
+
+message I Request {}

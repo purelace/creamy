@@ -645,28 +645,49 @@ impl<'src> SyntaxTreeBuilder<'src> {
         }
     }
 
-    fn consume_lbracket(&mut self, diag: &mut Diagnostics) {
-        match self.tokenizer.next() {
-            Some(Token::LBracket(_)) => {}
-            Some(other) => todo!(),
+    fn try_consume_lbracket(&mut self, diag: &mut Diagnostics) {
+        match self.tokenizer.peek() {
+            Some(Token::LBracket(_)) => {
+                self.tokenizer.next();
+            }
+            Some(other) => {
+                let span = Span::new(other.span().offset().saturating_sub(1), 1);
+                diag.report_err::<()>(SyntaxError::MissingDelimiter {
+                    expected: '[',
+                    span: span.into(),
+                });
+            }
             None => todo!("end of file"),
         }
     }
 
-    fn consume_rbracket(&mut self, diag: &mut Diagnostics) {
-        match self.tokenizer.next() {
-            Some(Token::RBracket(_)) => {}
-            Some(other) => todo!(),
+    fn try_consume_rbracket(&mut self, center: Span, diag: &mut Diagnostics) {
+        match self.tokenizer.peek() {
+            Some(Token::RBracket(_)) => {
+                self.tokenizer.next();
+            }
+            Some(_) => {
+                let span = Span::new(center.offset() + 1, 1);
+                diag.report_err::<()>(SyntaxError::MissingDelimiter {
+                    expected: ']',
+                    span: span.into(),
+                });
+            }
             None => todo!("end of file"),
         }
     }
 
     fn consume_modifier(&mut self, diag: &mut Diagnostics) -> ModifierNode<'src> {
-        self.consume_lbracket(diag);
+        self.try_consume_lbracket(diag);
         let node = ModifierNode {
             ident: self.consume_ident_or_skip_until(any!(RBracket)),
         };
-        self.consume_rbracket(diag);
+        let span = match &node.ident {
+            Parsed::Ok(node) => node.span,
+            Parsed::Broken(span) => *span,
+        };
+
+        self.try_consume_rbracket(span, diag);
         node
     }
 
@@ -807,7 +828,11 @@ impl<'src> SyntaxTreeBuilder<'src> {
                         _ => self.consume_number_or_skip_until(any!(RBracket)),
                     },
                 };
-                self.consume_rbracket(diag);
+                let span = match &size {
+                    Parsed::Ok(node) => node.span,
+                    Parsed::Broken(span) => *span,
+                };
+                self.try_consume_rbracket(span, diag);
                 Parsed::Ok(TypeRefNode::StaticArray(StaticArrayNode { kind, size }))
             }
             other => todo!("other: {other:#?}"),
@@ -999,7 +1024,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
 }
 
 //struct Test {
-//    value: u16; 10dfsfsf,
+//    value: [u8; 0,
 //}
 
 #[derive(Default, Debug)]

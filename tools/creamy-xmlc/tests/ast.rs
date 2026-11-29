@@ -43,6 +43,22 @@ fn ast_errors() {
             }
             .into(),
             SyntaxError::UnexpectedTrailingTokens { span: zero_span() }.into(),
+            SyntaxError::MissingDelimiter {
+                expected: ']',
+                span: zero_span()
+            }
+            .into(),
+            SyntaxError::UnexpectedTrailingTokens { span: zero_span() }.into(),
+            SyntaxError::MissingDelimiter {
+                expected: '[',
+                span: zero_span()
+            }
+            .into(),
+            SyntaxError::MissingDelimiter {
+                expected: ']',
+                span: zero_span()
+            }
+            .into(),
             SyntaxError::UnexpectedToken {
                 expected: "number",
                 span: zero_span()

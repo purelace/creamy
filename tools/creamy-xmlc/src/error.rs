@@ -94,6 +94,13 @@ pub enum SyntaxError {
         #[label("Here")]
         span: SourceSpan,
     },
+
+    #[error("missing delimiter `{expected}`")]
+    MissingDelimiter {
+        expected: char,
+        #[label("Here")]
+        span: SourceSpan,
+    },
 }
 
 #[derive(Debug, Error, Diagnostic, Clone, PartialEq, Eq)]
