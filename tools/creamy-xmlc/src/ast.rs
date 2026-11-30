@@ -230,6 +230,7 @@ impl<'src> TypeRefNode<'src> {
 
 #[derive(Debug)]
 pub struct FieldNode<'src> {
+    pub span: Span,
     pub docs: Vec<Span>,
     pub ident: Parsed<IdentifierNode<'src>>,
     pub kind: Parsed<TypeRefNode<'src>>,
@@ -237,6 +238,7 @@ pub struct FieldNode<'src> {
 
 #[derive(Debug)]
 pub struct StructNode<'src> {
+    pub span: Span,
     pub docs: Vec<Span>,
     pub attributes: Vec<AttributeListNode<'src>>,
     pub ident: Parsed<IdentifierNode<'src>>,
@@ -245,6 +247,7 @@ pub struct StructNode<'src> {
 
 #[derive(Debug)]
 pub struct VariantNode<'src> {
+    pub span: Span,
     pub docs: Vec<Span>,
     pub ident: Parsed<IdentifierNode<'src>>,
     pub value: Parsed<NumberNode<'src>>,
@@ -257,6 +260,7 @@ pub struct ModifierNode<'src> {
 
 #[derive(Debug)]
 pub struct EnumNode<'src> {
+    pub span: Span,
     pub docs: Vec<Span>,
     pub attributes: Vec<AttributeListNode<'src>>,
     pub modifier: ModifierNode<'src>,
@@ -267,11 +271,12 @@ pub struct EnumNode<'src> {
 #[derive(Debug)]
 pub struct OptionNode<'src> {
     pub docs: Vec<Span>,
-    pub ident: IdentifierNode<'src>,
+    pub ident: Parsed<IdentifierNode<'src>>,
 }
 
 #[derive(Debug)]
 pub struct FlagsNode<'src> {
+    pub span: Span,
     pub docs: Vec<Span>,
     pub attributes: Vec<AttributeListNode<'src>>,
     pub ident: Parsed<IdentifierNode<'src>>,
@@ -287,6 +292,7 @@ pub enum MessageNodeType {
 
 #[derive(Debug)]
 pub struct MessageNode<'src> {
+    pub span: Span,
     pub docs: Vec<Span>,
     pub attributes: Vec<AttributeListNode<'src>>,
     pub ident: Parsed<IdentifierNode<'src>>,
@@ -382,33 +388,39 @@ impl<'src> SyntaxTreeBuilder<'src> {
                     let docs = self.tokenizer.take_docs();
                     match self.slice_for(span) {
                         "flags" => tree.flags.push(self.consume_flags(
+                            span,
                             docs,
                             core::mem::take(&mut attributes),
                             diag,
                         )),
                         "enum" => tree.enums.push(self.consume_enum(
+                            span,
                             docs,
                             core::mem::take(&mut attributes),
                             diag,
                         )),
                         "struct" => tree.complex.push(self.consume_struct(
+                            span,
                             docs,
                             core::mem::take(&mut attributes),
                             diag,
                         )),
                         "inc" => tree.complex.push(self.consume_message(
+                            span,
                             MessageNodeType::Inc,
                             docs,
                             core::mem::take(&mut attributes),
                             diag,
                         )),
                         "out" => tree.complex.push(self.consume_message(
+                            span,
                             MessageNodeType::Out,
                             docs,
                             core::mem::take(&mut attributes),
                             diag,
                         )),
                         "dup" => tree.complex.push(self.consume_message(
+                            span,
                             MessageNodeType::Dup,
                             docs,
                             core::mem::take(&mut attributes),
@@ -670,38 +682,43 @@ impl<'src> SyntaxTreeBuilder<'src> {
         list
     }
 
-    fn consume_lbrace(&mut self, diag: &mut Diagnostics) {
-        match self.tokenizer.next() {
-            Some(Token::LBrace(_)) => {}
-            Some(other) => todo!(),
-            None => todo!("end of file"),
-        }
-    }
+    try_consume_delimiter!(try_consume_lbracket, LBracket, '[');
+    try_consume_delimiter_with!(try_consume_rbracket, RBracket, ']');
+    try_consume_delimiter!(try_consume_langle, LAngle, '<');
+    try_consume_delimiter_with!(try_consume_rangle, RAngle, '>');
+    try_consume_delimiter!(try_consume_lbrace, LBrace, '{');
+    try_consume_delimiter_with!(try_consume_rbrace, RBrace, '}');
 
     fn consume_option_list_node(&mut self, diag: &mut Diagnostics) -> Vec<OptionNode<'src>> {
         let mut inner = Vec::new();
 
         loop {
-            match self.tokenizer.next() {
-                Some(Token::Ident(span)) => {
-                    inner.push(OptionNode {
-                        docs: self.tokenizer.take_docs(),
-                        ident: IdentifierNode {
-                            value: self.slice_for(span),
-                            span,
-                        },
-                    });
+            if let Some(Token::RBrace(_)) = self.tokenizer.peek() {
+                break;
+            }
 
-                    match self.tokenizer.next() {
-                        Some(Token::RBrace(_)) => break,
-                        Some(Token::Comma(_)) => {}
-                        Some(other) => todo!("other: {other:#?}"),
-                        None => todo!("end of file"),
-                    }
+            let ident = self.consume_ident_or_skip_until(any!(Comma, RBrace));
+            inner.push(OptionNode {
+                docs: self.tokenizer.take_docs(),
+                ident,
+            });
+
+            match self.tokenizer.peek() {
+                Some(Token::Comma(_)) => {
+                    self.tokenizer.next();
                 }
                 Some(Token::RBrace(_)) => break,
-                Some(other) => todo!("other: {other:#?}"),
-                None => todo!("end of file"),
+                Some(_) => {
+                    diag.report_err::<()>(SyntaxError::UnexpectedTokenWithList {
+                        list: &[",", "}"],
+                        span: {
+                            let previous = self.tokenizer.previous_span;
+                            Span::new(previous.offset() + 1, previous.length().saturating_sub(1))
+                                .into()
+                        },
+                    });
+                }
+                None => todo!("eof error"),
             }
         }
 
@@ -710,26 +727,25 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
     fn consume_flags(
         &mut self,
+        keyword: Span,
         docs: Vec<Span>,
         attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
     ) -> FlagsNode<'src> {
         let ident = self.consume_ident_or_skip_until(any!(LBrace));
-        self.consume_lbrace(diag);
+        let lbrace_span = self.try_consume_lbrace(diag);
         let options = self.consume_option_list_node(diag);
+        let rbrace_span =
+            self.try_consume_rbrace(options.last().map_or(lbrace_span, |n| n.ident.span()), diag);
 
         FlagsNode {
+            span: Span::extend(keyword, rbrace_span),
             docs,
             attributes,
             ident,
             options,
         }
     }
-
-    try_consume_delimiter!(try_consume_lbracket, LBracket, '[');
-    try_consume_delimiter_with!(try_consume_rbracket, RBracket, ']');
-    try_consume_delimiter!(try_consume_langle, LAngle, '<');
-    try_consume_delimiter_with!(try_consume_rangle, RAngle, '>');
 
     fn consume_modifier(&mut self, diag: &mut Diagnostics) -> ModifierNode<'src> {
         self.try_consume_lbracket(diag);
@@ -772,6 +788,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         };
 
         VariantNode {
+            span: Span::extend(ident.span(), value.span()),
             docs: self.tokenizer.take_docs(),
             ident,
             value,
@@ -783,16 +800,12 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
         loop {
             if let Some(Token::RBrace(_)) = self.tokenizer.peek() {
-                self.tokenizer.next();
                 break;
             }
 
             inner.push(self.consume_variant(diag));
             match self.tokenizer.peek() {
-                Some(Token::RBrace(_)) => {
-                    self.tokenizer.next();
-                    break;
-                }
+                Some(Token::RBrace(_)) => break,
                 Some(Token::Comma(_)) => {
                     self.tokenizer.next();
                 }
@@ -814,16 +827,20 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
     fn consume_enum(
         &mut self,
+        keyword: Span,
         docs: Vec<Span>,
         attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
     ) -> EnumNode<'src> {
         let modifier = self.consume_modifier(diag);
         let ident = self.consume_ident_or_skip_until(any!(LBrace));
-        self.consume_lbrace(diag);
+        let lbrace_span = self.try_consume_lbrace(diag);
         let variants = self.consume_variants_list_node(diag);
+        let rbrace_span =
+            self.try_consume_rbrace(variants.last().map_or(lbrace_span, |n| n.span), diag);
 
         EnumNode {
+            span: Span::extend(keyword, rbrace_span),
             docs,
             attributes,
             modifier,
@@ -925,6 +942,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         };
 
         FieldNode {
+            span: Span::extend(ident.span(), kind.span()),
             docs: self.tokenizer.take_docs(),
             ident,
             kind,
@@ -936,16 +954,12 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
         loop {
             if let Some(Token::RBrace(_)) = self.tokenizer.peek() {
-                self.tokenizer.next();
                 break;
             }
 
             inner.push(self.consume_field(diag));
             match self.tokenizer.peek() {
-                Some(Token::RBrace(_)) => {
-                    self.tokenizer.next();
-                    break;
-                }
+                Some(Token::RBrace(_)) => break,
                 Some(Token::Comma(_)) => {
                     self.tokenizer.next();
                 }
@@ -990,15 +1004,19 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
     fn consume_struct(
         &mut self,
+        keyword: Span,
         docs: Vec<Span>,
         attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
     ) -> ComplexType<'src> {
         let ident = self.consume_ident_or_skip_until(any!(LBrace));
-        self.consume_lbrace(diag);
+        let lbrace_span = self.try_consume_lbrace(diag);
         let fields = self.consume_field_list(diag);
+        let rbrace_span =
+            self.try_consume_rbrace(fields.last().map_or(lbrace_span, |n| n.span), diag);
 
         ComplexType::Struct(StructNode {
+            span: Span::extend(keyword, rbrace_span),
             docs,
             attributes,
             ident,
@@ -1008,6 +1026,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
     fn consume_message(
         &mut self,
+        keyword: Span,
         kind: MessageNodeType,
         docs: Vec<Span>,
         attributes: Vec<AttributeListNode<'src>>,
@@ -1027,10 +1046,13 @@ impl<'src> SyntaxTreeBuilder<'src> {
             Some(other) => todo!("other: {other:#?}"),
             None => todo!("end of file"),
         };
-        self.consume_lbrace(diag);
+        let lbrace_span = self.try_consume_lbrace(diag);
         let fields = self.consume_field_list(diag);
+        let rbrace_span =
+            self.try_consume_rbrace(fields.last().map_or(lbrace_span, |n| n.span), diag);
 
         ComplexType::Message(MessageNode {
+            span: Span::extend(keyword, rbrace_span),
             docs,
             attributes,
             ident,

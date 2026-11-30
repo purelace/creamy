@@ -215,11 +215,12 @@ fn resolve_option_list(context: &mut Context, nodes: &[OptionNode<'_>]) -> Box<[
 
     let mut options = Vec::with_capacity(nodes.len());
     for root in nodes {
-        let ident = root.ident.value.intern(&mut context.pool);
-        if context.contains_name_in_scope(&root.ident) {
+        let ident = get_ident_or!(&root.ident, context, continue);
+        if context.contains_name_in_scope(ident) {
             continue;
         }
 
+        let ident = ident.value.intern(&mut context.pool);
         options.push(OptionSymbol {
             docs: collect_docs(&root.docs, context),
             ident,
@@ -287,7 +288,12 @@ fn resolve_variants(
 
     let mut variants = Vec::with_capacity(nodes.len());
     for root in nodes {
-        let VariantNode { docs, ident, value } = root;
+        let VariantNode {
+            span: _,
+            docs,
+            ident,
+            value,
+        } = root;
         let ident = get_ident_or!(ident, context, continue);
         let value = get_number_or!(value, context, continue);
 
