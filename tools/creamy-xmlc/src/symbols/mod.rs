@@ -5,7 +5,6 @@ mod field;
 mod flags;
 mod message;
 mod numeric;
-mod object;
 mod repr;
 
 use creamy_binary::BinWrite;
@@ -14,37 +13,12 @@ pub use field::*;
 pub use flags::*;
 pub use message::*;
 pub use numeric::*;
-pub use object::*;
 pub use repr::PrimitiveRepr;
 
 use crate::{
     table::TypeId,
     utils::{Size, strpool::StringId},
 };
-
-#[derive(Debug)]
-pub enum Type {
-    Numeric(NumericSymbol),
-    Flags(FlagsSymbol),
-    Enum(EnumSymbol),
-    Struct(StructSymbol),
-    Object(ObjectSymbol),
-    ObjectView(ObjectViewSymbol),
-}
-
-impl Type {
-    #[must_use]
-    pub const fn ident(&self) -> StringId {
-        match self {
-            Type::Numeric(s) => s.name(),
-            Type::Flags(s) => s.ident,
-            Type::Enum(s) => s.ident,
-            Type::Struct(s) => s.ident,
-            Type::Object(s) => s.ident,
-            Type::ObjectView(s) => s.ident,
-        }
-    }
-}
 
 #[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ArraySymbol {
@@ -61,11 +35,30 @@ impl ArraySymbol {
     }
 }
 
+#[derive(Default, Debug, Clone, Copy)]
+pub struct StructMetadata {
+    pub builtin: bool,
+    pub heap_ref: bool,
+}
+
+#[derive(Debug)]
+pub enum StructType {
+    Simple,
+    Complex { view: TypeId },
+}
+
 #[derive(Debug)]
 pub struct StructSymbol {
     pub ident: StringId,
     pub fields: Box<[FieldSymbol]>,
-    pub builtin: bool,
+    pub metadata: StructMetadata,
+    pub kind: StructType,
+}
+
+#[derive(Debug)]
+pub struct StructViewSymbol {
+    pub ident: StringId,
+    pub fields: Box<[FieldSymbol]>,
 }
 
 #[derive(Debug)]
@@ -73,4 +66,26 @@ pub struct ArrayFieldSymbol {
     pub ident: StringId,
     pub kind: TypeId,
     pub len: StringId,
+}
+
+#[derive(Debug)]
+pub enum Type {
+    Numeric(NumericSymbol),
+    Flags(FlagsSymbol),
+    Enum(EnumSymbol),
+    Struct(StructSymbol),
+    StructView(StructViewSymbol),
+}
+
+impl Type {
+    #[must_use]
+    pub const fn ident(&self) -> StringId {
+        match self {
+            Type::Numeric(s) => s.name(),
+            Type::Flags(s) => s.ident,
+            Type::Enum(s) => s.ident,
+            Type::Struct(s) => s.ident,
+            Type::StructView(s) => s.ident,
+        }
+    }
 }

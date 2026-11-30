@@ -23,16 +23,15 @@ use crate::{
     Diagnostics,
     ast::{
         AttributeListNode, ComplexType, DefineValueNode, DirectiveNode, EnumNode, FieldNode,
-        FlagsNode, IdentifierNode, MessageNode, MessageNodeType, ModifierNode, NumberNode,
-        ObjectNode, OptionNode, Parsed, StructNode, SyntaxTree, SyntaxTreeBuilder, TypeRefNode,
-        VariantNode,
+        FlagsNode, IdentifierNode, MessageNode, MessageNodeType, NumberNode, OptionNode, Parsed,
+        StructNode, SyntaxTree, SyntaxTreeBuilder, TypeRefNode, VariantNode,
     },
     error::{ProtocolErrorExt, SemanticError, SyntaxError},
     symbols::{
         ApiStatus, ArraySymbol, EnumSymbol, F32_ID, F64_ID, FieldMetadata, FieldSymbol, FieldType,
         FlagsSymbol, HeapArraySymbol, I8_ID, I16_ID, I32_ID, I64_ID, I128_ID, LayoutEntry,
-        MessageSymbol, MessageSymbolType, Number, ObjectMetadata, ObjectSymbol, ObjectViewSymbol,
-        PrimitiveRepr, SerializationLayout, SpecialType, StreamMetadata, StreamView, StructSymbol,
+        MessageSymbol, MessageSymbolType, Number, PrimitiveRepr, SerializationLayout, SpecialType,
+        StreamMetadata, StreamView, StructMetadata, StructSymbol, StructType, StructViewSymbol,
         T_U8_ID, Type, U8_ID, U16_ID, U32_ID, U64_ID, U128_ID, VariantSymbol,
     },
     table::{FinishedSymbolTable, SymbolTable, TypeId, TypeMeta},
@@ -363,7 +362,7 @@ fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
     }
 }
 
-fn resolve_field(context: &mut Context, node: &FieldNode, is_object: bool) -> Option<FieldSymbol> {
+fn resolve_field(context: &mut Context, node: &FieldNode) -> Option<FieldSymbol> {
     let mut heap_ref = false;
     let ident = get_ident_or!(&node.ident, context, return None);
     let kind = match &node.kind {
@@ -386,7 +385,7 @@ fn resolve_field(context: &mut Context, node: &FieldNode, is_object: bool) -> Op
                             .table
                             .get_type_by_name(ident.intern(&mut context.pool))
                             .inspect(|id| {
-                                if let Type::Object(s) = context.table.get_type(*id)
+                                if let Type::Struct(s) = context.table.get_type(*id)
                                     && s.metadata.heap_ref
                                 {
                                     heap_ref = true;
@@ -426,10 +425,6 @@ fn resolve_field(context: &mut Context, node: &FieldNode, is_object: bool) -> Op
                     FieldType::StaticArray(ArraySymbol { kind, len })
                 }
                 TypeRefNode::DynamicArray(node) => {
-                    if !is_object {
-                        todo!("report err")
-                    }
-
                     let ident_node = match node.as_ref() {
                         Parsed::Ok(node) => node.ident(),
                         Parsed::Broken(_) => return None,
@@ -456,7 +451,7 @@ fn resolve_field(context: &mut Context, node: &FieldNode, is_object: bool) -> Op
                 }
             }
         }
-        Parsed::Broken(span) => return None,
+        Parsed::Broken(_) => return None,
     };
 
     Some(FieldSymbol {
@@ -469,31 +464,35 @@ fn resolve_field(context: &mut Context, node: &FieldNode, is_object: bool) -> Op
     })
 }
 
+struct FieldList {
+    inner: Box<[FieldSymbol]>,
+    heap_ref: bool,
+}
+
 fn resolve_fields(
+    max_align: Option<u8>,
     context: &mut Context,
     header: &[FieldSymbol],
     nodes: &[FieldNode],
-    max_align: Option<u8>,
-    is_object: bool,
-) -> Box<[FieldSymbol]> {
+) -> FieldList {
     let mut fields = Vec::with_capacity(nodes.len() + header.len());
     let calc = LayoutCalculator::new(
         max_align,
         header
             .iter()
             .copied()
-            .chain(
-                nodes
-                    .iter()
-                    .filter_map(|f| resolve_field(context, f, is_object)),
-            )
+            .chain(nodes.iter().filter_map(|f| resolve_field(context, f)))
             .collect::<Vec<_>>()
             .into_iter(),
     );
 
+    let mut heap_ref = false;
     for (item, _) in calc {
         let symbol = match item {
-            LayoutItem::Field(s) => s,
+            LayoutItem::Field(s) => {
+                heap_ref |= s.metadata.heap_ref;
+                s
+            }
             LayoutItem::Padding { index, size } => FieldSymbol {
                 ident: context.pool.get_id_or_add(&format!("__padding{index}")),
                 kind: FieldType::StaticArray(ArraySymbol {
@@ -510,63 +509,36 @@ fn resolve_fields(
         fields.push(symbol);
     }
 
-    fields.into_boxed_slice()
-}
-
-fn resolve_struct(context: &mut Context, node: &StructNode) {
-    let ident = get_ident_or!(&node.ident, context, return);
-
-    let attributes = resolve_attribute_list(context, &node.attributes);
-    //TODO: attributes support
-    let fields = resolve_fields(context, &[], &node.fields, None, false);
-    let meta = get_meta(None, &fields).or_recover(&mut context.diag);
-    if meta.size().value() > 24 {
-        context.diag.report_err::<()>(SemanticError::InvalidSize {
-            actual: meta.size().value(),
-        });
-    }
-    let s = StructSymbol {
-        ident: ident.value.intern(&mut context.pool),
-        fields,
-        builtin: attributes.builtin,
-    };
-    context.table.register_type(meta, Type::Struct(s));
-}
-
-fn is_heap_ref_field(context: &Context, f: &FieldSymbol) -> bool {
-    match &f.kind {
-        FieldType::Type(id) => {
-            if let Type::Object(s) = context.table.get_type(*id) {
-                s.metadata.heap_ref
-            } else {
-                false
-            }
-        }
-        FieldType::StaticArray(_) | FieldType::Special(_) => false,
-        FieldType::HeapArray(_) => true,
+    FieldList {
+        inner: fields.into_boxed_slice(),
+        heap_ref,
     }
 }
 
-fn collect_object_metadata(
+fn collect_struct_metadata(
     context: &mut Context,
-    fields: &[FieldSymbol],
+    heap_ref: bool,
     attributes: &[AttributeListNode],
-) -> ObjectMetadata {
-    let mut metadata = ObjectMetadata::default();
+) -> StructMetadata {
+    let mut metadata = StructMetadata::default();
     let attributes = resolve_attribute_list(context, attributes);
 
+    metadata.heap_ref = heap_ref;
     metadata.builtin = attributes.builtin;
-    metadata.heap_ref = fields.iter().any(|f| is_heap_ref_field(context, f));
 
     metadata
 }
 
-fn prepare_fields_for_object_view(context: &Context, fields: &mut [FieldSymbol]) {
+fn prepare_fields_for_view(context: &Context, fields: &mut [FieldSymbol]) {
     for field in fields {
         field.kind = match field.kind {
             t @ FieldType::Type(id) => {
-                if let Type::Object(s) = context.table.get_type(id) {
-                    FieldType::Type(s.view)
+                if let Type::Struct(s) = context.table.get_type(id) {
+                    if let StructType::Complex { view } = s.kind {
+                        FieldType::Type(view)
+                    } else {
+                        t
+                    }
                 } else {
                     t
                 }
@@ -577,58 +549,40 @@ fn prepare_fields_for_object_view(context: &Context, fields: &mut [FieldSymbol])
     }
 }
 
-fn create_object_view(context: &mut Context, node: &ObjectNode, ident: &str) -> TypeId {
-    let mut fields = resolve_fields(context, &[], &node.fields, None, true);
-    prepare_fields_for_object_view(context, &mut fields);
+fn create_struct_view(context: &mut Context, node: &StructNode, ident: &str) -> TypeId {
+    let mut list = resolve_fields(None, context, &[], &node.fields);
+    prepare_fields_for_view(context, &mut list.inner);
 
-    let meta = get_meta(None, &fields).or_recover(&mut context.diag);
+    let meta = get_meta(None, &list.inner).or_recover(&mut context.diag);
     context.table.register_type(
         meta,
-        Type::ObjectView(ObjectViewSymbol {
+        Type::StructView(StructViewSymbol {
             ident: format!("{ident}View").intern(&mut context.pool),
-            fields,
+            fields: list.inner,
         }),
     )
 }
 
-fn resolve_object(context: &mut Context, node: &ObjectNode) {
+fn resolve_struct(context: &mut Context, node: &StructNode) {
     let ident = get_ident_or!(&node.ident, context, return);
-    let view = create_object_view(context, node, ident.value);
-    let fields = resolve_fields(context, &[], &node.fields, None, true);
-    let fields = create_original_fields(&fields);
-    let metadata = collect_object_metadata(context, &fields, &node.attributes);
+    let list = resolve_fields(None, context, &[], &node.fields);
+    let meta = get_meta(None, &list.inner).or_recover(&mut context.diag);
+    let (kind, fields) = if list.heap_ref {
+        let view = create_struct_view(context, node, ident.value);
+        let fields = create_original_fields(&list.inner);
+        (StructType::Complex { view }, fields)
+    } else {
+        (StructType::Simple, list.inner)
+    };
 
-    let s = ObjectSymbol {
+    let metadata = collect_struct_metadata(context, list.heap_ref, &node.attributes);
+    let s = StructSymbol {
         ident: ident.value.intern(&mut context.pool),
-        metadata,
         fields,
-        view,
+        metadata,
+        kind,
     };
-
-    context.table.register_type(view.meta(), Type::Object(s));
-}
-
-fn resolve_message_modififer(diag: &mut Diagnostics, modifier: &ModifierNode) -> Direction {
-    let ident = match &modifier.ident {
-        Parsed::Ok(IdentifierNode { value, .. }) => value,
-        &Parsed::Broken(span) => {
-            diag.report_err::<()>(SyntaxError::UnexpectedToken {
-                expected: "identifier",
-                span: span.into(),
-            });
-            "I"
-        }
-    };
-
-    let span = match &modifier.ident {
-        Parsed::Ok(node) => node.span,
-        &Parsed::Broken(span) => span,
-    };
-
-    match Direction::from_str(ident) {
-        Ok(d) => d,
-        Err(()) => diag.report_err(SemanticError::UnknownMessageModifier { span: span.into() }),
-    }
+    context.table.register_type(meta, Type::Struct(s));
 }
 
 pub fn get_meta(max_size: Option<u8>, fields: &[FieldSymbol]) -> Result<TypeMeta, SemanticError> {
@@ -701,7 +655,7 @@ fn collect_stream_metadata(
         match s.kind {
             FieldType::Type(id) => {
                 let kind = context.table.get_type(id);
-                if let Type::Object(o) = kind
+                if let Type::Struct(o) = kind
                     && o.metadata.heap_ref
                 {
                     metadata.heap_ref = true;
@@ -726,45 +680,64 @@ fn create_original_fields(view_content: &[FieldSymbol]) -> Box<[FieldSymbol]> {
 }
 
 fn create_stream_view(context: &mut Context, node: &MessageNode, ident: &str) -> StreamView {
-    let mut fields = resolve_fields(context, &[], &node.fields, None, true);
-    prepare_fields_for_object_view(context, &mut fields);
+    let mut list = resolve_fields(None, context, &[], &node.fields);
+    prepare_fields_for_view(context, &mut list.inner);
 
     StreamView {
         ident: format!("{ident}View").intern(&mut context.pool),
-        fields,
+        fields: list.inner,
     }
 }
 
 fn resolve_message(context: &mut Context, node: &MessageNode) {
     let ident = get_ident_or!(&node.ident, context, return);
     let attributes = resolve_attribute_list(context, &node.attributes);
+    let header = message_header(context);
+    let list = resolve_fields(Some(32), context, &header, &node.fields);
+    let meta = get_meta(Some(MESSAGE_SIZE as u8), &list.inner).or_recover(&mut context.diag);
     let api = attributes.get_api_status(context);
+
+    let direction = match node.kind {
+        MessageNodeType::Out => Direction::Outgoing,
+        MessageNodeType::Inc => Direction::Incoming,
+        MessageNodeType::Dup => Direction::Duplex,
+    };
+
+    let (message_type, fields) = if meta.size().value() <= MESSAGE_SIZE && !list.heap_ref {
+        (MessageSymbolType::Single, list.inner)
+    } else {
+        let view = create_stream_view(context, node, ident.value);
+        //let basic_fields = stream_message_fields(context);
+        let list = resolve_fields(None, context, &[], &node.fields);
+        let content = create_original_fields(&list.inner);
+        let layout = calculate_layout_range(&list.inner);
+        let metadata = collect_stream_metadata(context, &list.inner, &attributes);
+        (
+            MessageSymbolType::Stream {
+                serialization_layout: layout,
+                content,
+                metadata,
+                view,
+            },
+            stream_message_fields(context),
+        )
+    };
+
+    /*
     let symbol = match node.kind {
-        MessageNodeType::Single => {
-            let header = message_header(context);
-            let fields = resolve_fields(context, &header, &node.fields, Some(32), false);
-            let meta = get_meta(Some(MESSAGE_SIZE as u8), &fields).or_recover(&mut context.diag);
-
-            if meta.size().value() > MESSAGE_SIZE {
-                context.diag.report_err::<()>(SemanticError::InvalidSize {
-                    actual: meta.size().value(),
-                });
-            }
-
-            MessageSymbol {
-                ident: ident.value.intern(&mut context.pool),
-                fields,
-                direction: resolve_message_modififer(&mut context.diag, &node.modifier),
-                kind: 0,
-                api,
-                message_type: MessageSymbolType::Single,
-            }
-        }
+        MessageNodeType::Single => MessageSymbol {
+            ident: ident.value.intern(&mut context.pool),
+            fields,
+            direction: resolve_message_modififer(&mut context.diag, &node.modifier),
+            kind: 0,
+            api,
+            message_type: MessageSymbolType::Single,
+        },
         MessageNodeType::Stream => {
             let view = create_stream_view(context, node, ident.value);
 
             let basic_fields = stream_message_fields(context);
-            let fields = resolve_fields(context, &[], &node.fields, None, true);
+            let fields = resolve_fields(context, &[], &node.fields);
             let content = create_original_fields(&fields);
             let layout = calculate_layout_range(&fields);
             let metadata = collect_stream_metadata(context, &fields, &attributes);
@@ -784,8 +757,16 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
             }
         }
     };
+    */
 
-    context.messages.push(symbol);
+    context.messages.push(MessageSymbol {
+        ident: ident.value.intern(&mut context.pool),
+        fields,
+        direction,
+        kind: 0,
+        api,
+        message_type,
+    });
 }
 
 fn resolve_complex_types(tree: &SyntaxTree, context: &mut Context) {
@@ -800,7 +781,6 @@ fn resolve_complex_types(tree: &SyntaxTree, context: &mut Context) {
             {
                 match ty {
                     ComplexType::Struct(n) => resolve_struct(context, n),
-                    ComplexType::Object(n) => resolve_object(context, n),
                     ComplexType::Message(n) => resolve_message(context, n),
                 }
             }

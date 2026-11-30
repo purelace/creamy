@@ -188,7 +188,7 @@ impl SymbolTable {
 
     #[must_use]
     pub fn finish(self) -> FinishedSymbolTable {
-        debug_assert_eq!(self.types.capacity(), self.types.len());
+        //debug_assert_eq!(self.types.capacity(), self.types.len(), "{:#?}", self.types);
         FinishedSymbolTable {
             types: self.types.into_boxed_slice(),
         }

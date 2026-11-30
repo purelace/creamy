@@ -4,13 +4,13 @@
 #schema  1
 
 // heap_ref: true
-object String {
+struct String {
     // heap ref source
     inner: Array<u8>,
 }
 
 // heap_ref: false
-object Parameters {
+struct Parameters {
     id: u64,
     version: u64,
     trigger: f32,
@@ -19,23 +19,23 @@ object Parameters {
 }
 
 // heap_ref: true
-object Person {
+struct Person {
     // heap ref source
     name: String,
     params: Parameters,
 }
 
 // heap_ref: true
-stream[I] SendFullPersonData {
+inc SendFullPersonData {
     person: Person
 }
 
 // heap_ref: false
-stream[I] SendPersonParams {
+inc SendPersonParams {
     params: Parameters,
 }
 
 // heap_ref: true
-stream[I] GetBytes {
+inc GetBytes {
     array: Array<u8>,
 }

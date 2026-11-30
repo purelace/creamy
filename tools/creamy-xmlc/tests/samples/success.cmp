@@ -17,31 +17,40 @@ enum[u8] LogType {
     Error   = 3
 }
 
+struct Player {
+    id: u8,
+}
+
+struct PlayerList {
+    inner: Array<Player>,
+}
+
+
 // Comment
-stream[O] PlayerList {
+inc GetPlayerList -> PlayerList {
     count:    u32,
     checksum: u32
 }
 
 /// Documentation
-stream[D] Log {
+dup Log {
     kind:   LogType,
     length: u32,
     data:   Array<u8>
 }
 
-message[I] Snapshot {
+inc Snapshot {
     flag:      u8,
     small_val: u16,
     timestamp: i64,
     guid:      u128,
 }
 
-message[O] VectorArray {
+out VectorArray {
     coordinates: [f32; 6]
 }
 
-message[D] SendSignedLimits {
+dup SendSignedLimits {
     small_int: i16,
     mid_int:   i64,
     big_int:   i128
@@ -54,17 +63,17 @@ struct BucketSmall {
     a: u8,
 }
 
-message[D] NestedValid {
+dup NestedValid {
     data: BucketSmall,
     extra: [u8; 8]
 }
 
-message[O] StatusWithData {
+out StatusWithData {
     status: Status,
     buffer: [u8; 26]
 }
 
-message[O] StatusWithRemainder {
+out StatusWithRemainder {
     status: Status
 }
 

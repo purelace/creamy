@@ -11,7 +11,7 @@ pub mod prelude {
     pub use creamy_phf::PerfectHashTable;
     pub use creamy_xmlc::{
         Api,
-        symbols::{FieldMetadata, ObjectMetadata, PrimitiveRepr, SpecialType, StreamMetadata},
+        symbols::{FieldMetadata, PrimitiveRepr, SpecialType, StreamMetadata},
     };
 
     pub use crate::{
@@ -19,7 +19,7 @@ pub mod prelude {
         api::{LinkSectionEntry, LinkSections, ManifestData, ProtocolEntry},
         proxy::{
             EnrichedEnumSymbol, EnrichedFieldSymbol, EnrichedFieldType, EnrichedFlagsSymbol,
-            EnrichedStructSymbol, EnrichedVariantSymbol, FlagUnderlyingType,
+            EnrichedVariantSymbol, FlagUnderlyingType,
         },
     };
 }
@@ -44,9 +44,9 @@ use self::{
     api::LinkSections,
     proxy::{
         EnrichedEnumSymbol, EnrichedFieldSymbol, EnrichedFlagsSymbol, EnrichedLayoutEntry,
-        EnrichedMessageSymbol, EnrichedObjectSymbol, EnrichedObjectViewSymbol,
-        EnrichedSerializationLayout, EnrichedStreamView, EnrichedStructSymbol,
-        EnrichedVariantSymbol, FieldList, FlagUnderlyingType, MessageType, OptionList,
+        EnrichedMessageSymbol, EnrichedSerializationLayout, EnrichedStreamView,
+        EnrichedStructSymbol, EnrichedStructViewSymbol, EnrichedVariantSymbol, FieldList,
+        FlagUnderlyingType, MessageType, OptionList,
     },
 };
 
@@ -84,15 +84,11 @@ pub trait CodeGenerator<'s> {
     where
         I: SymbolIterator<EnrichedVariantSymbol<'s>>;
 
+    fn generate_struct_view<I>(&mut self, symbol: EnrichedStructViewSymbol<'s, I>)
+    where
+        I: SymbolIterator<EnrichedFieldSymbol<'s>>;
+
     fn generate_struct<I>(&mut self, symbol: EnrichedStructSymbol<'s, I>)
-    where
-        I: SymbolIterator<EnrichedFieldSymbol<'s>>;
-
-    fn generate_object_view<I>(&mut self, symbol: EnrichedObjectViewSymbol<'s, I>)
-    where
-        I: SymbolIterator<EnrichedFieldSymbol<'s>>;
-
-    fn generate_object<I>(&mut self, symbol: EnrichedObjectSymbol<'s, I>)
     where
         I: SymbolIterator<EnrichedFieldSymbol<'s>>;
 
@@ -383,24 +379,12 @@ impl Codegen {
                             model.table(),
                             s.fields.iter().copied(),
                         ),
+                        metadata: s.metadata,
                     };
                     generator.generate_struct(symbol);
                 }
-                Type::Object(s) => {
-                    let symbol = EnrichedObjectSymbol {
-                        name: s.ident.resolve(model.pool()),
-                        fields: FieldList::new(
-                            module_path.clone(),
-                            model.pool(),
-                            model.table(),
-                            s.fields.iter().copied(),
-                        ),
-                        metadata: s.metadata,
-                    };
-                    generator.generate_object(symbol);
-                }
-                Type::ObjectView(s) => {
-                    let symbol = EnrichedObjectViewSymbol {
+                Type::StructView(s) => {
+                    let symbol = EnrichedStructViewSymbol {
                         name: s.ident.resolve(model.pool()),
                         fields: FieldList::new(
                             module_path.clone(),
@@ -409,7 +393,7 @@ impl Codegen {
                             s.fields.iter().copied(),
                         ),
                     };
-                    generator.generate_object_view(symbol);
+                    generator.generate_struct_view(symbol);
                 }
             }
         }

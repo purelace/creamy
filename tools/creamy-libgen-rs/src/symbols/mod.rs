@@ -1,7 +1,6 @@
 mod r#enum;
 mod flags;
 mod message;
-mod object;
 mod stream;
 mod r#struct;
 
@@ -14,9 +13,8 @@ pub use r#enum::generate_enum;
 pub use flags::generate_flags;
 use genco::{lang::rust::Tokens, quote};
 pub use message::generate_single_message;
-pub use object::{generate_object, generate_object_view};
 pub use stream::generate_stream_module;
-pub use r#struct::generate_struct;
+pub use r#struct::{generate_struct, generate_struct_view};
 
 use crate::{Args, path_to_string};
 

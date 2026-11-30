@@ -57,7 +57,7 @@ impl Iterator for Generator {
                     self.child_created = 0;
                     self.state = State::MessageFields;
                     Some(format!(
-                        "message[D] Message{value} {{\n",
+                        "dup Message{value} {{\n",
                         value = self.messages_created,
                     ))
                 } else {

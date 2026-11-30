@@ -1,0 +1,19 @@
+#name    "stream"
+#version "1.0.0"
+#access  "Private"
+#schema  1
+
+out Fields {
+    value0: u32,
+    // padding: [u8; 4],
+    value1: u64,
+}
+
+out Complex {
+    value0: u32,
+    // padding: [u8; 4],
+    value1: u64,
+    value2: u64,
+    value3: u64,
+    value4: u64,
+}

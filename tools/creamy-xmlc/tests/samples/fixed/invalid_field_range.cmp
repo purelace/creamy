@@ -18,12 +18,12 @@ flags Permissions {
     All,
 }
 
-message[O] SetPermissions {
+out SetPermissions {
     permissions: Permissions,
     class:       u16,
 }
 
-stream[I] Log {
+inc Log {
     level:   Level,
     content: Array<u8>,
 }

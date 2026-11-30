@@ -5,7 +5,7 @@
 
 // Zero sized types
 // ZST messages are allowed
-message[I] test0 {}
+inc test0 {}
 
 struct test1 {}
 

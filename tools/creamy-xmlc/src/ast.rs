@@ -192,17 +192,10 @@ pub struct FlagsNode<'src> {
 }
 
 #[derive(Debug)]
-pub struct ObjectNode<'src> {
-    pub documentation: DocumentationNode,
-    pub attributes: Vec<AttributeListNode<'src>>,
-    pub ident: Parsed<IdentifierNode<'src>>,
-    pub fields: Vec<FieldNode<'src>>,
-}
-
-#[derive(Debug)]
 pub enum MessageNodeType {
-    Single,
-    Stream,
+    Inc,
+    Out,
+    Dup,
 }
 
 #[derive(Debug)]
@@ -210,15 +203,14 @@ pub struct MessageNode<'src> {
     pub documentation: DocumentationNode,
     pub attributes: Vec<AttributeListNode<'src>>,
     pub ident: Parsed<IdentifierNode<'src>>,
-    pub modifier: ModifierNode<'src>,
     pub fields: Vec<FieldNode<'src>>,
+    pub return_type: Option<Parsed<IdentifierNode<'src>>>,
     pub kind: MessageNodeType,
 }
 
 #[derive(Debug)]
 pub enum ComplexType<'src> {
     Struct(StructNode<'src>),
-    Object(ObjectNode<'src>),
     Message(MessageNode<'src>),
 }
 
@@ -226,7 +218,6 @@ impl ComplexType<'_> {
     pub const fn ident(&self) -> &Parsed<IdentifierNode<'_>> {
         match self {
             ComplexType::Struct(n) => &n.ident,
-            ComplexType::Object(n) => &n.ident,
             ComplexType::Message(n) => &n.ident,
         }
     }
@@ -234,7 +225,6 @@ impl ComplexType<'_> {
     pub const fn fields(&self) -> &[FieldNode<'_>] {
         match self {
             ComplexType::Struct(n) => n.fields.as_slice(),
-            ComplexType::Object(n) => n.fields.as_slice(),
             ComplexType::Message(n) => n.fields.as_slice(),
         }
     }
@@ -304,17 +294,20 @@ impl<'src> SyntaxTreeBuilder<'src> {
                         core::mem::take(&mut attributes),
                         diag,
                     )),
-                    "object" => tree.complex.push(self.consume_object(
+                    "inc" => tree.complex.push(self.consume_message(
+                        MessageNodeType::Inc,
                         core::mem::take(&mut documentation),
                         core::mem::take(&mut attributes),
                         diag,
                     )),
-                    "message" => tree.complex.push(self.consume_message(
+                    "out" => tree.complex.push(self.consume_message(
+                        MessageNodeType::Out,
                         core::mem::take(&mut documentation),
                         core::mem::take(&mut attributes),
                         diag,
                     )),
-                    "stream" => tree.complex.push(self.consume_stream(
+                    "dup" => tree.complex.push(self.consume_message(
+                        MessageNodeType::Dup,
                         core::mem::take(&mut documentation),
                         core::mem::take(&mut attributes),
                         diag,
@@ -433,20 +426,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
             Some(other) => {
                 diag.report_err::<()>(SyntaxError::UnexpectedToken {
                     expected: ";",
-                    span: other.span().into(),
-                });
-                Err(other)
-            }
-            None => todo!("end of file"),
-        }
-    }
-
-    fn consume_colon(&mut self, diag: &mut Diagnostics) -> Result<(), Token> {
-        match self.tokenizer.next() {
-            Some(Token::Colon(_)) => Ok(()),
-            Some(other) => {
-                diag.report_err::<()>(SyntaxError::UnexpectedToken {
-                    expected: ":",
                     span: other.span().into(),
                 });
                 Err(other)
@@ -962,32 +941,27 @@ impl<'src> SyntaxTreeBuilder<'src> {
         })
     }
 
-    fn consume_object(
-        &mut self,
-        documentation: DocumentationNode,
-        attributes: Vec<AttributeListNode<'src>>,
-        diag: &mut Diagnostics,
-    ) -> ComplexType<'src> {
-        let ident = self.consume_ident_or_skip_until(any!(LBrace));
-        self.consume_lbrace(diag);
-        let fields = self.consume_field_list(diag);
-
-        ComplexType::Object(ObjectNode {
-            documentation,
-            attributes,
-            ident,
-            fields,
-        })
-    }
-
     fn consume_message(
         &mut self,
+        kind: MessageNodeType,
         documentation: DocumentationNode,
         attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
     ) -> ComplexType<'src> {
-        let modifier = self.consume_modifier(diag);
-        let ident = self.consume_ident_or_skip_until(any!(LBrace));
+        let ident = self.consume_ident_or_skip_until(any!(LBrace, Hyphen));
+        let return_type = match self.tokenizer.peek() {
+            Some(Token::Hyphen(_)) => {
+                self.tokenizer.next();
+                match self.tokenizer.next() {
+                    Some(Token::RAngle(_)) => Some(self.consume_ident_or_skip_until(any!(LBrace))),
+                    Some(other) => todo!("other: {other:#?}"),
+                    None => todo!("end of file"),
+                }
+            }
+            Some(Token::LBrace(_)) => None,
+            Some(other) => todo!("other: {other:#?}"),
+            None => todo!("end of file"),
+        };
         self.consume_lbrace(diag);
         let fields = self.consume_field_list(diag);
 
@@ -995,37 +969,12 @@ impl<'src> SyntaxTreeBuilder<'src> {
             documentation,
             attributes,
             ident,
-            modifier,
             fields,
-            kind: MessageNodeType::Single,
-        })
-    }
-
-    fn consume_stream(
-        &mut self,
-        documentation: DocumentationNode,
-        attributes: Vec<AttributeListNode<'src>>,
-        diag: &mut Diagnostics,
-    ) -> ComplexType<'src> {
-        let modifier = self.consume_modifier(diag);
-        let ident = self.consume_ident_or_skip_until(any!(LBrace));
-        self.consume_lbrace(diag);
-        let fields = self.consume_field_list(diag);
-
-        ComplexType::Message(MessageNode {
-            documentation,
-            attributes,
-            ident,
-            modifier,
-            fields,
-            kind: MessageNodeType::Stream,
+            return_type,
+            kind,
         })
     }
 }
-
-//struct Test {
-//    value: [u8; 0,
-//}
 
 #[derive(Default, Debug)]
 pub struct SyntaxTree<'src> {
@@ -1042,13 +991,7 @@ impl SyntaxTree<'_> {
             + self
                 .complex
                 .iter()
-                .map(|n| {
-                    if matches!(n, ComplexType::Object(_)) {
-                        2
-                    } else {
-                        usize::from(matches!(n, ComplexType::Struct(_)))
-                    }
-                })
+                .map(|n| usize::from(matches!(n, ComplexType::Struct(_))))
                 .sum::<usize>()
     }
 }

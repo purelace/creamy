@@ -21,23 +21,23 @@
 //    inner: Array<u8>,
 //}
 
-message[O] ProtocolDeclared {
+out ProtocolDeclared {
     version: u32,
     provider: u8,
     protocol_id: u8,
 }
 
-message[O] ProtocolUndeclared {
+out ProtocolUndeclared {
     provider: u8,
     protocol_id: u8,
 }
 
-message[O] ConsumerAppeared {
+out ConsumerAppeared {
     protocol_id: u8,
     consumer_id: u8,
 }
 
-message[O] ConsumerDisappeared {
+out ConsumerDisappeared {
     protocol_id: u8,
     consumer_id: u8,
 }
@@ -49,7 +49,7 @@ enum[u8] LogType {
     Error   = 3,
 }
 
-stream[I] Log {
+inc Log {
     kind: LogType,
     content: Array<u8>,
 }

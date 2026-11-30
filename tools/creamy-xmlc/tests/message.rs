@@ -1,10 +1,12 @@
+use std::assert_matches;
+
 use creamy_xmlc::{SemanticModel, symbols::MessageSymbolType};
 
-const SAMPLE: &str = include_str!("samples/stream.cmp");
-const SAMPLE_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/samples/stream.cmp");
+const SAMPLE: &str = include_str!("samples/message.cmp");
+const SAMPLE_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/samples/message.cmp");
 
 #[test]
-fn stream_layout() {
+fn message_layout() {
     let protocol = match SemanticModel::compile(SAMPLE) {
         Ok(protocol) => protocol,
         Err(d) => {
@@ -18,7 +20,20 @@ fn stream_layout() {
         .stable()
         .iter()
         .find(|s| s.ident == ident)
-        .expect("stream `Fields` not found");
+        .expect("message `Fields` not found");
+
+    assert_matches!(message.message_type, MessageSymbolType::Single);
+
+    let MessageSymbolType::Single = &message.message_type else {
+        panic!("Invalid message type")
+    };
+
+    let ident = protocol.pool().get_id("Complex");
+    let message = protocol
+        .stable()
+        .iter()
+        .find(|s| s.ident == ident)
+        .expect("message `Complex` not found");
 
     let MessageSymbolType::Stream { content, view, .. } = &message.message_type else {
         panic!("Invalid message type")
@@ -27,11 +42,11 @@ fn stream_layout() {
     let original = content.clone().to_vec();
     let view = view.fields.clone().to_vec();
 
-    assert_eq!(original.len(), 2);
+    assert_eq!(original.len(), 5);
     assert!(!original[0].metadata.padding);
     assert!(!original[1].metadata.padding);
 
-    assert_eq!(view.len(), 3);
+    assert_eq!(view.len(), 6);
     assert!(!view[0].metadata.padding);
     assert!(view[1].metadata.padding);
     assert!(!view[2].metadata.padding);

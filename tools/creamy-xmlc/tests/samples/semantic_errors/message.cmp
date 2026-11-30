@@ -4,10 +4,10 @@
 #schema  1
 
 // unknown message modifier
-message[R] Reset {}
+R Reset {}
 
 // unknown message modifier
-message[_1] SysCall {}
+_1 SysCall {}
 
 // expected identifier
-message[42] Answer {}
+42 Answer {}

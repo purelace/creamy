@@ -76,6 +76,8 @@ pub enum Token {
     Comma(Span),
     /// =
     Equals(Span),
+    /// -
+    Hyphen(Span),
     Unknown(Span),
 }
 
@@ -99,6 +101,7 @@ impl core::fmt::Debug for Token {
             Self::Semicolon(_) => f.debug_tuple("Semicolon").finish(),
             Self::Comma(_) => f.debug_tuple("Comma").finish(),
             Self::Equals(_) => f.debug_tuple("Equals").finish(),
+            Self::Hyphen(_) => f.debug_tuple("Hyphen").finish(),
             Self::Unknown(_) => f.debug_tuple("Unknown").finish(),
         }
     }
@@ -148,6 +151,7 @@ impl Token {
             | Token::Semicolon(span)
             | Token::Comma(span)
             | Token::Equals(span)
+            | Token::Hyphen(span)
             | Token::Unknown(span) => *span,
         }
     }
@@ -205,7 +209,7 @@ impl<'src> Tokenizer<'src> {
         Token::String(span)
     }
 
-    fn parse_number(&mut self) -> Token {
+    fn parse_number_or_hyphen(&mut self, is_negative: bool) -> Token {
         let mut length = 1;
 
         for c in self.chars.by_ref() {
@@ -217,7 +221,11 @@ impl<'src> Tokenizer<'src> {
             }
         }
 
-        Token::Number(self.create_span_with_length(length))
+        if is_negative && length == 1 {
+            Token::Hyphen(self.create_span_with_length(1))
+        } else {
+            Token::Number(self.create_span_with_length(length))
+        }
     }
 
     fn parse_comment_or_documentation(&mut self) -> Option<Token> {
@@ -292,7 +300,7 @@ impl Iterator for Tokenizer<'_> {
                     t
                 }
                 c if c.is_alphabetic() => self.parse_ident(),
-                c if c.is_numeric() || c == '-' => self.parse_number(),
+                c if c.is_numeric() || c == '-' => self.parse_number_or_hyphen(c == '-'),
                 _ => Token::Unknown(self.create_span_with_length(1)),
             });
         }

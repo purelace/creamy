@@ -21,7 +21,7 @@ use std::{
 pub use args::Args;
 use creamy_libgen::{
     prelude::*,
-    proxy::{EnrichedMessageSymbol, EnrichedObjectSymbol, EnrichedObjectViewSymbol, MessageType},
+    proxy::{EnrichedMessageSymbol, EnrichedStructSymbol, EnrichedStructViewSymbol, MessageType},
 };
 use genco::{lang::rust::Tokens, quote, tokens::quoted};
 pub use libgen::Target;
@@ -130,23 +130,16 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
 
     fn generate_struct<I>(&mut self, symbol: EnrichedStructSymbol<'s, I>)
     where
-        I: Iterator<Item = EnrichedFieldSymbol<'s>>,
+        I: SymbolIterator<EnrichedFieldSymbol<'s>>,
     {
-        self.push_tokens(symbols::generate_struct(&self.args, symbol));
+        self.push_tokens(symbols::generate_struct(&self.args, &symbol));
     }
 
-    fn generate_object_view<I>(&mut self, symbol: EnrichedObjectViewSymbol<'s, I>)
+    fn generate_struct_view<I>(&mut self, symbol: EnrichedStructViewSymbol<'s, I>)
     where
         I: SymbolIterator<EnrichedFieldSymbol<'s>>,
     {
-        self.push_tokens(symbols::generate_object_view(&self.args, symbol));
-    }
-
-    fn generate_object<I>(&mut self, symbol: EnrichedObjectSymbol<'s, I>)
-    where
-        I: SymbolIterator<EnrichedFieldSymbol<'s>>,
-    {
-        self.push_tokens(symbols::generate_object(&self.args, &symbol));
+        self.push_tokens(symbols::generate_struct_view(&self.args, symbol));
     }
 
     fn end_protocol(&mut self) {

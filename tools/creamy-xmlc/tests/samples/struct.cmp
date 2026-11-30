@@ -1,10 +1,15 @@
-#name    "stream"
+#name    "struct"
 #version "1.0.0"
 #access  "Private"
 #schema  1
 
-object Content {
+struct Content {
     value0: u32,
     // padding: [u8; 4],
     value1: u64,
+}
+
+struct Heap {
+    content: Content,
+    array: Array<i64>,
 }

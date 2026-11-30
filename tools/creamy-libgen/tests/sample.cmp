@@ -18,16 +18,16 @@ flags Permissions {
     All
 }
 
-message[O] SetPermissions {
+out SetPermissions {
     permissions: Permissions,
     class: u16,
 }
 
-object String {
+struct String {
     inner: Array<u8>,
 }
 
-stream[I] Log {
+inc Log {
     level: Level,
     content: String,
 }

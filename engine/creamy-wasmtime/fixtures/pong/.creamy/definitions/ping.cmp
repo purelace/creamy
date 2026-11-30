@@ -3,10 +3,10 @@
 #access  "Public"
 #schema  1
 
-message[D] Ping {
+dup Ping {
     serial: u32,
 }
 
-message[D] Pong {
+dup Pong {
     serial: u32,
 }

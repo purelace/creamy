@@ -5,7 +5,7 @@ use std::{borrow::Cow, fs::File, io::Write};
 use creamy_libgen::{
     AbsolutePath, Message,
     prelude::*,
-    proxy::{EnrichedMessageSymbol, EnrichedObjectSymbol, EnrichedObjectViewSymbol, MessageType},
+    proxy::{EnrichedMessageSymbol, EnrichedStructSymbol, EnrichedStructViewSymbol, MessageType},
 };
 use creamy_xmlc::symbols::{FieldMetadata, Number};
 use pretty_assertions::assert_eq;
@@ -257,49 +257,7 @@ impl<'s> CodeGenerator<'s> for Mock {
         );
     }
 
-    fn generate_struct<I>(&mut self, symbol: EnrichedStructSymbol<'s, I>)
-    where
-        I: SymbolIterator<EnrichedFieldSymbol<'s>>,
-    {
-        /*
-         * struct SpanId:
-         *     * size 24
-         *     * align 8
-         */
-        assert_eq!(symbol.name, "SpanId");
-        assert_eq!(
-            symbol.fields.collect::<Vec<_>>(),
-            [EnrichedFieldSymbol {
-                name: "value".into(),
-                kind: EnrichedFieldType::Type {
-                    name: Path::from_global("u64")
-                },
-                metadata: FieldMetadata::default(),
-            }]
-        );
-    }
-
-    fn generate_object<I>(&mut self, symbol: EnrichedObjectSymbol<'s, I>)
-    where
-        I: SymbolIterator<EnrichedFieldSymbol<'s>>,
-    {
-        assert_eq!(symbol.name, "String");
-        assert_eq!(
-            symbol.fields.collect::<Vec<_>>(),
-            [EnrichedFieldSymbol {
-                name: "inner".into(),
-                kind: EnrichedFieldType::HeapArray {
-                    kind: Path::from_global("u8")
-                },
-                metadata: FieldMetadata {
-                    padding: false,
-                    heap_ref: true
-                },
-            }]
-        );
-    }
-
-    fn generate_object_view<I>(&mut self, symbol: EnrichedObjectViewSymbol<'s, I>)
+    fn generate_struct_view<I>(&mut self, symbol: EnrichedStructViewSymbol<'s, I>)
     where
         I: SymbolIterator<EnrichedFieldSymbol<'s>>,
     {
@@ -314,6 +272,46 @@ impl<'s> CodeGenerator<'s> for Mock {
                 },
             }]
         );
+    }
+
+    fn generate_struct<I>(&mut self, symbol: EnrichedStructSymbol<'s, I>)
+    where
+        I: SymbolIterator<EnrichedFieldSymbol<'s>>,
+    {
+        if symbol.name == "SpanId" {
+            /*
+             * struct SpanId:
+             *     * size 24
+             *     * align 8
+             */
+            assert_eq!(
+                symbol.fields.collect::<Vec<_>>(),
+                [EnrichedFieldSymbol {
+                    name: "value".into(),
+                    kind: EnrichedFieldType::Type {
+                        name: Path::from_global("u64")
+                    },
+                    metadata: FieldMetadata::default(),
+                }]
+            );
+            return;
+        }
+
+        if symbol.name == "String" {
+            assert_eq!(
+                symbol.fields.collect::<Vec<_>>(),
+                [EnrichedFieldSymbol {
+                    name: "inner".into(),
+                    kind: EnrichedFieldType::HeapArray {
+                        kind: Path::from_global("u8")
+                    },
+                    metadata: FieldMetadata {
+                        padding: false,
+                        heap_ref: true
+                    },
+                }]
+            );
+        }
     }
 
     fn end_protocol(&mut self) {}

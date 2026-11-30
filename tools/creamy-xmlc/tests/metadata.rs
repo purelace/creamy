@@ -1,25 +1,25 @@
 use creamy_xmlc::{
     SemanticModel,
-    symbols::{MessageSymbol, MessageSymbolType, ObjectSymbol, Type},
+    symbols::{MessageSymbol, MessageSymbolType, StructSymbol, Type},
 };
 
 const SAMPLE: &str = include_str!("samples/metadata.cmp");
 const SAMPLE_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/samples/metadata.cmp");
 
-fn get_object(t: &Type) -> &ObjectSymbol {
-    let Type::Object(o) = t else {
+fn get_struct(t: &Type) -> &StructSymbol {
+    let Type::Struct(s) = t else {
         panic!("invalid type");
     };
-    o
+    s
 }
 
-fn find_object<'a>(protocol: &'a SemanticModel, object: &'static str) -> &'a ObjectSymbol {
+fn find_struct<'a>(protocol: &'a SemanticModel, object: &'static str) -> &'a StructSymbol {
     let ident = protocol.pool().get_id(object);
     protocol
         .types()
         .iter()
         .find(|t| t.ident() == ident)
-        .map_or_else(|| panic!("object `{object}` not found"), get_object)
+        .map_or_else(|| panic!("struct `{object}` not found"), get_struct)
 }
 
 fn find_message<'a>(protocol: &'a SemanticModel, message: &'static str) -> &'a MessageSymbol {
@@ -41,17 +41,17 @@ fn heap_ref_propagation() {
         }
     };
 
-    let string = find_object(&protocol, "String");
+    let string = find_struct(&protocol, "String");
     assert!(string.metadata.heap_ref);
     let string_fields = string.fields.clone().to_vec();
     assert_eq!(string_fields.len(), 1);
     assert!(string_fields[0].metadata.heap_ref);
 
-    let parameters = find_object(&protocol, "Parameters");
+    let parameters = find_struct(&protocol, "Parameters");
     assert!(!parameters.metadata.heap_ref);
     assert!(parameters.fields.iter().all(|f| !f.metadata.heap_ref));
 
-    let person = find_object(&protocol, "Person");
+    let person = find_struct(&protocol, "Person");
     assert!(person.metadata.heap_ref);
     assert_eq!(person.fields.len(), 2);
     assert!(person.fields[0].metadata.heap_ref);
