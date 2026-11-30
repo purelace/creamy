@@ -375,9 +375,10 @@ fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
             variants: resolve_variants(context, &root.variants, repr),
             builtin: attributes.builtin,
         };
-        context
-            .table
-            .register_type(symbol.meta(), Type::Enum(symbol));
+
+        let ty = repr.as_numberic_symbol();
+        let meta = TypeMeta::new(ty.size(), ty.align());
+        context.table.register_type(meta, Type::Enum(symbol));
     }
 }
 

@@ -1,7 +1,7 @@
 use core::fmt::Display;
 
 use super::PrimitiveRepr;
-use crate::{table::TypeMeta, utils::strpool::StringId};
+use crate::utils::strpool::StringId;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Number {
@@ -32,11 +32,4 @@ pub struct EnumSymbol {
     pub repr: PrimitiveRepr,
     pub variants: Box<[VariantSymbol]>,
     pub builtin: bool,
-}
-
-impl EnumSymbol {
-    pub fn meta(&self) -> TypeMeta {
-        let ty = self.repr.as_numberic_symbol();
-        TypeMeta::new(ty.size(), ty.align())
-    }
 }
