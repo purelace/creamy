@@ -22,6 +22,8 @@ fn ast_errors() {
         SyntaxError::UnexpectedTrailingTokens [],
         SyntaxError::MissingDelimiter [ expected: ']' ],
         SyntaxError::UnexpectedTrailingTokens [],
+        SyntaxError::MissingDelimiter [ expected: '<' ],
+        SyntaxError::MissingDelimiter [ expected: '>' ],
         SyntaxError::UnexpectedToken [ expected: "number" ],
         SyntaxError::UnexpectedToken [ expected: "number" ],
         SyntaxError::UnexpectedToken [ expected: "identifier" ],
