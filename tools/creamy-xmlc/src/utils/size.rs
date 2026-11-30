@@ -6,7 +6,6 @@ use crate::error::Fallback;
 
 /// This struct is guaranteed that size is non-zero;
 #[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-// TODO: validate struct after deserialization
 pub struct Size(NonZeroU64);
 impl Size {
     pub const B1: Self = Self(NonZeroU64::new(1).unwrap());
