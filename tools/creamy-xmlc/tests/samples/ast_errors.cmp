@@ -35,6 +35,10 @@ struct Data {
 
 inc Identifier {
     bytes: Array u8,
+    missing0 ,
+    missing1: ,
+    missing2: @reference,
+    test; u32,
 }
 
 //message I Request {}

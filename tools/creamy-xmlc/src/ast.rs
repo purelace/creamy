@@ -892,13 +892,30 @@ impl<'src> SyntaxTreeBuilder<'src> {
                     size,
                 }))
             }
-            other => todo!("other: {other:#?}"),
+            _ => unreachable!(),
         }
     }
 
     fn consume_type_ref_node(&mut self, diag: &mut Diagnostics) -> Parsed<TypeRefNode<'src>> {
-        match self.tokenizer.next() {
-            Some(token) => self.consume_type_ref_node_with(diag, token),
+        match self.tokenizer.peek() {
+            Some(token) => match *token {
+                t @ (Token::Ident(_) | Token::LBracket(_)) => {
+                    self.tokenizer.next();
+                    self.consume_type_ref_node_with(diag, t)
+                }
+                other => {
+                    let token = self.skip_until(any!(Comma, RBrace));
+                    let span = match token {
+                        Some(token) => token.span(),
+                        None => other.span(),
+                    };
+                    diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                        expected: "type",
+                        span: span.into(),
+                    });
+                    Parsed::Broken(span)
+                }
+            },
             None => todo!("end of file"),
         }
     }
@@ -933,6 +950,10 @@ impl<'src> SyntaxTreeBuilder<'src> {
             }
             Some(&token) => {
                 self.tokenizer.next();
+                diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                    expected: ":",
+                    span: token.span().into(),
+                });
                 match token {
                     Token::Ident(_) => self.consume_type_ref_node_with(diag, token),
                     _ => self.consume_type_ref_or_skip_until(diag, any!(Comma, RBrace)),
