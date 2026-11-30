@@ -2,7 +2,10 @@
 use core::fmt::Display;
 
 use super::{Number, NumericSymbol};
-use crate::error::{Fallback, SemanticError};
+use crate::{
+    error::{Fallback, SemanticError},
+    tokenizer::Span,
+};
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PrimitiveRepr {
@@ -101,12 +104,8 @@ impl PrimitiveRepr {
             }
         }
     }
-}
 
-impl TryFrom<&str> for PrimitiveRepr {
-    type Error = SemanticError;
-
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    pub fn parse(value: &str, span: Span) -> Result<Self, SemanticError> {
         match value {
             "u8" => Ok(Self::U8),
             "u16" => Ok(Self::U16),
@@ -116,7 +115,7 @@ impl TryFrom<&str> for PrimitiveRepr {
             "i16" => Ok(Self::I16),
             "i32" => Ok(Self::I32),
             "i64" => Ok(Self::I64),
-            _ => Err(SemanticError::InvalidEnumUnderlyingType),
+            _ => Err(SemanticError::InvalidEnumUnderlyingType { span: span.into() }),
         }
     }
 }

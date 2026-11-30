@@ -2,6 +2,7 @@ mod common;
 
 use creamy_xmlc::error::SemanticError;
 
+use self::common::zero_span;
 use crate::common::compile;
 
 const SAMPLE1: &str = include_str!("samples/semantic_errors/zero_sized_types.cmp");
@@ -39,11 +40,12 @@ fn semantic_errors_enums() {
         errors,
         vec![
             // Enum errors
-            SemanticError::InvalidEnumUnderlyingType.into(),
+            SemanticError::InvalidEnumUnderlyingType { span: zero_span() }.into(),
             SemanticError::EnumVariantValueOutOfRange {
                 value: "-1".into(),
                 min: 0,
-                max: u64::from(u32::MAX)
+                max: u64::from(u32::MAX),
+                span: zero_span(),
             }
             .into(),
         ],

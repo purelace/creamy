@@ -23,8 +23,8 @@ use crate::{
     Diagnostics,
     ast::{
         AttributeListNode, ComplexType, DefineValueNode, DirectiveNode, EnumNode, FieldNode,
-        FlagsNode, IdentifierNode, MessageNode, MessageNodeType, NumberNode, OptionNode, Parsed,
-        StructNode, SyntaxTree, SyntaxTreeBuilder, TypeRefNode, VariantNode,
+        FlagsNode, IdentifierNode, MessageNode, MessageNodeType, Node, NumberNode, OptionNode,
+        Parsed, StructNode, SyntaxTree, SyntaxTreeBuilder, TypeRefNode, VariantNode,
     },
     error::{ProtocolErrorExt, SemanticError, SyntaxError},
     symbols::{
@@ -317,6 +317,7 @@ fn resolve_variants(
                         value: value.value.to_string(),
                         min: repr.get_min(),
                         max: repr.get_max(),
+                        span: value.span.into(),
                     });
             }
         }
@@ -348,7 +349,8 @@ fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
         }
 
         let repr = match &root.modifier.ident {
-            Parsed::Ok(node) => PrimitiveRepr::try_from(node.value).or_recover(&mut context.diag),
+            Parsed::Ok(node) => PrimitiveRepr::parse(node.value, root.modifier.ident.span())
+                .or_recover(&mut context.diag),
             &Parsed::Broken(span) => {
                 context.diag.report_err::<()>(SyntaxError::UnexpectedToken {
                     expected: "identifier",

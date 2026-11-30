@@ -186,12 +186,21 @@ pub enum SemanticError {
     #[error("[P204] Invalid enum underlying type")]
     #[diagnostic(code(semantic::invalid_enum_underlying_type))]
     #[diagnostic(help("supported types: u8, u16, u32, u64, i8, i16, i32, i64"))]
-    InvalidEnumUnderlyingType,
+    InvalidEnumUnderlyingType {
+        #[label("Here")]
+        span: SourceSpan,
+    },
 
     #[error("[P207] Enum variant value out of range: {value}")]
     #[diagnostic(code(semantic::enum_variant_value_out_of_range))]
     #[diagnostic(help("allowed range ({min}..={max})"))]
-    EnumVariantValueOutOfRange { value: String, min: i64, max: u64 },
+    EnumVariantValueOutOfRange {
+        value: String,
+        min: i64,
+        max: u64,
+        #[label("Here")]
+        span: SourceSpan,
+    },
 
     #[error("[P208] Cannot resolve type {from}: required type '{kind}' not found.")]
     CannotResolveTypeFieldNotFound { from: String, kind: String },

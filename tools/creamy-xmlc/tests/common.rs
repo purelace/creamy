@@ -36,6 +36,8 @@ pub fn zeroize_span(err: &mut ProtocolError) {
         },
         ProtocolError::SemanticError(e) => match e {
             SemanticError::UnknownMessageModifier { span, .. }
+            | SemanticError::InvalidEnumUnderlyingType { span }
+            | SemanticError::EnumVariantValueOutOfRange { span, .. }
             | SemanticError::NameDefinedMultipleTimes { span, .. } => *span = zero_span(),
             _ => {}
         },
