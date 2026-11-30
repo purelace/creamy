@@ -18,7 +18,7 @@ where
                 return None;
             };
 
-            let name = &f.name;
+            let name = f.name;
             let kind = &path_to_string(&kind);
             let calculated_offset = offset.join("+");
 
@@ -60,7 +60,7 @@ where
                 return None;
             }
 
-            let name = &f.name;
+            let name = f.name;
             let value = match f.kind {
                 EnrichedFieldType::Type { .. } | EnrichedFieldType::StaticArray { .. } => {
                     quote!(self.$name)

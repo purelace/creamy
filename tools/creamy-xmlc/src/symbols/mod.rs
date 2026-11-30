@@ -49,6 +49,7 @@ pub enum StructType {
 
 #[derive(Debug)]
 pub struct StructSymbol {
+    pub docs: Box<[String]>,
     pub ident: StringId,
     pub fields: Box<[FieldSymbol]>,
     pub metadata: StructMetadata,

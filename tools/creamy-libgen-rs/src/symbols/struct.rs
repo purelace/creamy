@@ -7,7 +7,12 @@ use creamy_libgen::{
 use genco::{lang::rust::Tokens, quote};
 
 use super::field_entry;
-use crate::{args::Args, derive::generate_derive, path_to_string, symbols::generate_view_fields};
+use crate::{
+    args::Args,
+    derive::generate_derive,
+    path_to_string,
+    symbols::{generate_docs, generate_view_fields},
+};
 
 pub fn generate_struct_view<'s, I>(args: &Args, symbol: EnrichedStructViewSymbol<'s, I>) -> Tokens
 where
@@ -28,12 +33,13 @@ where
     I: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
     let name = symbol.name;
+    let docs = generate_docs(symbol.docs);
     let derives = generate_derive(args, &[]);
     let fields = symbol
         .fields
         .clone()
-        .map(|s| {
-            let t = match s.kind {
+        .map(|f| {
+            let t = match f.kind {
                 EnrichedFieldType::Type { name } => path_to_string(&name),
                 EnrichedFieldType::StaticArray { kind, len } => {
                     format!("[{}; {len}]", path_to_string(&kind))
@@ -43,11 +49,12 @@ where
                 }
                 EnrichedFieldType::Special(_) => unreachable!(),
             };
-            field_entry(&s.name, &t, s.metadata.padding)
+            field_entry(f.name, &t, f.metadata.padding, &f.docs)
         })
         .collect::<Vec<_>>();
 
     quote! {
+        $docs
         $derives
         #[repr(C)]
         pub struct $name$(if symbol.metadata.heap_ref {<'a>}) {

@@ -14,17 +14,18 @@ use pretty_assertions::assert_eq;
 #[test]
 fn single_field() {
     let vec = [FieldSymbol {
+        docs: Box::new([]),
         ident: StringId::new(1),
         kind: FieldType::Type(T_U64_ID),
         metadata: FieldMetadata::default(),
     }];
 
-    let steps = LayoutCalculator::new(None, vec.iter().copied()).collect::<Vec<_>>();
+    let steps = LayoutCalculator::new(None, vec.iter().cloned()).collect::<Vec<_>>();
 
     assert_eq!(
         steps,
         [(
-            LayoutItem::Field(vec[0]),
+            LayoutItem::Field(vec[0].clone()),
             LayoutStep {
                 size: 8,
                 align: 8,
@@ -54,6 +55,7 @@ fn validate() -> Result<(), Box<dyn core::error::Error>> {
     let vec = [
         /* HEADER */
         FieldSymbol {
+            docs: Box::new([]),
             ident: StringId::new(10),
             kind: FieldType::StaticArray(ArraySymbol {
                 kind: T_U8_ID,
@@ -62,6 +64,7 @@ fn validate() -> Result<(), Box<dyn core::error::Error>> {
             metadata: FieldMetadata::default(),
         },
         FieldSymbol {
+            docs: Box::new([]),
             ident: StringId::new(1),
             kind: FieldType::StaticArray(ArraySymbol {
                 kind: T_I16_ID,
@@ -70,28 +73,32 @@ fn validate() -> Result<(), Box<dyn core::error::Error>> {
             metadata: FieldMetadata::default(),
         },
         FieldSymbol {
+            docs: Box::new([]),
             ident: StringId::new(2),
             kind: FieldType::Type(T_U8_ID),
             metadata: FieldMetadata::default(),
         },
         FieldSymbol {
+            docs: Box::new([]),
             ident: StringId::new(3),
             kind: FieldType::Type(T_U32_ID),
             metadata: FieldMetadata::default(),
         },
         FieldSymbol {
+            docs: Box::new([]),
             ident: StringId::new(4),
             kind: FieldType::Type(T_I128_ID),
             metadata: FieldMetadata::default(),
         },
         FieldSymbol {
+            docs: Box::new([]),
             ident: StringId::new(5),
             kind: FieldType::Type(T_U8_ID),
             metadata: FieldMetadata::default(),
         },
     ];
 
-    let steps = LayoutCalculator::new(None, vec.iter().copied())
+    let steps = LayoutCalculator::new(None, vec.iter().cloned())
         .skip(1)
         .collect::<Vec<_>>();
 
@@ -100,7 +107,7 @@ fn validate() -> Result<(), Box<dyn core::error::Error>> {
         [
             (
                 // a: [i16; 2],
-                LayoutItem::Field(vec[1]),
+                LayoutItem::Field(vec[1].clone()),
                 LayoutStep {
                     size: 4,
                     align: 2,
@@ -110,7 +117,7 @@ fn validate() -> Result<(), Box<dyn core::error::Error>> {
             ),
             (
                 // b: u8,
-                LayoutItem::Field(vec[2]),
+                LayoutItem::Field(vec[2].clone()),
                 LayoutStep {
                     size: 1,
                     align: 1,
@@ -133,7 +140,7 @@ fn validate() -> Result<(), Box<dyn core::error::Error>> {
             ),
             (
                 // c: u32,
-                LayoutItem::Field(vec[3]),
+                LayoutItem::Field(vec[3].clone()),
                 LayoutStep {
                     size: 4,
                     align: 4,
@@ -143,7 +150,7 @@ fn validate() -> Result<(), Box<dyn core::error::Error>> {
             ),
             (
                 // d: i128,
-                LayoutItem::Field(vec[4]),
+                LayoutItem::Field(vec[4].clone()),
                 LayoutStep {
                     size: 16,
                     align: 16,
@@ -153,7 +160,7 @@ fn validate() -> Result<(), Box<dyn core::error::Error>> {
             ),
             (
                 // e: u8,
-                LayoutItem::Field(vec[5]),
+                LayoutItem::Field(vec[5].clone()),
                 LayoutStep {
                     size: 1,
                     align: 1,

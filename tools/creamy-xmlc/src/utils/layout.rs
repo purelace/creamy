@@ -130,7 +130,7 @@ pub fn compute_layout(
     fields: &[FieldSymbol],
     mut f: impl FnMut(LayoutItem, LayoutStep),
 ) -> u64 {
-    let calculator = LayoutCalculator::new(max_align, fields.iter().copied());
+    let calculator = LayoutCalculator::new(max_align, fields.iter().cloned());
     let mut total_size = 0;
 
     for (field, step) in calculator {

@@ -18,14 +18,16 @@ impl Display for Number {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VariantSymbol {
+    pub docs: Box<[String]>,
     pub ident: StringId,
     pub value: Number,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnumSymbol {
+    pub docs: Box<[String]>,
     pub ident: StringId,
     pub repr: PrimitiveRepr,
     pub variants: Box<[VariantSymbol]>,

@@ -30,9 +30,9 @@ use crate::{
     symbols::{
         ApiStatus, ArraySymbol, EnumSymbol, F32_ID, F64_ID, FieldMetadata, FieldSymbol, FieldType,
         FlagsSymbol, HeapArraySymbol, I8_ID, I16_ID, I32_ID, I64_ID, I128_ID, LayoutEntry,
-        MessageSymbol, MessageSymbolType, Number, PrimitiveRepr, SerializationLayout, SpecialType,
-        StreamMetadata, StreamView, StructMetadata, StructSymbol, StructType, StructViewSymbol,
-        T_U8_ID, Type, U8_ID, U16_ID, U32_ID, U64_ID, U128_ID, VariantSymbol,
+        MessageSymbol, MessageSymbolType, Number, OptionSymbol, PrimitiveRepr, SerializationLayout,
+        SpecialType, StreamMetadata, StreamView, StructMetadata, StructSymbol, StructType,
+        StructViewSymbol, T_U8_ID, Type, U8_ID, U16_ID, U32_ID, U64_ID, U128_ID, VariantSymbol,
     },
     table::{FinishedSymbolTable, SymbolTable, TypeId, TypeMeta},
     tokenizer::Span,
@@ -102,7 +102,8 @@ impl Scope {
     }
 }
 
-pub struct Context {
+pub struct Context<'s> {
+    source: &'s str,
     scope: Vec<Scope>,
     diag: Diagnostics,
     pool: StringPool,
@@ -112,8 +113,8 @@ pub struct Context {
     too_many_messages_reported: bool,
 }
 
-impl Context {
-    fn new(types: u16, diag: Diagnostics) -> Self {
+impl<'a> Context<'a> {
+    fn new(source: &'a str, types: u16, diag: Diagnostics) -> Self {
         let mut pool = StringPool::default();
         assert_eq!(pool.get_id_or_add("u8"), U8_ID);
         assert_eq!(pool.get_id_or_add("u16"), U16_ID);
@@ -131,6 +132,7 @@ impl Context {
         assert_eq!(pool.get_id_or_add("f64"), F64_ID);
 
         Self {
+            source,
             scope: vec![Scope::default()],
             diag,
             pool,
@@ -165,6 +167,10 @@ impl Context {
 
     fn pop_scope(&mut self) {
         self.scope.pop();
+    }
+
+    fn get_string_for(&self, span: Span) -> String {
+        self.source[span.as_range()].trim().to_string()
     }
 }
 
@@ -204,7 +210,7 @@ fn build_dependency_graph<'src>(
     (transform, graph)
 }
 
-fn resolve_option_list(context: &mut Context, nodes: &[OptionNode<'_>]) -> Box<[StringId]> {
+fn resolve_option_list(context: &mut Context, nodes: &[OptionNode<'_>]) -> Box<[OptionSymbol]> {
     context.push_scope();
 
     let mut options = Vec::with_capacity(nodes.len());
@@ -214,7 +220,10 @@ fn resolve_option_list(context: &mut Context, nodes: &[OptionNode<'_>]) -> Box<[
             continue;
         }
 
-        options.push(ident);
+        options.push(OptionSymbol {
+            docs: collect_docs(&root.docs, context),
+            ident,
+        });
     }
 
     context.pop_scope();
@@ -246,6 +255,7 @@ fn resolve_flags(context: &mut Context, nodes: &[FlagsNode<'_>]) {
         context.table.register_type(
             get_flags_type_metadata(&mut context.diag, root.options.len()),
             Type::Flags(FlagsSymbol {
+                docs: collect_docs(&root.docs, context),
                 ident: ident.value.intern(&mut context.pool),
                 options,
             }),
@@ -277,7 +287,7 @@ fn resolve_variants(
 
     let mut variants = Vec::with_capacity(nodes.len());
     for root in nodes {
-        let VariantNode { ident, value } = root;
+        let VariantNode { docs, ident, value } = root;
         let ident = get_ident_or!(ident, context, continue);
         let value = get_number_or!(value, context, continue);
 
@@ -295,6 +305,7 @@ fn resolve_variants(
                 }
 
                 variants.push(VariantSymbol {
+                    docs: collect_docs(docs, context),
                     ident: ident_id,
                     value,
                 });
@@ -350,6 +361,7 @@ fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
         let attributes = resolve_attribute_list(context, &root.attributes);
         //TODO: attributes support
         let symbol = EnumSymbol {
+            docs: collect_docs(&root.docs, context),
             ident: ident.value.intern(&mut context.pool),
             repr,
             variants: resolve_variants(context, &root.variants, repr),
@@ -455,6 +467,7 @@ fn resolve_field(context: &mut Context, node: &FieldNode) -> Option<FieldSymbol>
     };
 
     Some(FieldSymbol {
+        docs: collect_docs(&node.docs, context),
         ident: ident.value.intern(&mut context.pool),
         kind,
         metadata: FieldMetadata {
@@ -480,7 +493,7 @@ fn resolve_fields(
         max_align,
         header
             .iter()
-            .copied()
+            .cloned()
             .chain(nodes.iter().filter_map(|f| resolve_field(context, f)))
             .collect::<Vec<_>>()
             .into_iter(),
@@ -494,6 +507,7 @@ fn resolve_fields(
                 s
             }
             LayoutItem::Padding { index, size } => FieldSymbol {
+                docs: Box::new([]),
                 ident: context.pool.get_id_or_add(&format!("__padding{index}")),
                 kind: FieldType::StaticArray(ArraySymbol {
                     kind: T_U8_ID,
@@ -563,6 +577,13 @@ fn create_struct_view(context: &mut Context, node: &StructNode, ident: &str) -> 
     )
 }
 
+fn collect_docs(lines: &[Span], context: &Context) -> Box<[String]> {
+    lines
+        .iter()
+        .map(|s| context.get_string_for(*s))
+        .collect::<Box<[_]>>()
+}
+
 fn resolve_struct(context: &mut Context, node: &StructNode) {
     let ident = get_ident_or!(&node.ident, context, return);
     let list = resolve_fields(None, context, &[], &node.fields);
@@ -577,6 +598,7 @@ fn resolve_struct(context: &mut Context, node: &StructNode) {
 
     let metadata = collect_struct_metadata(context, list.heap_ref, &node.attributes);
     let s = StructSymbol {
+        docs: collect_docs(&node.docs, context),
         ident: ident.value.intern(&mut context.pool),
         fields,
         metadata,
@@ -760,6 +782,7 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
     */
 
     context.messages.push(MessageSymbol {
+        docs: collect_docs(&node.docs, context),
         ident: ident.value.intern(&mut context.pool),
         fields,
         direction,
@@ -894,7 +917,7 @@ impl SemanticModel {
         //    return Err(diag);
         //}
 
-        let mut context = Context::new(tree.type_count() as u16, diag);
+        let mut context = Context::new(source, tree.type_count() as u16, diag);
         let directives = resolve_directive_list(&mut context, &tree.directives);
         resolve_flags(&mut context, &tree.flags);
         resolve_enums(&mut context, &tree.enums);

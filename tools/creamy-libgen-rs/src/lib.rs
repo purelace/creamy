@@ -21,7 +21,9 @@ use std::{
 pub use args::Args;
 use creamy_libgen::{
     prelude::*,
-    proxy::{EnrichedMessageSymbol, EnrichedStructSymbol, EnrichedStructViewSymbol, MessageType},
+    proxy::{
+        EnrichedMessageSymbol, EnrichedStructSymbol, EnrichedStructViewSymbol, Flag, MessageType,
+    },
 };
 use genco::{lang::rust::Tokens, quote, tokens::quoted};
 pub use libgen::Target;
@@ -116,7 +118,7 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
 
     fn generate_flags<I>(&mut self, symbol: EnrichedFlagsSymbol<'s, I>)
     where
-        I: Iterator<Item = &'s str>,
+        I: Iterator<Item = Flag<'s>>,
     {
         self.push_tokens(symbols::generate_flags(&self.args, symbol));
     }

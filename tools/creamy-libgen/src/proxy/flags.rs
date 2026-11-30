@@ -1,4 +1,7 @@
-use creamy_xmlc::utils::strpool::{StringId, StringPool, StringPoolResolver};
+use creamy_xmlc::{
+    symbols::OptionSymbol,
+    utils::strpool::{StringPool, StringPoolResolver},
+};
 
 use crate::SymbolIterator;
 
@@ -13,23 +16,29 @@ pub enum FlagUnderlyingType {
 
 pub struct EnrichedFlagsSymbol<'s, I>
 where
-    I: Iterator<Item = &'s str>,
+    I: Iterator<Item = Flag<'s>>,
 {
+    pub docs: &'s [String],
     pub name: &'s str,
     pub underlying_type: FlagUnderlyingType,
     pub options: I,
 }
 
+pub struct Flag<'s> {
+    pub docs: &'s [String],
+    pub name: &'s str,
+}
+
 #[derive(Clone)]
 pub struct OptionList<'s> {
     pool: &'s StringPool,
-    slice: &'s [StringId],
+    slice: &'s [OptionSymbol],
     index: usize,
 }
 
 impl<'s> OptionList<'s> {
     #[must_use]
-    pub const fn new(pool: &'s StringPool, slice: &'s [StringId]) -> Self {
+    pub const fn new(pool: &'s StringPool, slice: &'s [OptionSymbol]) -> Self {
         Self {
             pool,
             slice,
@@ -39,18 +48,21 @@ impl<'s> OptionList<'s> {
 }
 
 impl<'s> Iterator for OptionList<'s> {
-    type Item = &'s str;
+    type Item = Flag<'s>;
 
     fn next(&mut self) -> Option<Self::Item> {
         if self.index >= self.slice.len() {
             return None;
         }
 
-        let item = self.slice[self.index];
+        let item = &self.slice[self.index];
         self.index += 1;
 
-        Some(item.resolve(self.pool))
+        Some(Flag {
+            docs: &item.docs,
+            name: item.ident.resolve(self.pool),
+        })
     }
 }
 
-impl<'s> SymbolIterator<&'s str> for OptionList<'s> {}
+impl<'s> SymbolIterator<Flag<'s>> for OptionList<'s> {}

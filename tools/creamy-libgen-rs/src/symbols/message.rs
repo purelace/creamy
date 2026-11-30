@@ -7,7 +7,8 @@ use genco::{lang::rust::Tokens, quote};
 
 use super::field_entry;
 use crate::{
-    args::Args, derive::generate_derive, path_to_string, utils::generate_message_const_block,
+    args::Args, derive::generate_derive, path_to_string, symbols::generate_docs,
+    utils::generate_message_const_block,
 };
 
 pub fn generate_builder_pattern<'s, I, C>(
@@ -26,7 +27,7 @@ where
                 return None;
             }
 
-            let n = &f.name;
+            let n = f.name;
             let kind = &match f.kind {
                 EnrichedFieldType::Type { name } => path_to_string(&name),
                 EnrichedFieldType::StaticArray { kind, len } => {
@@ -125,7 +126,6 @@ pub fn generate_basic_field_list<'s>(
 ) -> Vec<Tokens> {
     fields
         .map(|f| {
-            let n = f.name;
             let t = match f.kind {
                 EnrichedFieldType::Type { name } => path_to_string(&name),
                 EnrichedFieldType::StaticArray { kind, len } => {
@@ -139,7 +139,7 @@ pub fn generate_basic_field_list<'s>(
                 EnrichedFieldType::HeapArray { .. } => unreachable!(),
             };
 
-            field_entry(&n, &t, f.metadata.padding)
+            field_entry(f.name, &t, f.metadata.padding, &f.docs)
         })
         .collect::<Vec<_>>()
 }
@@ -153,6 +153,7 @@ where
     C: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
     let name = symbol.name;
+    let docs = generate_docs(symbol.docs);
     let derive = generate_derive(args, &[]);
     let fields = generate_basic_field_list(args, symbol.fields.clone());
 
@@ -161,6 +162,7 @@ where
     let builder_impl = generate_builder_pattern(args, symbol);
 
     quote! {
+        $docs
         $derive
         #[repr(C, align(32))]
         pub struct $name {

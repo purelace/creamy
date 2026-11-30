@@ -6,12 +6,16 @@ use genco::{lang::rust::Tokens, quote};
 
 use crate::{
     Args, path_to_string,
-    symbols::{field_entry, stream::writer::generate_binary_writer_trait_impl_with_partial_slices},
+    symbols::{
+        field_entry, generate_docs,
+        stream::writer::generate_binary_writer_trait_impl_with_partial_slices,
+    },
 };
 
 pub fn generate_stream_content<'s, I>(
     args: &Args,
     name: &str,
+    docs: &[String],
     layout: EnrichedSerializationLayout,
     fields_iter: I,
     dispatch_value: u32,
@@ -40,7 +44,7 @@ where
                 EnrichedFieldType::Special(_) => unreachable!(),
             };
 
-            field_entry(name, &kind, f.metadata.padding)
+            field_entry(name, &kind, f.metadata.padding, &f.docs)
         })
         .collect::<Vec<_>>();
 
@@ -54,7 +58,7 @@ where
     let mut params = Vec::new();
     let ctor_args = fields_iter
         .filter_map(|f| {
-            let name = &f.name;
+            let name = f.name;
 
             if f.metadata.padding {
                 return None;
@@ -78,9 +82,11 @@ where
         })
         .collect::<Vec<_>>();
 
+    let docs = generate_docs(docs);
     let stream_message_trait = args.stream_message_trait_path();
     let protocol_id = &args.protocol_id_path();
     quote! {
+        $docs
         #[repr(C)]
         pub struct $name {
             $fields

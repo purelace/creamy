@@ -28,8 +28,9 @@ pub struct FieldMetadata {
     pub heap_ref: bool,
 }
 
-#[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(BinWrite, Debug, Clone, PartialEq, Eq)]
 pub struct FieldSymbol {
+    pub docs: Box<[String]>,
     pub ident: StringId,
     pub kind: FieldType,
     pub metadata: FieldMetadata,

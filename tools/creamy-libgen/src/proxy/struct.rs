@@ -7,6 +7,7 @@ pub struct EnrichedStructSymbol<'s, I>
 where
     I: Iterator<Item = EnrichedFieldSymbol<'s>>,
 {
+    pub docs: &'s [String],
     pub name: &'s str,
     pub metadata: StructMetadata,
     pub fields: I,

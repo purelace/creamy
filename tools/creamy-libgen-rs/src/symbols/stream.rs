@@ -36,6 +36,7 @@ where
     let content = generate_stream_content(
         args,
         symbol.name,
+        symbol.docs,
         serialization_layout.clone(),
         content,
         symbol.dispatch_value,

@@ -1,7 +1,7 @@
-use creamy_libgen::proxy::{EnrichedFlagsSymbol, FlagUnderlyingType};
+use creamy_libgen::proxy::{EnrichedFlagsSymbol, Flag, FlagUnderlyingType};
 use genco::{lang::rust::Tokens, quote};
 
-use crate::{args::Args, derive::generate_derive};
+use crate::{args::Args, derive::generate_derive, symbols::generate_docs};
 
 fn generate_set_methods(target: &str) -> Tokens {
     quote! {
@@ -82,7 +82,7 @@ fn generate_iterator_impl(target: &str, repr: &str, max_iterations: usize) -> To
 #[allow(clippy::similar_names)]
 pub fn generate_flags<'s, I>(args: &Args, symbol: EnrichedFlagsSymbol<'s, I>) -> Tokens
 where
-    I: Iterator<Item = &'s str>,
+    I: Iterator<Item = Flag<'s>>,
 {
     let name = symbol.name;
     let repr = match symbol.underlying_type {
@@ -105,9 +105,12 @@ where
         .options
         .enumerate()
         .map(|(i, s)| {
+            let name = s.name;
+            let docs = generate_docs(s.docs);
             let shift = i + 1;
             quote! {
-                pub const $s: Self = Self(1 << $shift);
+                $docs
+                pub const $name: Self = Self(1 << $shift); //TODO: calculate the shift in the compiler
             }
         })
         .collect::<Vec<_>>();

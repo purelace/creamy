@@ -1,22 +1,22 @@
 #![allow(clippy::too_many_lines)]
 
-use std::{borrow::Cow, fs::File, io::Write};
+use std::{fs::File, io::Write};
 
 use creamy_libgen::{
     AbsolutePath, Message,
     prelude::*,
-    proxy::{EnrichedMessageSymbol, EnrichedStructSymbol, EnrichedStructViewSymbol, MessageType},
+    proxy::{
+        EnrichedMessageSymbol, EnrichedStructSymbol, EnrichedStructViewSymbol, Flag, MessageType,
+    },
 };
 use creamy_xmlc::symbols::{FieldMetadata, Number};
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 
-fn header_field<'s>(
-    name: impl Into<Cow<'s, str>>,
-    kind: EnrichedFieldType,
-) -> EnrichedFieldSymbol<'s> {
+fn header_field(name: &'static str, kind: EnrichedFieldType) -> EnrichedFieldSymbol<'static> {
     EnrichedFieldSymbol {
-        name: name.into(),
+        docs: Box::new([]),
+        name,
         kind,
         metadata: FieldMetadata::default(),
     }
@@ -47,14 +47,16 @@ where
                 }
             ),
             EnrichedFieldSymbol {
-                name: "permissions".into(),
+                docs: Box::new([]),
+                name: "permissions",
                 kind: EnrichedFieldType::Type {
                     name: Path::from_absolute(AbsolutePath::from_iter(["system", "Permissions"]))
                 },
                 metadata: FieldMetadata::default(),
             },
             EnrichedFieldSymbol {
-                name: "__padding0".into(),
+                docs: Box::new([]),
+                name: "__padding0",
                 kind: EnrichedFieldType::StaticArray {
                     kind: Path::from_global("u8"),
                     len: 1,
@@ -65,14 +67,16 @@ where
                 },
             },
             EnrichedFieldSymbol {
-                name: "class".into(),
+                docs: Box::new([]),
+                name: "class",
                 kind: EnrichedFieldType::Type {
                     name: Path::from_global("u16"),
                 },
                 metadata: FieldMetadata::default(),
             },
             EnrichedFieldSymbol {
-                name: "__padding1".into(),
+                docs: Box::new([]),
+                name: "__padding1",
                 kind: EnrichedFieldType::StaticArray {
                     kind: Path::from_global("u8"),
                     len: 24,
@@ -121,14 +125,16 @@ where
                 }
             ),
             EnrichedFieldSymbol {
-                name: "meta".into(),
+                docs: Box::new([]),
+                name: "meta",
                 kind: EnrichedFieldType::Type {
                     name: Path::from_global("u8")
                 },
                 metadata: FieldMetadata::default(),
             },
             EnrichedFieldSymbol {
-                name: "data".into(),
+                docs: Box::new([]),
+                name: "data",
                 kind: EnrichedFieldType::StaticArray {
                     kind: Path::from_global("u8"),
                     len: 27
@@ -142,14 +148,16 @@ where
         content.collect::<Vec<_>>(),
         [
             EnrichedFieldSymbol {
-                name: "level".into(),
+                docs: Box::new([]),
+                name: "level",
                 kind: EnrichedFieldType::Type {
                     name: Path::from_absolute(AbsolutePath::from_iter(["system", "Level"])),
                 },
                 metadata: FieldMetadata::default(),
             },
             EnrichedFieldSymbol {
-                name: "content".into(),
+                docs: Box::new([]),
+                name: "content",
                 kind: EnrichedFieldType::Type {
                     name: Path::from_absolute(AbsolutePath::from_iter(["system", "String"]))
                 },
@@ -165,14 +173,16 @@ where
         view.fields.collect::<Vec<_>>(),
         [
             EnrichedFieldSymbol {
-                name: "level".into(),
+                docs: Box::new([]),
+                name: "level",
                 kind: EnrichedFieldType::Type {
                     name: Path::from_absolute(AbsolutePath::from_iter(["system", "Level"])),
                 },
                 metadata: FieldMetadata::default(),
             },
             EnrichedFieldSymbol {
-                name: "__padding0".into(),
+                docs: Box::new([]),
+                name: "__padding0",
                 kind: EnrichedFieldType::StaticArray {
                     kind: Path::from_global("u8"),
                     len: 3
@@ -183,7 +193,8 @@ where
                 },
             },
             EnrichedFieldSymbol {
-                name: "content".into(),
+                docs: Box::new([]),
+                name: "content",
                 kind: EnrichedFieldType::Type {
                     name: Path::from_absolute(AbsolutePath::from_iter(["system", "StringView"]))
                 },
@@ -214,12 +225,12 @@ impl<'s> CodeGenerator<'s> for Mock {
 
     fn generate_flags<I>(&mut self, symbol: EnrichedFlagsSymbol<'s, I>)
     where
-        I: SymbolIterator<&'s str>,
+        I: SymbolIterator<Flag<'s>>,
     {
         assert_eq!(symbol.name, "Permissions");
         assert_eq!(symbol.underlying_type, FlagUnderlyingType::U8);
         assert_eq!(
-            symbol.options.collect::<Vec<_>>(),
+            symbol.options.map(|o| o.name).collect::<Vec<_>>(),
             ["User", "Group", "Others", "All",]
         );
     }
@@ -234,22 +245,27 @@ impl<'s> CodeGenerator<'s> for Mock {
             symbol.variants.collect::<Vec<_>>(),
             [
                 EnrichedVariantSymbol {
+                    docs: &[],
                     name: "Trace",
                     value: Number::Unsigned(0)
                 },
                 EnrichedVariantSymbol {
+                    docs: &[],
                     name: "Debug",
                     value: Number::Unsigned(1)
                 },
                 EnrichedVariantSymbol {
+                    docs: &[],
                     name: "Info",
                     value: Number::Unsigned(2)
                 },
                 EnrichedVariantSymbol {
+                    docs: &[],
                     name: "Warning",
                     value: Number::Unsigned(3)
                 },
                 EnrichedVariantSymbol {
+                    docs: &[],
                     name: "Error",
                     value: Number::Unsigned(4)
                 },
@@ -264,7 +280,8 @@ impl<'s> CodeGenerator<'s> for Mock {
         assert_eq!(
             symbol.fields.collect::<Vec<_>>(),
             [EnrichedFieldSymbol {
-                name: "inner".into(),
+                docs: Box::new([]),
+                name: "inner",
                 kind: EnrichedFieldType::Special(SpecialType::Array),
                 metadata: FieldMetadata {
                     padding: false,
@@ -287,7 +304,8 @@ impl<'s> CodeGenerator<'s> for Mock {
             assert_eq!(
                 symbol.fields.collect::<Vec<_>>(),
                 [EnrichedFieldSymbol {
-                    name: "value".into(),
+                    docs: Box::new([]),
+                    name: "value",
                     kind: EnrichedFieldType::Type {
                         name: Path::from_global("u64")
                     },
@@ -301,7 +319,8 @@ impl<'s> CodeGenerator<'s> for Mock {
             assert_eq!(
                 symbol.fields.collect::<Vec<_>>(),
                 [EnrichedFieldSymbol {
-                    name: "inner".into(),
+                    docs: Box::new([]),
+                    name: "inner",
                     kind: EnrichedFieldType::HeapArray {
                         kind: Path::from_global("u8")
                     },

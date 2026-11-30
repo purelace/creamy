@@ -45,6 +45,7 @@ where
     I: SymbolIterator<EnrichedFieldSymbol<'s>>,
     C: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
+    pub docs: &'s [String],
     pub name: &'s str,
     /* Constant Values */
     pub protocol: u8,

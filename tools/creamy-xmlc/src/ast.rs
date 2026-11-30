@@ -73,11 +73,6 @@ pub struct DirectiveNode<'src> {
     pub value: DefineValueNode<'src>,
 }
 
-#[derive(Debug, Default)]
-pub struct DocumentationNode {
-    pub lines: Vec<Span>,
-}
-
 #[derive(Debug)]
 pub enum AttributeParameterValueNode<'src> {
     Number(NumberNode<'src>),
@@ -146,13 +141,14 @@ impl<'src> TypeRefNode<'src> {
 
 #[derive(Debug)]
 pub struct FieldNode<'src> {
+    pub docs: Vec<Span>,
     pub ident: Parsed<IdentifierNode<'src>>,
     pub kind: Parsed<TypeRefNode<'src>>,
 }
 
 #[derive(Debug)]
 pub struct StructNode<'src> {
-    pub documentation: DocumentationNode,
+    pub docs: Vec<Span>,
     pub attributes: Vec<AttributeListNode<'src>>,
     pub ident: Parsed<IdentifierNode<'src>>,
     pub fields: Vec<FieldNode<'src>>,
@@ -160,6 +156,7 @@ pub struct StructNode<'src> {
 
 #[derive(Debug)]
 pub struct VariantNode<'src> {
+    pub docs: Vec<Span>,
     pub ident: Parsed<IdentifierNode<'src>>,
     pub value: Parsed<NumberNode<'src>>,
 }
@@ -171,7 +168,7 @@ pub struct ModifierNode<'src> {
 
 #[derive(Debug)]
 pub struct EnumNode<'src> {
-    pub documentation: DocumentationNode,
+    pub docs: Vec<Span>,
     pub attributes: Vec<AttributeListNode<'src>>,
     pub modifier: ModifierNode<'src>,
     pub ident: Parsed<IdentifierNode<'src>>,
@@ -180,12 +177,13 @@ pub struct EnumNode<'src> {
 
 #[derive(Debug)]
 pub struct OptionNode<'src> {
+    pub docs: Vec<Span>,
     pub ident: IdentifierNode<'src>,
 }
 
 #[derive(Debug)]
 pub struct FlagsNode<'src> {
-    pub documentation: DocumentationNode,
+    pub docs: Vec<Span>,
     pub attributes: Vec<AttributeListNode<'src>>,
     pub ident: Parsed<IdentifierNode<'src>>,
     pub options: Vec<OptionNode<'src>>,
@@ -200,7 +198,7 @@ pub enum MessageNodeType {
 
 #[derive(Debug)]
 pub struct MessageNode<'src> {
-    pub documentation: DocumentationNode,
+    pub docs: Vec<Span>,
     pub attributes: Vec<AttributeListNode<'src>>,
     pub ident: Parsed<IdentifierNode<'src>>,
     pub fields: Vec<FieldNode<'src>>,
@@ -233,17 +231,30 @@ impl ComplexType<'_> {
 struct PeekableTokenizer<'src> {
     tokenizer: Peekable<Tokenizer<'src>>,
     previous_span: Span,
+    documentation: Vec<Span>,
 }
 
 impl PeekableTokenizer<'_> {
     fn next(&mut self) -> Option<Token> {
-        self.tokenizer
-            .next()
-            .inspect(|t| self.previous_span = t.span())
+        for token in self.tokenizer.by_ref() {
+            if let Token::Documentation(span) = token {
+                self.documentation.push(span);
+                continue;
+            }
+
+            self.previous_span = token.span();
+            return Some(token);
+        }
+
+        None
     }
 
     fn peek(&mut self) -> Option<&Token> {
         self.tokenizer.peek()
+    }
+
+    fn take_docs(&mut self) -> Vec<Span> {
+        core::mem::take(&mut self.documentation)
     }
 }
 
@@ -260,6 +271,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
             tokenizer: PeekableTokenizer {
                 tokenizer: Tokenizer::new(source).peekable(),
                 previous_span: Span::default(),
+                documentation: vec![],
             },
             eof_reported: false,
         }
@@ -267,7 +279,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
     pub fn run(mut self, diag: &mut Diagnostics) -> SyntaxTree<'src> {
         let mut tree = SyntaxTree::default();
-        let mut documentation = DocumentationNode::default();
         let mut attributes: Vec<AttributeListNode<'src>> = Vec::new();
 
         while let Some(token) = self.tokenizer.next() {
@@ -278,50 +289,51 @@ impl<'src> SyntaxTreeBuilder<'src> {
                 }
 
                 // keyword
-                Token::Ident(span) => match self.slice_for(span) {
-                    "flags" => tree.flags.push(self.consume_flags(
-                        core::mem::take(&mut documentation),
-                        core::mem::take(&mut attributes),
-                        diag,
-                    )),
-                    "enum" => tree.enums.push(self.consume_enum(
-                        core::mem::take(&mut documentation),
-                        core::mem::take(&mut attributes),
-                        diag,
-                    )),
-                    "struct" => tree.complex.push(self.consume_struct(
-                        core::mem::take(&mut documentation),
-                        core::mem::take(&mut attributes),
-                        diag,
-                    )),
-                    "inc" => tree.complex.push(self.consume_message(
-                        MessageNodeType::Inc,
-                        core::mem::take(&mut documentation),
-                        core::mem::take(&mut attributes),
-                        diag,
-                    )),
-                    "out" => tree.complex.push(self.consume_message(
-                        MessageNodeType::Out,
-                        core::mem::take(&mut documentation),
-                        core::mem::take(&mut attributes),
-                        diag,
-                    )),
-                    "dup" => tree.complex.push(self.consume_message(
-                        MessageNodeType::Dup,
-                        core::mem::take(&mut documentation),
-                        core::mem::take(&mut attributes),
-                        diag,
-                    )),
-                    other => {
-                        diag.report_err::<()>(SyntaxError::UnknownKeyword {
-                            actual: other.to_string(),
-                            span: span.into(),
-                        });
+                Token::Ident(span) => {
+                    let docs = self.tokenizer.take_docs();
+                    match self.slice_for(span) {
+                        "flags" => tree.flags.push(self.consume_flags(
+                            docs,
+                            core::mem::take(&mut attributes),
+                            diag,
+                        )),
+                        "enum" => tree.enums.push(self.consume_enum(
+                            docs,
+                            core::mem::take(&mut attributes),
+                            diag,
+                        )),
+                        "struct" => tree.complex.push(self.consume_struct(
+                            docs,
+                            core::mem::take(&mut attributes),
+                            diag,
+                        )),
+                        "inc" => tree.complex.push(self.consume_message(
+                            MessageNodeType::Inc,
+                            docs,
+                            core::mem::take(&mut attributes),
+                            diag,
+                        )),
+                        "out" => tree.complex.push(self.consume_message(
+                            MessageNodeType::Out,
+                            docs,
+                            core::mem::take(&mut attributes),
+                            diag,
+                        )),
+                        "dup" => tree.complex.push(self.consume_message(
+                            MessageNodeType::Dup,
+                            docs,
+                            core::mem::take(&mut attributes),
+                            diag,
+                        )),
+                        other => {
+                            diag.report_err::<()>(SyntaxError::UnknownKeyword {
+                                actual: other.to_string(),
+                                span: span.into(),
+                            });
+                        }
                     }
-                },
+                }
 
-                // docs
-                Token::Documentation(span) => documentation.lines.push(span),
                 // attribute
                 Token::LBracket(_) => {
                     attributes.push(self.parse_attribute_node(diag));
@@ -584,6 +596,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
             match self.tokenizer.next() {
                 Some(Token::Ident(span)) => {
                     inner.push(OptionNode {
+                        docs: self.tokenizer.take_docs(),
                         ident: IdentifierNode {
                             value: self.slice_for(span),
                             span,
@@ -608,7 +621,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
     fn consume_flags(
         &mut self,
-        documentation: DocumentationNode,
+        docs: Vec<Span>,
         attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
     ) -> FlagsNode<'src> {
@@ -617,7 +630,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         let options = self.consume_option_list_node(diag);
 
         FlagsNode {
-            documentation,
+            docs,
             attributes,
             ident,
             options,
@@ -696,7 +709,11 @@ impl<'src> SyntaxTreeBuilder<'src> {
             },
         };
 
-        VariantNode { ident, value }
+        VariantNode {
+            docs: self.tokenizer.take_docs(),
+            ident,
+            value,
+        }
     }
 
     fn consume_variants_list_node(&mut self, diag: &mut Diagnostics) -> Vec<VariantNode<'src>> {
@@ -735,7 +752,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
     fn consume_enum(
         &mut self,
-        documentation: DocumentationNode,
+        docs: Vec<Span>,
         attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
     ) -> EnumNode<'src> {
@@ -745,7 +762,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         let variants = self.consume_variants_list_node(diag);
 
         EnumNode {
-            documentation,
+            docs,
             attributes,
             modifier,
             ident,
@@ -863,7 +880,11 @@ impl<'src> SyntaxTreeBuilder<'src> {
             None => todo!("end of file"),
         };
 
-        FieldNode { ident, kind }
+        FieldNode {
+            docs: self.tokenizer.take_docs(),
+            ident,
+            kind,
+        }
     }
 
     fn consume_field_list(&mut self, diag: &mut Diagnostics) -> Vec<FieldNode<'src>> {
@@ -925,7 +946,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
     fn consume_struct(
         &mut self,
-        documentation: DocumentationNode,
+        docs: Vec<Span>,
         attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
     ) -> ComplexType<'src> {
@@ -934,7 +955,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         let fields = self.consume_field_list(diag);
 
         ComplexType::Struct(StructNode {
-            documentation,
+            docs,
             attributes,
             ident,
             fields,
@@ -944,7 +965,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
     fn consume_message(
         &mut self,
         kind: MessageNodeType,
-        documentation: DocumentationNode,
+        docs: Vec<Span>,
         attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
     ) -> ComplexType<'src> {
@@ -966,7 +987,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         let fields = self.consume_field_list(diag);
 
         ComplexType::Message(MessageNode {
-            documentation,
+            docs,
             attributes,
             ident,
             fields,

@@ -36,6 +36,7 @@ fn invalid_field_range() {
     assert_eq!(
         fields,
         [FieldSymbol {
+            docs: Box::new([]),
             ident: protocol.pool().get_id("value"),
             kind: FieldType::Type(T_U64_ID),
             metadata: FieldMetadata::default(),

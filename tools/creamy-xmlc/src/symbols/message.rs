@@ -86,6 +86,7 @@ pub enum MessageSymbolType {
 
 #[derive(BinWrite, Debug)]
 pub struct MessageSymbol {
+    pub docs: Box<[String]>,
     pub ident: StringId,
     pub fields: Box<[FieldSymbol]>,
     pub direction: Direction,

@@ -45,7 +45,7 @@ use self::{
     proxy::{
         EnrichedEnumSymbol, EnrichedFieldSymbol, EnrichedFlagsSymbol, EnrichedLayoutEntry,
         EnrichedMessageSymbol, EnrichedSerializationLayout, EnrichedStreamView,
-        EnrichedStructSymbol, EnrichedStructViewSymbol, EnrichedVariantSymbol, FieldList,
+        EnrichedStructSymbol, EnrichedStructViewSymbol, EnrichedVariantSymbol, FieldList, Flag,
         FlagUnderlyingType, MessageType, OptionList,
     },
 };
@@ -78,7 +78,7 @@ pub trait CodeGenerator<'s> {
 
     fn generate_flags<I>(&mut self, symbol: EnrichedFlagsSymbol<'s, I>)
     where
-        I: SymbolIterator<&'s str>;
+        I: SymbolIterator<Flag<'s>>;
 
     fn generate_enum<I>(&mut self, symbol: EnrichedEnumSymbol<'s, I>)
     where
@@ -346,9 +346,11 @@ impl Codegen {
                 Type::Numeric(_) => {}
                 Type::Enum(s) => {
                     let symbol = EnrichedEnumSymbol {
+                        docs: &s.docs,
                         name: s.ident.resolve(model.pool()),
                         repr: s.repr,
                         variants: s.variants.iter().map(|v| EnrichedVariantSymbol {
+                            docs: &v.docs,
                             name: v.ident.resolve(model.pool()),
                             value: v.value,
                         }),
@@ -357,6 +359,7 @@ impl Codegen {
                 }
                 Type::Flags(s) => {
                     let symbol = EnrichedFlagsSymbol {
+                        docs: &s.docs,
                         name: s.ident.resolve(model.pool()),
                         underlying_type: match s.options.len() {
                             1..=8 => FlagUnderlyingType::U8,
@@ -372,12 +375,13 @@ impl Codegen {
                 }
                 Type::Struct(s) => {
                     let symbol = EnrichedStructSymbol {
+                        docs: &s.docs,
                         name: s.ident.resolve(model.pool()),
                         fields: FieldList::new(
                             module_path.clone(),
                             model.pool(),
                             model.table(),
-                            s.fields.iter().copied(),
+                            s.fields.iter().cloned(),
                         ),
                         metadata: s.metadata,
                     };
@@ -390,7 +394,7 @@ impl Codegen {
                             module_path.clone(),
                             model.pool(),
                             model.table(),
-                            s.fields.iter().copied(),
+                            s.fields.iter().cloned(),
                         ),
                     };
                     generator.generate_struct_view(symbol);
@@ -449,7 +453,7 @@ impl Codegen {
                             module_path.clone(),
                             model.pool(),
                             model.table(),
-                            content.iter().copied(),
+                            content.iter().cloned(),
                         ),
                         view: EnrichedStreamView {
                             name: view.ident.resolve(model.pool()),
@@ -457,7 +461,7 @@ impl Codegen {
                                 module_path.clone(),
                                 model.pool(),
                                 model.table(),
-                                view.fields.iter().copied(),
+                                view.fields.iter().cloned(),
                             ),
                         },
                         metadata: *metadata,
@@ -466,6 +470,7 @@ impl Codegen {
             };
 
             let symbol = EnrichedMessageSymbol {
+                docs: &symbol.docs,
                 name: symbol.ident.resolve(model.pool()),
                 kind: symbol.kind,
                 protocol,
@@ -474,7 +479,7 @@ impl Codegen {
                     module_path.clone(),
                     model.pool(),
                     model.table(),
-                    symbol.fields.iter().copied(),
+                    symbol.fields.iter().cloned(),
                 ),
                 message_type,
             };
