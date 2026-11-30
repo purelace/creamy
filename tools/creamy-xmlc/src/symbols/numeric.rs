@@ -118,24 +118,24 @@ impl NumericSymbol {
     }
 
     #[must_use]
-    pub const fn size(&self) -> u64 {
+    pub const fn size(&self) -> Size {
         match self {
-            NumericSymbol::U8 | NumericSymbol::I8 => 1,
-            NumericSymbol::U16 | NumericSymbol::I16 => 2,
-            NumericSymbol::U32 | NumericSymbol::I32 | NumericSymbol::F32 => 4,
-            NumericSymbol::U64 | NumericSymbol::I64 | NumericSymbol::F64 => 8,
-            NumericSymbol::U128 | NumericSymbol::I128 => 16,
+            NumericSymbol::U8 | NumericSymbol::I8 => Size::B1,
+            NumericSymbol::U16 | NumericSymbol::I16 => Size::B2,
+            NumericSymbol::U32 | NumericSymbol::I32 | NumericSymbol::F32 => Size::B4,
+            NumericSymbol::U64 | NumericSymbol::I64 | NumericSymbol::F64 => Size::B8,
+            NumericSymbol::U128 | NumericSymbol::I128 => Size::B16,
         }
     }
 
     #[must_use]
-    pub const fn align(&self) -> u64 {
+    pub const fn align(&self) -> Align {
         match self {
-            NumericSymbol::U8 | NumericSymbol::I8 => 1,
-            NumericSymbol::U16 | NumericSymbol::I16 => 2,
-            NumericSymbol::U32 | NumericSymbol::I32 | NumericSymbol::F32 => 4,
-            NumericSymbol::U64 | NumericSymbol::I64 | NumericSymbol::F64 => 8,
-            NumericSymbol::U128 | NumericSymbol::I128 => 16,
+            NumericSymbol::U8 | NumericSymbol::I8 => Align::B1,
+            NumericSymbol::U16 | NumericSymbol::I16 => Align::B2,
+            NumericSymbol::U32 | NumericSymbol::I32 | NumericSymbol::F32 => Align::B4,
+            NumericSymbol::U64 | NumericSymbol::I64 | NumericSymbol::F64 => Align::B8,
+            NumericSymbol::U128 | NumericSymbol::I128 => Align::B16,
         }
     }
 }
