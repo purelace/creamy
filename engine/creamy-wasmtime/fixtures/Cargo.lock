@@ -414,9 +414,9 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "genco"
-version = "0.20.0"
+version = "0.20.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b9baa0af01aa73e334f1d5533ddd013a27d5451ea2bc2551fb84bd710cf9a95"
+checksum = "02ec52e6e634c8e0e2f507a7f66ce2aaaeaaf86dadc278893b8b9a489b04c61c"
 dependencies = [
  "genco-macros",
  "relative-path",
@@ -425,13 +425,13 @@ dependencies = [
 
 [[package]]
 name = "genco-macros"
-version = "0.20.0"
+version = "0.20.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bfc2f50e990ca43e548926a9b52545a21a2510ddda41d2422fab6e293784e200"
+checksum = "ed94ff6bef9533105dd90a7652c7d265109988749244e087b1dafbe875602225"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
