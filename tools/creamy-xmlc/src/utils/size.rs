@@ -28,10 +28,6 @@ impl Size {
         }
     }
 
-    pub(crate) const unsafe fn new_unchecked(size: u64) -> Self {
-        unsafe { Self(NonZeroU64::new_unchecked(size)) }
-    }
-
     #[must_use]
     pub const fn value(self) -> u64 {
         self.0.get()

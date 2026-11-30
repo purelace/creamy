@@ -5,7 +5,7 @@ use hashbrown::HashMap;
 use strum::EnumCount;
 
 use crate::{
-    error::{Fallback, SemanticError},
+    error::Fallback,
     symbols::{NumericSymbol, T_U8_ID, Type, U8_META, U16_META, U32_META, U64_META, U128_META},
     utils::{Align, Size, strpool::StringId},
 };
@@ -25,33 +25,26 @@ impl Fallback for TypeMeta {
 impl TypeMeta {
     /// * Size:  1 byte
     /// * Align: 1 byte
-    pub const S1B_A1B: Self = TypeMeta::new_const(1, 1);
+    pub const S1B_A1B: Self = TypeMeta::new(Size::B1, Align::B1);
 
     /// * Size:  2 byte
     /// * Align: 2 byte
-    pub const S2B_A2B: Self = TypeMeta::new_const(2, 2);
+    pub const S2B_A2B: Self = TypeMeta::new(Size::B2, Align::B2);
 
     /// * Size:  4 byte
     /// * Align: 4 byte
-    pub const S4B_A4B: Self = TypeMeta::new_const(4, 4);
+    pub const S4B_A4B: Self = TypeMeta::new(Size::B4, Align::B4);
 
     /// * Size:  8 byte
     /// * Align: 8 byte
-    pub const S8B_A8B: Self = TypeMeta::new_const(8, 8);
+    pub const S8B_A8B: Self = TypeMeta::new(Size::B8, Align::B8);
 
     /// * Size:  16 byte
     /// * Align: 16 byte
-    pub const S16B_A16B: Self = TypeMeta::new_const(16, 16);
+    pub const S16B_A16B: Self = TypeMeta::new(Size::B16, Align::B16);
 
     pub(crate) const fn new(size: Size, align: Align) -> Self {
         Self { align, size }
-    }
-
-    const fn new_const(size: u64, align: u64) -> Self {
-        Self {
-            align: Align::new(align).unwrap(),
-            size: unsafe { Size::new_unchecked(size) },
-        }
     }
 
     #[must_use]
