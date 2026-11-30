@@ -1,5 +1,3 @@
-//#![allow(unused)]
-
 use std::iter::Peekable;
 
 use crate::{
@@ -28,13 +26,36 @@ macro_rules! any_matches {
     };
 }
 
+pub trait Node: core::fmt::Debug {
+    fn span(&self) -> Span;
+}
+
+macro_rules! impl_node {
+    ($ident:ident, $field:ident) => {
+        impl Node for $ident<'_> {
+            fn span(&self) -> Span {
+                self.$field
+            }
+        }
+    };
+}
+
 #[derive(Debug)]
-pub enum Parsed<T: core::fmt::Debug> {
+pub enum Parsed<T: Node> {
     Ok(T),
     Broken(Span),
 }
 
-impl<T: Clone + core::fmt::Debug> Clone for Parsed<T> {
+impl<T: Node> Node for Parsed<T> {
+    fn span(&self) -> Span {
+        match self {
+            Parsed::Ok(node) => node.span(),
+            Parsed::Broken(span) => *span,
+        }
+    }
+}
+
+impl<T: Clone + Node> Clone for Parsed<T> {
     fn clone(&self) -> Self {
         match self {
             Self::Ok(node) => Self::Ok(node.clone()),
@@ -48,23 +69,35 @@ pub struct IdentifierNode<'src> {
     pub value: &'src str,
     pub span: Span,
 }
+impl_node!(IdentifierNode, span);
 
 #[derive(Debug)]
 pub struct NumberNode<'src> {
     pub value: &'src str,
     pub span: Span,
 }
+impl_node!(NumberNode, span);
 
 #[derive(Debug)]
 pub struct StringNode<'src> {
     pub value: &'src str,
     pub span: Span,
 }
+impl_node!(StringNode, span);
 
 #[derive(Debug)]
 pub enum DefineValueNode<'src> {
     String(StringNode<'src>),
     Number(NumberNode<'src>),
+}
+
+impl Node for DefineValueNode<'_> {
+    fn span(&self) -> Span {
+        match self {
+            DefineValueNode::String(node) => node.span(),
+            DefineValueNode::Number(node) => node.span(),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -117,13 +150,25 @@ pub struct AttributeListNode<'src> {
 pub struct StaticArrayNode<'src> {
     pub kind: Parsed<IdentifierNode<'src>>,
     pub size: Parsed<NumberNode<'src>>,
+    pub span: Span,
 }
+impl_node!(StaticArrayNode, span);
 
 #[derive(Debug)]
 pub enum TypeRefNode<'src> {
     Identifier(Parsed<IdentifierNode<'src>>),
     StaticArray(StaticArrayNode<'src>),
     DynamicArray(Box<Parsed<TypeRefNode<'src>>>),
+}
+
+impl Node for TypeRefNode<'_> {
+    fn span(&self) -> Span {
+        match self {
+            TypeRefNode::Identifier(node) => node.span(),
+            TypeRefNode::StaticArray(node) => node.span(),
+            TypeRefNode::DynamicArray(node) => node.span(),
+        }
+    }
 }
 
 impl<'src> TypeRefNode<'src> {
@@ -357,7 +402,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         &self.source[span.as_range()]
     }
 
-    fn fallback<T: core::fmt::Debug>(&mut self, other: &Token, slice: &[Token]) -> Parsed<T> {
+    fn fallback<T: Node>(&mut self, other: &Token, slice: &[Token]) -> Parsed<T> {
         match self.skip_until(slice) {
             Some(token) => Parsed::Broken(Span::extend(other.span(), token.span())),
             None => Parsed::Broken(other.span()),
@@ -637,10 +682,11 @@ impl<'src> SyntaxTreeBuilder<'src> {
         }
     }
 
-    fn try_consume_lbracket(&mut self, diag: &mut Diagnostics) {
+    fn try_consume_lbracket(&mut self, diag: &mut Diagnostics) -> Span {
         match self.tokenizer.peek() {
-            Some(Token::LBracket(_)) => {
+            Some(&Token::LBracket(span)) => {
                 self.tokenizer.next();
+                span
             }
             Some(other) => {
                 let span = Span::new(other.span().offset().saturating_sub(1), 1);
@@ -648,15 +694,17 @@ impl<'src> SyntaxTreeBuilder<'src> {
                     expected: '[',
                     span: span.into(),
                 });
+                span
             }
             None => todo!("end of file"),
         }
     }
 
-    fn try_consume_rbracket(&mut self, center: Span, diag: &mut Diagnostics) {
+    fn try_consume_rbracket(&mut self, center: Span, diag: &mut Diagnostics) -> Span {
         match self.tokenizer.peek() {
-            Some(Token::RBracket(_)) => {
+            Some(&Token::RBracket(span)) => {
                 self.tokenizer.next();
+                span
             }
             Some(_) => {
                 let span = Span::new(center.offset() + 1, 1);
@@ -664,6 +712,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
                     expected: ']',
                     span: span.into(),
                 });
+                span
             }
             None => todo!("end of file"),
         }
@@ -812,7 +861,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
                     })))
                 }
             }
-            Token::LBracket(_) => {
+            Token::LBracket(lbracket_span) => {
                 let kind = self.consume_ident_or_skip_until(any!(Semicolon));
                 let size = match self.consume_semicolon(diag) {
                     Ok(()) => self.consume_number_or_skip_until(any!(RBracket)),
@@ -824,12 +873,12 @@ impl<'src> SyntaxTreeBuilder<'src> {
                         _ => self.consume_number_or_skip_until(any!(RBracket)),
                     },
                 };
-                let span = match &size {
-                    Parsed::Ok(node) => node.span,
-                    Parsed::Broken(span) => *span,
-                };
-                self.try_consume_rbracket(span, diag);
-                Parsed::Ok(TypeRefNode::StaticArray(StaticArrayNode { kind, size }))
+                let rbracket_span = self.try_consume_rbracket(size.span(), diag);
+                Parsed::Ok(TypeRefNode::StaticArray(StaticArrayNode {
+                    span: Span::extend(lbracket_span, rbracket_span),
+                    kind,
+                    size,
+                }))
             }
             other => todo!("other: {other:#?}"),
         }
