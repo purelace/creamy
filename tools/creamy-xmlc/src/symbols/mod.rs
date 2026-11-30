@@ -28,7 +28,7 @@ pub struct ArraySymbol {
 
 impl ArraySymbol {
     #[must_use]
-    pub fn total_size(&self) -> u64 {
+    pub const fn total_size(&self) -> u64 {
         let kind_size = self.kind.size().value();
         let array_len = self.len.value();
         kind_size * array_len

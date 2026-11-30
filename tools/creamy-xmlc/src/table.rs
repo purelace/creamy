@@ -74,7 +74,7 @@ impl TypeId {
     }
 
     #[must_use]
-    pub fn size(self) -> Size {
+    pub const fn size(self) -> Size {
         self.meta.size()
     }
 

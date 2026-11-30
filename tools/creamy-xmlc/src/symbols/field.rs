@@ -49,7 +49,7 @@ impl FieldSymbol {
     }
 
     #[must_use]
-    pub fn align(&self) -> u64 {
+    pub const fn align(&self) -> u64 {
         match self.kind {
             FieldType::Type(s) => s.align().size(),
             FieldType::StaticArray(s) => s.kind.align().size(),
@@ -60,7 +60,7 @@ impl FieldSymbol {
     }
 
     #[must_use]
-    pub fn size(&self) -> u64 {
+    pub const fn size(&self) -> u64 {
         match self.kind {
             FieldType::Type(s) => s.size().value(),
             FieldType::StaticArray(s) => s.total_size(),
