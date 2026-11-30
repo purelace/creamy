@@ -2,19 +2,13 @@ use core::num::NonZeroU64;
 
 use creamy_binary::BinWrite;
 
-use crate::{
-    MAX_PAYLOAD,
-    error::{Fallback, SemanticError},
-};
+use crate::error::{Fallback, SemanticError};
 
-/// This struct is guaranteed that size is non-zero and equal to or less than [`Self::MAX_VALUE`];
+/// This struct is guaranteed that size is non-zero;
 #[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 // TODO: validate struct after deserialization
 pub struct Size(NonZeroU64);
 impl Size {
-    #[allow(clippy::cast_possible_truncation)]
-    pub const MAX_VALUE: u8 = MAX_PAYLOAD as u8;
-
     pub const B1: Self = Self(NonZeroU64::new(1).unwrap());
     pub const B2: Self = Self(NonZeroU64::new(2).unwrap());
     pub const B4: Self = Self(NonZeroU64::new(4).unwrap());
