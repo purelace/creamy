@@ -35,8 +35,7 @@ pub fn zeroize_span(err: &mut ProtocolError) {
             SyntaxError::UnexpectedEOF => (),
         },
         ProtocolError::SemanticError(e) => match e {
-            SemanticError::UnknownMessageModifier { span, .. }
-            | SemanticError::InvalidEnumUnderlyingType { span }
+            SemanticError::InvalidEnumUnderlyingType { span }
             | SemanticError::EnumVariantValueOutOfRange { span, .. }
             | SemanticError::NameDefinedMultipleTimes { span, .. } => *span = zero_span(),
             _ => {}
