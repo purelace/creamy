@@ -51,31 +51,6 @@ fn semantic_errors_enums() {
     );
 }
 
-const SAMPLE3: &str = include_str!("samples/semantic_errors/message.cmp");
-const SAMPLE3_PATH: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/samples/semantic_errors/message.cmp"
-);
-
-//#[test]
-//fn semantic_message_errors() {
-//    let errors = compile(SAMPLE3).unwrap_err();
-//    assert_diag!(
-//        SAMPLE3_PATH,
-//        errors,
-//        vec![
-//            SemanticError::UnknownMessageModifier { span: zero_span() }.into(),
-//            SemanticError::UnknownMessageModifier { span: zero_span() }.into(),
-//            SyntaxError::UnexpectedToken {
-//                expected: "identifier",
-//                span: zero_span()
-//            }
-//            .into(),
-//        ],
-//        SAMPLE3,
-//    );
-//}
-
 /*
 #[test]
 fn missing_reference_in_struct() {
