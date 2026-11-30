@@ -54,12 +54,31 @@ pub fn zeroize_errors(errors: &mut Vec<ProtocolError>) {
 macro_rules! assert_diag {
     (
         $path: expr,
-        $left: expr,
-        $right: expr,
-        $content: expr $(,)?) => {
-        let mut o = $left.clone();
+        $(
+            $error:path [
+                $($ident:ident : $expr:expr),* $(,)?
+            ]
+        ),* $(,)?
+    ) => {
+        const SAMPLE: &str = include_str!($path);
+        const SAMPLE_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/", $path);
+        let errors = compile(SAMPLE).unwrap_err();
+        let mut o = errors.clone();
         common::zeroize_errors(&mut o);
-        creamy_xmlc::Diagnostics::from($left).print($path, $content);
-        pretty_assertions::assert_eq!(o, $right);
+        creamy_xmlc::Diagnostics::from(errors).print(SAMPLE_PATH, SAMPLE);
+        pretty_assertions::assert_eq!(o,
+            vec![
+                $(
+                    {
+                        $error {
+                            $(
+                                $ident: $expr.into(),
+                            )*
+                            span: zero_span(),
+                        }.into()
+                    }
+                ),*
+            ]
+        );
     };
 }

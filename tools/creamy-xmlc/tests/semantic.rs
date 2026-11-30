@@ -5,63 +5,26 @@ use creamy_xmlc::error::SemanticError;
 use self::common::zero_span;
 use crate::common::compile;
 
-const SAMPLE1: &str = include_str!("samples/semantic_errors/zero_sized_types.cmp");
-const SAMPLE1_PATH: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/samples/semantic_errors/zero_sized_types.cmp"
-);
-
 #[test]
 fn semantic_errors_zero_sized_types() {
-    let errors = compile(SAMPLE1).unwrap_err();
     assert_diag!(
-        SAMPLE1_PATH,
-        errors,
-        vec![
-            SemanticError::ZeroSize {
-                kind: "flags",
-                span: zero_span()
-            }
-            .into(),
-            SemanticError::ZeroSize {
-                kind: "enums",
-                span: zero_span()
-            }
-            .into(),
-            SemanticError::ZeroSize {
-                kind: "structs",
-                span: zero_span()
-            }
-            .into(),
-        ],
-        SAMPLE1,
+        "samples/semantic_errors/zero_sized_types.cmp",
+        SemanticError::ZeroSize [ kind: "flags" ],
+        SemanticError::ZeroSize [ kind: "enums" ],
+        SemanticError::ZeroSize [ kind: "structs" ],
     );
 }
 
-const SAMPLE2: &str = include_str!("samples/semantic_errors/enum.cmp");
-const SAMPLE2_PATH: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/tests/samples/semantic_errors/enum.cmp"
-);
-
 #[test]
 fn semantic_errors_enums() {
-    let errors = compile(SAMPLE2).unwrap_err();
     assert_diag!(
-        SAMPLE2_PATH,
-        errors,
-        vec![
-            // Enum errors
-            SemanticError::InvalidEnumUnderlyingType { span: zero_span() }.into(),
-            SemanticError::EnumVariantValueOutOfRange {
-                value: "-1".into(),
-                min: 0,
-                max: u64::from(u32::MAX),
-                span: zero_span(),
-            }
-            .into(),
-        ],
-        SAMPLE2,
+        "samples/semantic_errors/enum.cmp",
+        SemanticError::InvalidEnumUnderlyingType [],
+        SemanticError::EnumVariantValueOutOfRange [
+            value: "-1",
+            min: 0,
+            max: u64::from(u32::MAX)
+        ]
     );
 }
 
