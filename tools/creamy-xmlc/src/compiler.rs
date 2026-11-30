@@ -29,10 +29,11 @@ use crate::{
     error::{ProtocolErrorExt, SemanticError, SyntaxError},
     symbols::{
         ApiStatus, ArraySymbol, EnumSymbol, F32_ID, F64_ID, FieldMetadata, FieldSymbol, FieldType,
-        FlagsSymbol, HeapArraySymbol, I8_ID, I16_ID, I32_ID, I64_ID, I128_ID, LayoutEntry,
-        MessageSymbol, MessageSymbolType, Number, OptionSymbol, PrimitiveRepr, SerializationLayout,
-        SpecialType, StreamMetadata, StreamView, StructMetadata, StructSymbol, StructType,
-        StructViewSymbol, T_U8_ID, Type, U8_ID, U16_ID, U32_ID, U64_ID, U128_ID, VariantSymbol,
+        FlagsSymbol, HeapArraySymbol, I8_ID, I16_ID, I32_ID, I64_ID, I128_ID, IdentifierSymbol,
+        LayoutEntry, MessageSymbol, MessageSymbolType, Number, OptionSymbol, PrimitiveRepr,
+        SerializationLayout, SpecialType, StreamMetadata, StreamView, StructMetadata, StructSymbol,
+        StructType, StructViewSymbol, T_U8_ID, Type, TypeSymbol, U8_ID, U16_ID, U32_ID, U64_ID,
+        U128_ID, VariantSymbol,
     },
     table::{FinishedSymbolTable, SymbolTable, TypeId, TypeMeta},
     tokenizer::Span,
@@ -76,6 +77,13 @@ macro_rules! get_type_or {
     ($node: expr, $context: expr, $behavior: expr) => {
         get_inner_or!($node, $context, $behavior, "type")
     };
+}
+
+fn resolve_ident(context: &mut Context, node: &IdentifierNode) -> IdentifierSymbol {
+    IdentifierSymbol {
+        span: node.span,
+        value: node.value.intern(&mut context.pool),
+    }
 }
 
 #[derive(Default)]
@@ -220,8 +228,9 @@ fn resolve_option_list(context: &mut Context, nodes: &[OptionNode<'_>]) -> Box<[
             continue;
         }
 
-        let ident = ident.value.intern(&mut context.pool);
+        let ident = resolve_ident(context, ident);
         options.push(OptionSymbol {
+            span: root.full_span,
             docs: collect_docs(&root.docs, context),
             ident,
         });
@@ -255,12 +264,15 @@ fn resolve_flags(context: &mut Context, nodes: &[FlagsNode<'_>]) {
             continue;
         }
 
+        let ident = resolve_ident(context, ident);
         let options = resolve_option_list(context, &root.options);
         context.table.register_type(
-            get_flags_type_metadata(&mut context.diag, root.span, root.options.len()),
+            get_flags_type_metadata(&mut context.diag, root.full_span, root.options.len()),
             Type::Flags(FlagsSymbol {
+                full_span: root.full_span,
+                keyword_span: root.keyword_span,
                 docs: collect_docs(&root.docs, context),
-                ident: ident.value.intern(&mut context.pool),
+                ident,
                 options,
             }),
         );
@@ -292,7 +304,7 @@ fn resolve_variants(
     let mut variants = Vec::with_capacity(nodes.len());
     for root in nodes {
         let VariantNode {
-            span: _,
+            span,
             docs,
             ident,
             value,
@@ -313,9 +325,11 @@ fn resolve_variants(
                     continue;
                 }
 
+                let ident = resolve_ident(context, ident);
                 variants.push(VariantSymbol {
+                    span: *span,
                     docs: collect_docs(docs, context),
-                    ident: ident_id,
+                    ident,
                     value,
                 });
             }
@@ -354,7 +368,7 @@ fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
         if root.variants.is_empty() {
             context.diag.report_err::<()>(SemanticError::ZeroSize {
                 kind: "enums",
-                span: root.span.into(),
+                span: root.full_span.into(),
             });
         }
 
@@ -370,11 +384,14 @@ fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
             }
         };
 
+        let ident = resolve_ident(context, ident);
         let attributes = resolve_attribute_list(context, &root.attributes);
         //TODO: attributes support
         let symbol = EnumSymbol {
+            full_span: root.full_span,
+            keyword_span: root.keyword_span,
             docs: collect_docs(&root.docs, context),
-            ident: ident.value.intern(&mut context.pool),
+            ident,
             repr,
             variants: resolve_variants(context, &root.variants, repr),
             builtin: attributes.builtin,
@@ -389,6 +406,7 @@ fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
 fn resolve_field(context: &mut Context, node: &FieldNode) -> Option<FieldSymbol> {
     let mut heap_ref = false;
     let ident = get_ident_or!(&node.ident, context, return None);
+    let ident = resolve_ident(context, ident);
     let kind = match &node.kind {
         Parsed::Ok(node) => {
             match &node {
@@ -404,8 +422,9 @@ fn resolve_field(context: &mut Context, node: &FieldNode) -> Option<FieldSymbol>
                         }
                     };
 
-                    FieldType::Type(
-                        context
+                    FieldType::Type(TypeSymbol {
+                        span: node.span(),
+                        id: context
                             .table
                             .get_type_by_name(ident.intern(&mut context.pool))
                             .inspect(|id| {
@@ -416,7 +435,7 @@ fn resolve_field(context: &mut Context, node: &FieldNode) -> Option<FieldSymbol>
                                 }
                             })
                             .unwrap_or_else(|| panic!("type {ident} not found")),
-                    )
+                    })
                 }
                 TypeRefNode::StaticArray(node) => {
                     let ident = match &node.kind {
@@ -451,10 +470,14 @@ fn resolve_field(context: &mut Context, node: &FieldNode) -> Option<FieldSymbol>
                             span: node.span.into(),
                         })
                         .or_recover(&mut context.diag);
-                    FieldType::StaticArray(ArraySymbol { kind, len })
+                    FieldType::StaticArray(ArraySymbol {
+                        span: node.kind.span(),
+                        kind,
+                        len,
+                    })
                 }
-                TypeRefNode::DynamicArray(node) => {
-                    let ident_node = match node.as_ref() {
+                TypeRefNode::DynamicArray { keyword, kind } => {
+                    let ident_node = match kind.as_ref() {
                         Parsed::Ok(node) => node.ident(),
                         Parsed::Broken(_) => return None,
                     };
@@ -476,7 +499,11 @@ fn resolve_field(context: &mut Context, node: &FieldNode) -> Option<FieldSymbol>
                         .table
                         .get_type_by_name(ident.intern(&mut context.pool))
                         .unwrap();
-                    FieldType::HeapArray(HeapArraySymbol { kind })
+                    FieldType::HeapArray(HeapArraySymbol {
+                        type_span: node.span(),
+                        keyword_span: *keyword,
+                        kind,
+                    })
                 }
             }
         }
@@ -484,8 +511,9 @@ fn resolve_field(context: &mut Context, node: &FieldNode) -> Option<FieldSymbol>
     };
 
     Some(FieldSymbol {
+        span: node.span,
         docs: collect_docs(&node.docs, context),
-        ident: ident.value.intern(&mut context.pool),
+        ident,
         kind,
         metadata: FieldMetadata {
             heap_ref,
@@ -524,9 +552,14 @@ fn resolve_fields(
                 s
             }
             LayoutItem::Padding { index, size } => FieldSymbol {
+                span: Span::default(),
                 docs: Box::new([]),
-                ident: context.pool.get_id_or_add(&format!("__padding{index}")),
+                ident: IdentifierSymbol {
+                    span: Span::default(),
+                    value: context.pool.get_id_or_add(&format!("__padding{index}")),
+                },
                 kind: FieldType::StaticArray(ArraySymbol {
+                    span: Span::default(),
                     kind: T_U8_ID,
                     len: size,
                 }),
@@ -563,10 +596,13 @@ fn collect_struct_metadata(
 fn prepare_fields_for_view(context: &Context, fields: &mut [FieldSymbol]) {
     for field in fields {
         field.kind = match field.kind {
-            t @ FieldType::Type(id) => {
-                if let Type::Struct(s) = context.table.get_type(id) {
+            t @ FieldType::Type(sym) => {
+                if let Type::Struct(s) = context.table.get_type(sym.id) {
                     if let StructType::Complex { view } = s.kind {
-                        FieldType::Type(view)
+                        FieldType::Type(TypeSymbol {
+                            span: sym.span,
+                            id: view,
+                        })
                     } else {
                         t
                     }
@@ -607,7 +643,7 @@ fn resolve_struct(context: &mut Context, node: &StructNode) {
     let meta = get_meta(None, &list.inner)
         .ok_or(SemanticError::ZeroSize {
             kind: "structs",
-            span: node.span.into(),
+            span: node.full_span.into(),
         })
         .or_recover(&mut context.diag);
     let (kind, fields) = if list.heap_ref {
@@ -618,10 +654,13 @@ fn resolve_struct(context: &mut Context, node: &StructNode) {
         (StructType::Simple, list.inner)
     };
 
+    let ident = resolve_ident(context, ident);
     let metadata = collect_struct_metadata(context, list.heap_ref, &node.attributes);
     let s = StructSymbol {
+        full_span: node.full_span,
+        keyword_span: node.keyword_span,
         docs: collect_docs(&node.docs, context),
-        ident: ident.value.intern(&mut context.pool),
+        ident,
         fields,
         metadata,
         kind,
@@ -658,7 +697,7 @@ fn calculate_layout_range(fields: &[FieldSymbol]) -> SerializationLayout {
     for field in fields {
         match field.kind {
             FieldType::Type(s) => {
-                to += s.size().value();
+                to += s.id.size().value();
             }
             FieldType::StaticArray(s) => {
                 to += s.total_size();
@@ -668,8 +707,12 @@ fn calculate_layout_range(fields: &[FieldSymbol]) -> SerializationLayout {
                     layout.push(LayoutEntry::Slice { to, kind: s.kind });
                 }
 
-                layout.push(LayoutEntry::ArrayLength { name: field.ident });
-                array_write.push(LayoutEntry::ArrayWrite { name: field.ident });
+                layout.push(LayoutEntry::ArrayLength {
+                    name: field.ident.value,
+                });
+                array_write.push(LayoutEntry::ArrayWrite {
+                    name: field.ident.value,
+                });
 
                 to = 0;
             }
@@ -701,8 +744,8 @@ fn collect_stream_metadata(
 
     for s in fields {
         match s.kind {
-            FieldType::Type(id) => {
-                let kind = context.table.get_type(id);
+            FieldType::Type(s) => {
+                let kind = context.table.get_type(s.id);
                 if let Type::Struct(o) = kind
                     && o.metadata.heap_ref
                 {
@@ -807,9 +850,12 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
     };
     */
 
+    let ident = resolve_ident(context, ident);
     context.messages.push(MessageSymbol {
+        full_span: node.full_span,
+        keyword_span: node.keyword_span,
         docs: collect_docs(&node.docs, context),
-        ident: ident.value.intern(&mut context.pool),
+        ident,
         fields,
         direction,
         kind: 0,
@@ -952,8 +998,9 @@ impl SemanticModel {
         // Sort by name and API type
         context.messages.sort_by(|a, b| {
             a.ident
+                .value
                 .resolve(&context.pool)
-                .cmp(b.ident.resolve(&context.pool))
+                .cmp(b.ident.value.resolve(&context.pool))
                 .then(a.api.cmp(&b.api))
         });
 

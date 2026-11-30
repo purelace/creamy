@@ -16,12 +16,20 @@ pub use numeric::*;
 pub use repr::PrimitiveRepr;
 
 use crate::{
+    Span,
     table::TypeId,
     utils::{Size, strpool::StringId},
 };
 
-#[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IdentifierSymbol {
+    pub span: Span,
+    pub value: StringId,
+}
+
+#[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ArraySymbol {
+    pub span: Span,
     pub kind: TypeId,
     pub len: Size,
 }
@@ -49,8 +57,10 @@ pub enum StructType {
 
 #[derive(Debug)]
 pub struct StructSymbol {
+    pub full_span: Span,
+    pub keyword_span: Span,
     pub docs: Box<[String]>,
-    pub ident: StringId,
+    pub ident: IdentifierSymbol,
     pub fields: Box<[FieldSymbol]>,
     pub metadata: StructMetadata,
     pub kind: StructType,
@@ -64,14 +74,14 @@ pub struct StructViewSymbol {
 
 #[derive(Debug)]
 pub struct ArrayFieldSymbol {
-    pub ident: StringId,
+    pub ident: IdentifierSymbol,
     pub kind: TypeId,
     pub len: StringId,
 }
 
 #[derive(Debug)]
 pub enum Type {
-    Numeric(NumericSymbol),
+    Numeric((NumericSymbol, Span)),
     Flags(FlagsSymbol),
     Enum(EnumSymbol),
     Struct(StructSymbol),
@@ -80,13 +90,19 @@ pub enum Type {
 
 impl Type {
     #[must_use]
-    pub const fn ident(&self) -> StringId {
+    pub const fn ident(&self) -> IdentifierSymbol {
         match self {
-            Type::Numeric(s) => s.name(),
+            Type::Numeric((s, span)) => IdentifierSymbol {
+                span: *span,
+                value: s.name(),
+            },
             Type::Flags(s) => s.ident,
             Type::Enum(s) => s.ident,
             Type::Struct(s) => s.ident,
-            Type::StructView(s) => s.ident,
+            Type::StructView(s) => IdentifierSymbol {
+                span: Span::new(0, 0),
+                value: s.ident,
+            },
         }
     }
 }

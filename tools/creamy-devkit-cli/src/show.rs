@@ -35,7 +35,7 @@ fn get_message_index(model: &SemanticModel, key: StringOrNumber) -> Option<u8> {
                 .iter()
                 .chain(model.extension())
                 .chain(model.experimental())
-                .find(|m| m.ident == name_id)
+                .find(|m| m.ident.value == name_id)
                 .map(|m| m.kind)
         }
         StringOrNumber::Number(value) => Some(value),

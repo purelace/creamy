@@ -19,7 +19,7 @@ fn message_layout() {
     let message = protocol
         .stable()
         .iter()
-        .find(|s| s.ident == ident)
+        .find(|s| s.ident.value == ident)
         .expect("message `Fields` not found");
 
     assert_matches!(message.message_type, MessageSymbolType::Single);
@@ -32,7 +32,7 @@ fn message_layout() {
     let message = protocol
         .stable()
         .iter()
-        .find(|s| s.ident == ident)
+        .find(|s| s.ident.value == ident)
         .expect("message `Complex` not found");
 
     let MessageSymbolType::Stream { content, view, .. } = &message.message_type else {

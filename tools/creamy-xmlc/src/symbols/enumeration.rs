@@ -1,7 +1,7 @@
 use core::fmt::Display;
 
-use super::PrimitiveRepr;
-use crate::utils::strpool::StringId;
+use super::{IdentifierSymbol, PrimitiveRepr};
+use crate::tokenizer::Span;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Number {
@@ -20,15 +20,18 @@ impl Display for Number {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VariantSymbol {
+    pub span: Span,
     pub docs: Box<[String]>,
-    pub ident: StringId,
+    pub ident: IdentifierSymbol,
     pub value: Number,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnumSymbol {
+    pub full_span: Span,
+    pub keyword_span: Span,
     pub docs: Box<[String]>,
-    pub ident: StringId,
+    pub ident: IdentifierSymbol,
     pub repr: PrimitiveRepr,
     pub variants: Box<[VariantSymbol]>,
     pub builtin: bool,

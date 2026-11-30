@@ -29,7 +29,7 @@ fn struct_layout() {
     let r#struct = protocol
         .types()
         .iter()
-        .find(|s| s.ident() == ident)
+        .find(|s| s.ident().value == ident)
         .map(get_struct)
         .expect("struct `Content` not found");
 
@@ -49,7 +49,7 @@ fn struct_layout() {
     let r#struct = protocol
         .types()
         .iter()
-        .find(|s| s.ident() == ident)
+        .find(|s| s.ident().value == ident)
         .map(get_struct)
         .expect("struct `Heap` not found");
 

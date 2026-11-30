@@ -18,8 +18,8 @@ fn success_path() {
     assert_eq!(protocol.version(), &Version::new(0, 0, 1));
     assert_eq!(protocol.table().type_count(), 21); //Builtin (12) + Custom (9)
     let first = &protocol.table().types()[12];
-    assert_eq!(first.ident().resolve(protocol.pool()), "TypeOptions");
+    assert_eq!(first.ident().value.resolve(protocol.pool()), "TypeOptions");
 
     let second = &protocol.table().types()[13];
-    assert_eq!(second.ident().resolve(protocol.pool()), "LogType");
+    assert_eq!(second.ident().value.resolve(protocol.pool()), "LogType");
 }

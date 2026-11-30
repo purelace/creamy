@@ -1,7 +1,8 @@
 use creamy_xmlc::{
+    Span,
     symbols::{
-        ArraySymbol, FieldMetadata, FieldSymbol, FieldType, T_I16_ID, T_I128_ID, T_U8_ID, T_U32_ID,
-        T_U64_ID,
+        ArraySymbol, FieldMetadata, FieldSymbol, FieldType, IdentifierSymbol, T_I16_ID, T_I128_ID,
+        T_U8_ID, T_U32_ID, T_U64_ID, TypeSymbol,
     },
     utils::{
         Size,
@@ -11,12 +12,23 @@ use creamy_xmlc::{
 };
 use pretty_assertions::assert_eq;
 
+fn ident(id: u16) -> IdentifierSymbol {
+    IdentifierSymbol {
+        span: Span::new(0, 0),
+        value: StringId::new(id),
+    }
+}
+
 #[test]
 fn single_field() {
     let vec = [FieldSymbol {
+        span: Span::default(),
         docs: Box::new([]),
-        ident: StringId::new(1),
-        kind: FieldType::Type(T_U64_ID),
+        ident: ident(1),
+        kind: FieldType::Type(TypeSymbol {
+            span: Span::default(),
+            id: T_U64_ID,
+        }),
         metadata: FieldMetadata::default(),
     }];
 
@@ -55,45 +67,65 @@ fn validate() {
     let vec = [
         /* HEADER */
         FieldSymbol {
+            span: Span::default(),
             docs: Box::new([]),
-            ident: StringId::new(10),
+            ident: ident(10),
             kind: FieldType::StaticArray(ArraySymbol {
+                span: Span::default(),
                 kind: T_U8_ID,
                 len: Size::B4,
             }),
             metadata: FieldMetadata::default(),
         },
         FieldSymbol {
+            span: Span::default(),
             docs: Box::new([]),
-            ident: StringId::new(1),
+            ident: ident(1),
             kind: FieldType::StaticArray(ArraySymbol {
+                span: Span::default(),
                 kind: T_I16_ID,
                 len: Size::B2,
             }),
             metadata: FieldMetadata::default(),
         },
         FieldSymbol {
+            span: Span::default(),
             docs: Box::new([]),
-            ident: StringId::new(2),
-            kind: FieldType::Type(T_U8_ID),
+            ident: ident(2),
+            kind: FieldType::Type(TypeSymbol {
+                span: Span::default(),
+                id: T_U8_ID,
+            }),
             metadata: FieldMetadata::default(),
         },
         FieldSymbol {
+            span: Span::default(),
             docs: Box::new([]),
-            ident: StringId::new(3),
-            kind: FieldType::Type(T_U32_ID),
+            ident: ident(3),
+            kind: FieldType::Type(TypeSymbol {
+                span: Span::default(),
+                id: T_U32_ID,
+            }),
             metadata: FieldMetadata::default(),
         },
         FieldSymbol {
+            span: Span::default(),
             docs: Box::new([]),
-            ident: StringId::new(4),
-            kind: FieldType::Type(T_I128_ID),
+            ident: ident(4),
+            kind: FieldType::Type(TypeSymbol {
+                span: Span::default(),
+                id: T_I128_ID,
+            }),
             metadata: FieldMetadata::default(),
         },
         FieldSymbol {
+            span: Span::default(),
             docs: Box::new([]),
-            ident: StringId::new(5),
-            kind: FieldType::Type(T_U8_ID),
+            ident: ident(5),
+            kind: FieldType::Type(TypeSymbol {
+                span: Span::default(),
+                id: T_U8_ID,
+            }),
             metadata: FieldMetadata::default(),
         },
     ];

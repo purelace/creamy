@@ -1,11 +1,26 @@
 use std::str::Chars;
 
+use creamy_binary::BinaryWriter;
 use miette::SourceSpan;
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Span {
     offset: usize,
     length: usize,
+}
+
+impl BinaryWriter for Span {
+    fn write<
+        W: creamy_binary::Write<Error: Send + Sync + 'static>,
+        E: creamy_binary::Endianness,
+    >(
+        &self,
+        writer: &mut W,
+    ) -> Result<(), creamy_binary::WriteError<W::Error>> {
+        (self.offset as u32).write::<W, E>(writer)?;
+        (self.length as u32).write::<W, E>(writer)?;
+        Ok(())
+    }
 }
 
 impl From<Span> for SourceSpan {
@@ -15,22 +30,27 @@ impl From<Span> for SourceSpan {
 }
 
 impl Span {
+    #[must_use]
     pub const fn new(offset: usize, length: usize) -> Span {
         Span { offset, length }
     }
 
+    #[must_use]
     pub const fn offset(&self) -> usize {
         self.offset
     }
 
+    #[must_use]
     pub const fn length(&self) -> usize {
         self.length
     }
 
+    #[must_use]
     pub const fn as_range(&self) -> core::ops::Range<usize> {
         self.offset..self.offset + self.length
     }
 
+    #[must_use]
     pub fn extend(a: Self, b: Self) -> Self {
         let max_point_a = a.offset + a.length;
         let max_point_b = b.offset + b.length;

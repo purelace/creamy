@@ -60,7 +60,7 @@ impl<'s> Iterator for OptionList<'s> {
 
         Some(Flag {
             docs: &item.docs,
-            name: item.ident.resolve(self.pool),
+            name: item.ident.value.resolve(self.pool),
         })
     }
 }

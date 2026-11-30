@@ -2,15 +2,18 @@
 
 use creamy_binary::BinWrite;
 
-use super::FieldSymbol;
+use super::{FieldSymbol, IdentifierSymbol};
 use crate::{
     error::Fallback,
     table::TypeId,
+    tokenizer::Span,
     utils::{Direction, strpool::StringId},
 };
 
 #[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HeapArraySymbol {
+    pub keyword_span: Span,
+    pub type_span: Span,
     pub kind: TypeId,
 }
 
@@ -86,8 +89,10 @@ pub enum MessageSymbolType {
 
 #[derive(BinWrite, Debug)]
 pub struct MessageSymbol {
+    pub full_span: Span,
+    pub keyword_span: Span,
     pub docs: Box<[String]>,
-    pub ident: StringId,
+    pub ident: IdentifierSymbol,
     pub fields: Box<[FieldSymbol]>,
     pub direction: Direction,
     pub kind: u8,

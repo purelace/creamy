@@ -5,6 +5,7 @@ use hashbrown::HashMap;
 use strum::EnumCount;
 
 use crate::{
+    Span,
     error::Fallback,
     symbols::{NumericSymbol, T_U8_ID, Type, U8_META, U16_META, U32_META, U64_META, U128_META},
     utils::{Align, Size, strpool::StringId},
@@ -111,20 +112,50 @@ impl SymbolTable {
             inner: HashMap::new(),
         };
 
-        instance.register_type(U8_META, Type::Numeric(NumericSymbol::U8));
-        instance.register_type(U16_META, Type::Numeric(NumericSymbol::U16));
-        instance.register_type(U32_META, Type::Numeric(NumericSymbol::U32));
-        instance.register_type(U64_META, Type::Numeric(NumericSymbol::U64));
-        instance.register_type(U128_META, Type::Numeric(NumericSymbol::U128));
+        instance.register_type(U8_META, Type::Numeric((NumericSymbol::U8, Span::default())));
+        instance.register_type(
+            U16_META,
+            Type::Numeric((NumericSymbol::U16, Span::default())),
+        );
+        instance.register_type(
+            U32_META,
+            Type::Numeric((NumericSymbol::U32, Span::default())),
+        );
+        instance.register_type(
+            U64_META,
+            Type::Numeric((NumericSymbol::U64, Span::default())),
+        );
+        instance.register_type(
+            U128_META,
+            Type::Numeric((NumericSymbol::U128, Span::default())),
+        );
 
-        instance.register_type(U8_META, Type::Numeric(NumericSymbol::I8));
-        instance.register_type(U16_META, Type::Numeric(NumericSymbol::I16));
-        instance.register_type(U32_META, Type::Numeric(NumericSymbol::I32));
-        instance.register_type(U64_META, Type::Numeric(NumericSymbol::I64));
-        instance.register_type(U128_META, Type::Numeric(NumericSymbol::I128));
+        instance.register_type(U8_META, Type::Numeric((NumericSymbol::I8, Span::default())));
+        instance.register_type(
+            U16_META,
+            Type::Numeric((NumericSymbol::I16, Span::default())),
+        );
+        instance.register_type(
+            U32_META,
+            Type::Numeric((NumericSymbol::I32, Span::default())),
+        );
+        instance.register_type(
+            U64_META,
+            Type::Numeric((NumericSymbol::I64, Span::default())),
+        );
+        instance.register_type(
+            U128_META,
+            Type::Numeric((NumericSymbol::I128, Span::default())),
+        );
 
-        instance.register_type(U32_META, Type::Numeric(NumericSymbol::F32));
-        instance.register_type(U64_META, Type::Numeric(NumericSymbol::F64));
+        instance.register_type(
+            U32_META,
+            Type::Numeric((NumericSymbol::F32, Span::default())),
+        );
+        instance.register_type(
+            U64_META,
+            Type::Numeric((NumericSymbol::F64, Span::default())),
+        );
 
         instance
     }
@@ -144,7 +175,7 @@ impl SymbolTable {
         let ident = symbol.ident();
         self.types.push(symbol);
         let id = TypeId { index, meta };
-        self.inner.insert(ident, id);
+        self.inner.insert(ident.value, id);
         id
     }
 
@@ -186,6 +217,6 @@ impl FinishedSymbolTable {
 
     #[must_use]
     pub const fn name_of_type(&self, id: TypeId) -> StringId {
-        self.get_type(id).ident()
+        self.get_type(id).ident().value
     }
 }

@@ -34,7 +34,7 @@ pub fn show_all_messages(model: &SemanticModel) {
         .chain(model.extension())
         .chain(model.experimental())
     {
-        let name_id = message.ident;
+        let name_id = message.ident.value;
         print_item(message.kind, name_id.resolve(model.pool()), STRUCT_COLOR);
     }
 }
@@ -56,7 +56,7 @@ pub fn show_memory_layout(model: &SemanticModel, flat: bool, msg: u8) {
     let message = messages.find(|s| s.kind == msg).unwrap();
     let fields = &message.fields;
 
-    let mut report = MemoryReport::new(message.ident.resolve(model.pool()));
+    let mut report = MemoryReport::new(message.ident.value.resolve(model.pool()));
     if flat {
         make_flat_report(model, &mut report, fields);
     } else {
@@ -95,14 +95,14 @@ fn make_flat_report(model: &SemanticModel, report: &mut MemoryReport, fields: &[
         }
 
         match field.kind {
-            FieldType::Type(tid) => match tt.get_type(tid) {
+            FieldType::Type(s) => match tt.get_type(s.id) {
                 Type::Struct(symbol) => {
                     make_flat_report(model, report, &symbol.fields);
                 }
                 Type::Numeric(_) | Type::Enum(_) => {
                     report.add_field(SimpleField {
-                        name: field.ident.resolve(model.pool()).to_string(),
-                        kind: tt.name_of_type(tid).resolve(model.pool()).to_string(),
+                        name: field.ident.value.resolve(model.pool()).to_string(),
+                        kind: tt.name_of_type(s.id).resolve(model.pool()).to_string(),
                         size: size as usize,
                         align: align as usize,
                     });
@@ -112,7 +112,7 @@ fn make_flat_report(model: &SemanticModel, report: &mut MemoryReport, fields: &[
             },
             FieldType::StaticArray(array) => {
                 report.add_array_field(ArrayField {
-                    name: field.ident.resolve(model.pool()).to_string(),
+                    name: field.ident.value.resolve(model.pool()).to_string(),
                     kind: tt
                         .name_of_type(array.kind)
                         .resolve(model.pool())
@@ -157,7 +157,7 @@ fn make_report(model: &SemanticModel, report: &mut MemoryReport, fields: &[Field
                 report.start_report();
                 make_report(model, report, &sym.fields);
                 report.end_report(SimpleField {
-                    name: field.ident.resolve(model.pool()).to_string(),
+                    name: field.ident.value.resolve(model.pool()).to_string(),
                     kind: tt.name_of_type(tid).resolve(model.pool()).to_string(),
                     size: size as usize,
                     align: align as usize,
@@ -165,7 +165,7 @@ fn make_report(model: &SemanticModel, report: &mut MemoryReport, fields: &[Field
             }
             Type::Numeric(_) | Type::Enum(_) => {
                 report.add_field(SimpleField {
-                    name: field.ident.resolve(model.pool()).to_string(),
+                    name: field.ident.value.resolve(model.pool()).to_string(),
                     kind: tt.name_of_type(tid).resolve(model.pool()).to_string(),
                     size: size as usize,
                     align: align as usize,

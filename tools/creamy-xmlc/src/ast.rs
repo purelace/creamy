@@ -202,7 +202,10 @@ impl_node!(StaticArrayNode, span);
 pub enum TypeRefNode<'src> {
     Identifier(Parsed<IdentifierNode<'src>>),
     StaticArray(StaticArrayNode<'src>),
-    DynamicArray(Box<Parsed<TypeRefNode<'src>>>),
+    DynamicArray {
+        keyword: Span,
+        kind: Box<Parsed<TypeRefNode<'src>>>,
+    },
 }
 
 impl Node for TypeRefNode<'_> {
@@ -210,7 +213,7 @@ impl Node for TypeRefNode<'_> {
         match self {
             TypeRefNode::Identifier(node) => node.span(),
             TypeRefNode::StaticArray(node) => node.span(),
-            TypeRefNode::DynamicArray(node) => node.span(),
+            TypeRefNode::DynamicArray { kind, .. } => kind.span(),
         }
     }
 }
@@ -220,7 +223,7 @@ impl<'src> TypeRefNode<'src> {
         match self {
             TypeRefNode::Identifier(n) => n.clone(),
             TypeRefNode::StaticArray(n) => n.kind.clone(),
-            TypeRefNode::DynamicArray(n) => match n.as_ref() {
+            TypeRefNode::DynamicArray { kind, .. } => match kind.as_ref() {
                 Parsed::Ok(n) => n.ident(),
                 Parsed::Broken(span) => Parsed::Broken(*span),
             },
@@ -238,7 +241,8 @@ pub struct FieldNode<'src> {
 
 #[derive(Debug)]
 pub struct StructNode<'src> {
-    pub span: Span,
+    pub full_span: Span,
+    pub keyword_span: Span,
     pub docs: Vec<Span>,
     pub attributes: Vec<AttributeListNode<'src>>,
     pub ident: Parsed<IdentifierNode<'src>>,
@@ -260,7 +264,8 @@ pub struct ModifierNode<'src> {
 
 #[derive(Debug)]
 pub struct EnumNode<'src> {
-    pub span: Span,
+    pub full_span: Span,
+    pub keyword_span: Span,
     pub docs: Vec<Span>,
     pub attributes: Vec<AttributeListNode<'src>>,
     pub modifier: ModifierNode<'src>,
@@ -270,13 +275,15 @@ pub struct EnumNode<'src> {
 
 #[derive(Debug)]
 pub struct OptionNode<'src> {
+    pub full_span: Span,
     pub docs: Vec<Span>,
     pub ident: Parsed<IdentifierNode<'src>>,
 }
 
 #[derive(Debug)]
 pub struct FlagsNode<'src> {
-    pub span: Span,
+    pub full_span: Span,
+    pub keyword_span: Span,
     pub docs: Vec<Span>,
     pub attributes: Vec<AttributeListNode<'src>>,
     pub ident: Parsed<IdentifierNode<'src>>,
@@ -292,7 +299,8 @@ pub enum MessageNodeType {
 
 #[derive(Debug)]
 pub struct MessageNode<'src> {
-    pub span: Span,
+    pub full_span: Span,
+    pub keyword_span: Span,
     pub docs: Vec<Span>,
     pub attributes: Vec<AttributeListNode<'src>>,
     pub ident: Parsed<IdentifierNode<'src>>,
@@ -705,6 +713,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
             let ident = self.consume_ident_or_skip_until(any!(Comma, RBrace));
             inner.push(OptionNode {
+                full_span: ident.span(),
                 docs: self.tokenizer.take_docs(),
                 ident,
             });
@@ -733,7 +742,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
     fn consume_flags(
         &mut self,
-        keyword: Span,
+        keyword_span: Span,
         docs: Vec<Span>,
         attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
@@ -745,7 +754,8 @@ impl<'src> SyntaxTreeBuilder<'src> {
             self.try_consume_rbrace(options.last().map_or(lbrace_span, |n| n.ident.span()), diag);
 
         FlagsNode {
-            span: Span::extend(keyword, rbrace_span),
+            full_span: Span::extend(keyword_span, rbrace_span),
+            keyword_span,
             docs,
             attributes,
             ident,
@@ -833,7 +843,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
     fn consume_enum(
         &mut self,
-        keyword: Span,
+        keyword_span: Span,
         docs: Vec<Span>,
         attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
@@ -846,7 +856,8 @@ impl<'src> SyntaxTreeBuilder<'src> {
             self.try_consume_rbrace(variants.last().map_or(lbrace_span, |n| n.span), diag);
 
         EnumNode {
-            span: Span::extend(keyword, rbrace_span),
+            full_span: Span::extend(keyword_span, rbrace_span),
+            keyword_span,
             docs,
             attributes,
             modifier,
@@ -871,7 +882,10 @@ impl<'src> SyntaxTreeBuilder<'src> {
                     self.try_consume_langle(diag);
                     let kind = self.consume_type_ref_node(diag);
                     self.try_consume_rangle(kind.span(), diag);
-                    Parsed::Ok(TypeRefNode::DynamicArray(Box::new(kind)))
+                    Parsed::Ok(TypeRefNode::DynamicArray {
+                        keyword: span,
+                        kind: Box::new(kind),
+                    })
                 } else {
                     Parsed::Ok(TypeRefNode::Identifier(Parsed::Ok(IdentifierNode {
                         value: ident,
@@ -1031,7 +1045,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
     fn consume_struct(
         &mut self,
-        keyword: Span,
+        keyword_span: Span,
         docs: Vec<Span>,
         attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
@@ -1043,7 +1057,8 @@ impl<'src> SyntaxTreeBuilder<'src> {
             self.try_consume_rbrace(fields.last().map_or(lbrace_span, |n| n.span), diag);
 
         ComplexType::Struct(StructNode {
-            span: Span::extend(keyword, rbrace_span),
+            full_span: Span::extend(keyword_span, rbrace_span),
+            keyword_span,
             docs,
             attributes,
             ident,
@@ -1053,7 +1068,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
     fn consume_message(
         &mut self,
-        keyword: Span,
+        keyword_span: Span,
         kind: MessageNodeType,
         docs: Vec<Span>,
         attributes: Vec<AttributeListNode<'src>>,
@@ -1079,7 +1094,8 @@ impl<'src> SyntaxTreeBuilder<'src> {
             self.try_consume_rbrace(fields.last().map_or(lbrace_span, |n| n.span), diag);
 
         ComplexType::Message(MessageNode {
-            span: Span::extend(keyword, rbrace_span),
+            full_span: Span::extend(keyword_span, rbrace_span),
+            keyword_span,
             docs,
             attributes,
             ident,

@@ -21,6 +21,7 @@ pub mod error;
 
 pub use compiler::{Api, SemanticModel, get_meta};
 pub use diagnostics::Diagnostics;
+pub use tokenizer::Span;
 //TODO: bool type
 //TODO: validate size
 //TODO: remove unused

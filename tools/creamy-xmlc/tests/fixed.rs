@@ -1,6 +1,8 @@
 use creamy_xmlc::{
     SemanticModel,
-    symbols::{FieldMetadata, FieldSymbol, FieldType, T_U64_ID, Type},
+    symbols::{
+        FieldMetadata, FieldSymbol, FieldType, IdentifierSymbol, T_U64_ID, Type, TypeSymbol,
+    },
 };
 use pretty_assertions::assert_eq;
 
@@ -24,7 +26,7 @@ fn invalid_field_range() {
     let types = protocol.types();
     let ty = types
         .iter()
-        .find(|t| t.ident() == protocol.pool().get_id("SpanId"))
+        .find(|t| t.ident().value == protocol.pool().get_id("SpanId"))
         .expect("Type 'SpanId' not found");
 
     let Type::Struct(s) = ty else {
@@ -36,9 +38,16 @@ fn invalid_field_range() {
     assert_eq!(
         fields,
         [FieldSymbol {
+            span: fields[0].span,
             docs: Box::new([]),
-            ident: protocol.pool().get_id("value"),
-            kind: FieldType::Type(T_U64_ID),
+            ident: IdentifierSymbol {
+                span: fields[0].ident.span,
+                value: protocol.pool().get_id("value"),
+            },
+            kind: FieldType::Type(TypeSymbol {
+                span: fields[0].kind.span().unwrap(),
+                id: T_U64_ID
+            }),
             metadata: FieldMetadata::default(),
         }],
     );

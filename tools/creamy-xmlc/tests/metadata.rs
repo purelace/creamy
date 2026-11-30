@@ -18,7 +18,7 @@ fn find_struct<'a>(protocol: &'a SemanticModel, object: &'static str) -> &'a Str
     protocol
         .types()
         .iter()
-        .find(|t| t.ident() == ident)
+        .find(|t| t.ident().value == ident)
         .map_or_else(|| panic!("struct `{object}` not found"), get_struct)
 }
 
@@ -27,7 +27,7 @@ fn find_message<'a>(protocol: &'a SemanticModel, message: &'static str) -> &'a M
     protocol
         .stable()
         .iter()
-        .find(|t| t.ident == ident)
+        .find(|t| t.ident.value == ident)
         .unwrap_or_else(|| panic!("message `{message}` not found"))
 }
 

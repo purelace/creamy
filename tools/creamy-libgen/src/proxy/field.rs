@@ -38,15 +38,15 @@ impl<I: Iterator<Item = FieldSymbol> + Clone> FieldList<'_, I> {
             let name = get_builtin_type_name(id).resolve(self.pool);
             Path::from_global(name)
         } else {
-            let component = self.tt.get_type(id).ident().resolve(self.pool);
+            let component = self.tt.get_type(id).ident().value.resolve(self.pool);
             Path::from_absolute(self.module_path.push(component))
         }
     }
 
     fn get_field_kind(&self, kind: FieldType) -> EnrichedFieldType {
         match kind {
-            FieldType::Type(id) => EnrichedFieldType::Type {
-                name: self.get_path(id),
+            FieldType::Type(s) => EnrichedFieldType::Type {
+                name: self.get_path(s.id),
             },
             FieldType::StaticArray(s) => EnrichedFieldType::StaticArray {
                 kind: self.get_path(s.kind),
@@ -84,7 +84,7 @@ impl<'s, I: Iterator<Item = FieldSymbol> + Clone> Iterator for FieldList<'s, I> 
         if let Some(field) = self.fields.next() {
             Some(EnrichedFieldSymbol {
                 docs: field.docs,
-                name: field.ident.resolve(self.pool),
+                name: field.ident.value.resolve(self.pool),
                 kind: self.get_field_kind(field.kind),
                 metadata: field.metadata,
             })

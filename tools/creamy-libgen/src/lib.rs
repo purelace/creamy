@@ -265,7 +265,7 @@ impl Codegen {
             {
                 // Valid form of the dispatch value: [0x_00_FF_00_FF]
                 let dispatch_value = u32::from(protocol_id) << 16 | u32::from(message_symbol.kind);
-                dispatch_values.insert(message_symbol.ident, (protocol_id, dispatch_value));
+                dispatch_values.insert(message_symbol.ident.value, (protocol_id, dispatch_value));
 
                 let dir = message_symbol.direction;
 
@@ -277,7 +277,7 @@ impl Codegen {
                     message_paths.push(Message {
                         path: Path::from_absolute(AbsolutePath::from_iter([
                             name.as_str(),
-                            message_symbol.ident.resolve(model.pool()),
+                            message_symbol.ident.value.resolve(model.pool()),
                         ])),
                         is_stream: matches!(
                             message_symbol.message_type,
@@ -347,11 +347,11 @@ impl Codegen {
                 Type::Enum(s) => {
                     let symbol = EnrichedEnumSymbol {
                         docs: &s.docs,
-                        name: s.ident.resolve(model.pool()),
+                        name: s.ident.value.resolve(model.pool()),
                         repr: s.repr,
                         variants: s.variants.iter().map(|v| EnrichedVariantSymbol {
                             docs: &v.docs,
-                            name: v.ident.resolve(model.pool()),
+                            name: v.ident.value.resolve(model.pool()),
                             value: v.value,
                         }),
                     };
@@ -360,7 +360,7 @@ impl Codegen {
                 Type::Flags(s) => {
                     let symbol = EnrichedFlagsSymbol {
                         docs: &s.docs,
-                        name: s.ident.resolve(model.pool()),
+                        name: s.ident.value.resolve(model.pool()),
                         underlying_type: match s.options.len() {
                             1..=8 => FlagUnderlyingType::U8,
                             9..=16 => FlagUnderlyingType::U16,
@@ -376,7 +376,7 @@ impl Codegen {
                 Type::Struct(s) => {
                     let symbol = EnrichedStructSymbol {
                         docs: &s.docs,
-                        name: s.ident.resolve(model.pool()),
+                        name: s.ident.value.resolve(model.pool()),
                         fields: FieldList::new(
                             module_path.clone(),
                             model.pool(),
@@ -417,8 +417,10 @@ impl Codegen {
             .chain(model.extension())
             .chain(model.experimental())
         {
-            let (protocol, dispatch_value) =
-                dispatch_value_table.get(&symbol.ident).copied().unwrap();
+            let (protocol, dispatch_value) = dispatch_value_table
+                .get(&symbol.ident.value)
+                .copied()
+                .unwrap();
 
             let message_type = match &symbol.message_type {
                 MessageSymbolType::Single => MessageType::Single,
@@ -440,7 +442,12 @@ impl Codegen {
                             },
                             &LayoutEntry::Slice { to, kind } => EnrichedLayoutEntry::Slice {
                                 to,
-                                kind: model.table().get_type(kind).ident().resolve(model.pool()),
+                                kind: model
+                                    .table()
+                                    .get_type(kind)
+                                    .ident()
+                                    .value
+                                    .resolve(model.pool()),
                             },
                             &LayoutEntry::LastSlice { to } => EnrichedLayoutEntry::LastSlice { to },
                         })
@@ -471,7 +478,7 @@ impl Codegen {
 
             let symbol = EnrichedMessageSymbol {
                 docs: &symbol.docs,
-                name: symbol.ident.resolve(model.pool()),
+                name: symbol.ident.value.resolve(model.pool()),
                 kind: symbol.kind,
                 protocol,
                 dispatch_value,
