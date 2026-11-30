@@ -15,7 +15,9 @@ enum[i64] Missing {
     Value = 0
 
     // expected number
-    West = East
+    West = East,
+
+    Life 42
 }
 
 

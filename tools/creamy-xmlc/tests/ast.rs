@@ -17,6 +17,7 @@ fn ast_errors() {
         SyntaxError::UnknownKeyword [ actual: "class" ],
         SyntaxError::UnexpectedToken [ expected: "=" ],
         SyntaxError::UnexpectedTokenWithList [ list: &[",", "}"] as &[&str] ],
+        SyntaxError::UnexpectedToken [ expected: "=" ],
         SyntaxError::UnexpectedToken [ expected: ";" ],
         SyntaxError::UnexpectedTokenWithList [ list: &[",", "}"] as &[&str] ],
         SyntaxError::UnexpectedTrailingTokens [],
