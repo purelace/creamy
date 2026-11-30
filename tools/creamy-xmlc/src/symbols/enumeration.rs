@@ -42,6 +42,6 @@ impl EnumSymbol {
     /// See [`TypeMeta`].
     pub fn meta(&self) -> Result<TypeMeta, SemanticError> {
         let ty = self.repr.as_numberic_symbol();
-        TypeMeta::try_new(ty.size().value(), ty.align().size())
+        TypeMeta::try_new(ty.size(), ty.align().size())
     }
 }

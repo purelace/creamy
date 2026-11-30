@@ -441,7 +441,9 @@ fn resolve_field(context: &mut Context, node: &FieldNode) -> Option<FieldSymbol>
                         .get_type_by_name(ident.intern(&mut context.pool))
                         .unwrap();
                     let size = number.parse::<u64>().unwrap();
-                    let len = Size::try_new(size).or_recover(&mut context.diag);
+                    let len = Size::try_new(size)
+                        .ok_or(SemanticError::InvalidSize { actual: 0 })
+                        .or_recover(&mut context.diag);
                     FieldType::StaticArray(ArraySymbol { kind, len })
                 }
                 TypeRefNode::DynamicArray(node) => {
@@ -626,7 +628,10 @@ pub fn get_meta(max_size: Option<u8>, fields: &[FieldSymbol]) -> Result<TypeMeta
     let tail_padding = (max_align - (total_size % max_align)) % max_align;
     total_size += tail_padding;
 
-    TypeMeta::try_new(total_size, max_align)
+    TypeMeta::try_new(
+        Size::try_new(total_size).ok_or(SemanticError::InvalidSize { actual: 0 })?,
+        max_align,
+    )
 }
 
 const MESSAGE_SIZE: u64 = 32;

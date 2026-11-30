@@ -2,7 +2,7 @@ use core::num::NonZeroU64;
 
 use creamy_binary::BinWrite;
 
-use crate::error::{Fallback, SemanticError};
+use crate::error::Fallback;
 
 /// This struct is guaranteed that size is non-zero;
 #[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -19,13 +19,14 @@ impl Size {
     ///
     /// # Errors
     ///
-    /// This function will return an error if `size == 0`
-    pub const fn try_new(size: u64) -> Result<Self, SemanticError> {
-        let Some(value) = NonZeroU64::new(size) else {
-            return Err(SemanticError::InvalidSize { actual: 0 });
-        };
-
-        Ok(Self(value))
+    /// This function will return `None` if `size == 0`
+    #[must_use]
+    pub const fn try_new(size: u64) -> Option<Self> {
+        if let Some(value) = NonZeroU64::new(size) {
+            Some(Self(value))
+        } else {
+            None
+        }
     }
 
     pub(crate) const unsafe fn new_unchecked(size: u64) -> Self {

@@ -46,16 +46,14 @@ impl TypeMeta {
     /// Tries to wrap raw size and alignment values into a safe object.
     ///
     /// Allowed values:
-    /// * Size: 0 < ``size`` <= 28
     /// * Align: ``[1, 2, 4, 8, 16]``
     ///
     /// # Errors
     ///
     /// This function will return an error if
-    /// * size == 0
     /// * align != 2^k
     /// * align > 16
-    pub fn try_new(size: u64, align: u64) -> Result<Self, SemanticError> {
+    pub fn try_new(size: Size, align: u64) -> Result<Self, SemanticError> {
         if !align.is_power_of_two() {
             return Err(SemanticError::AlignIsNotPowerOfTwo { actual: align });
         }
@@ -63,8 +61,6 @@ impl TypeMeta {
         let Some(align) = Align::new(align) else {
             return Err(SemanticError::ForbiddenAlign { actual: align });
         };
-
-        let size = Size::try_new(size)?;
 
         Ok(Self { align, size })
     }

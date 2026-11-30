@@ -51,7 +51,7 @@ struct Test {
 */
 #[test]
 #[allow(clippy::too_many_lines)]
-fn validate() -> Result<(), Box<dyn core::error::Error>> {
+fn validate() {
     let vec = [
         /* HEADER */
         FieldSymbol {
@@ -59,7 +59,7 @@ fn validate() -> Result<(), Box<dyn core::error::Error>> {
             ident: StringId::new(10),
             kind: FieldType::StaticArray(ArraySymbol {
                 kind: T_U8_ID,
-                len: Size::try_new(4)?,
+                len: Size::B4,
             }),
             metadata: FieldMetadata::default(),
         },
@@ -68,7 +68,7 @@ fn validate() -> Result<(), Box<dyn core::error::Error>> {
             ident: StringId::new(1),
             kind: FieldType::StaticArray(ArraySymbol {
                 kind: T_I16_ID,
-                len: Size::try_new(2)?,
+                len: Size::B2,
             }),
             metadata: FieldMetadata::default(),
         },
@@ -129,7 +129,7 @@ fn validate() -> Result<(), Box<dyn core::error::Error>> {
                 // _pad: [u8; 3],
                 LayoutItem::Padding {
                     index: 0,
-                    size: Size::try_new(3)?
+                    size: Size::try_new(3).unwrap(),
                 },
                 LayoutStep {
                     size: 3,
@@ -172,7 +172,7 @@ fn validate() -> Result<(), Box<dyn core::error::Error>> {
                 // _pad1: [u8; 15],
                 LayoutItem::Padding {
                     index: 1,
-                    size: Size::try_new(15)?
+                    size: Size::try_new(15).unwrap()
                 },
                 LayoutStep {
                     size: 15,
@@ -183,6 +183,4 @@ fn validate() -> Result<(), Box<dyn core::error::Error>> {
             ),
         ]
     );
-
-    Ok(())
 }
