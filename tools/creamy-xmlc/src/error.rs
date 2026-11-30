@@ -161,17 +161,12 @@ impl Fallback for usize {
 #[derive(Debug, Error, Clone, PartialEq, Eq, Diagnostic)]
 #[diagnostic(severity(Error))]
 pub enum SemanticError {
-    #[error("[P200] Invalid size {actual}")]
-    #[diagnostic(code(semantic::invalid_size))]
-    #[diagnostic(help("actual size must be between 1 and 28 bytes"))]
-    // TODO: support other types
-    // TODO: spans
-    InvalidSize {
-        //#[label("Here")]
-        //span: SourceSpan,
-        //#[related]
-        //model: TypeModel,
-        actual: u64,
+    #[error("zero sized {kind} is not allowed")]
+    #[diagnostic(code(semantic::zero_size))]
+    ZeroSize {
+        kind: &'static str,
+        #[label("Here")]
+        span: SourceSpan,
     },
 
     #[error("[P201] Target align '{actual}' is not power of 2")]

@@ -231,11 +231,14 @@ fn resolve_option_list(context: &mut Context, nodes: &[OptionNode<'_>]) -> Box<[
     options.into_boxed_slice()
 }
 
-fn get_flags_type_metadata(diag: &mut Diagnostics, options_count: usize) -> TypeMeta {
+fn get_flags_type_metadata(diag: &mut Diagnostics, span: Span, options_count: usize) -> TypeMeta {
     let bits = options_count;
     let bytes = bits.div_ceil(8);
     match bytes {
-        0 => diag.report_err(SemanticError::InvalidSize { actual: 0 }),
+        0 => diag.report_err(SemanticError::ZeroSize {
+            kind: "flags",
+            span: span.into(),
+        }),
         1 => TypeMeta::S1B_A1B,
         2 => TypeMeta::S2B_A2B,
         3 | 4 => TypeMeta::S4B_A4B,
@@ -254,7 +257,7 @@ fn resolve_flags(context: &mut Context, nodes: &[FlagsNode<'_>]) {
 
         let options = resolve_option_list(context, &root.options);
         context.table.register_type(
-            get_flags_type_metadata(&mut context.diag, root.options.len()),
+            get_flags_type_metadata(&mut context.diag, root.span, root.options.len()),
             Type::Flags(FlagsSymbol {
                 docs: collect_docs(&root.docs, context),
                 ident: ident.value.intern(&mut context.pool),
@@ -349,9 +352,10 @@ fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
         }
 
         if root.variants.is_empty() {
-            context
-                .diag
-                .report_err::<()>(SemanticError::InvalidSize { actual: 0 });
+            context.diag.report_err::<()>(SemanticError::ZeroSize {
+                kind: "enums",
+                span: root.span.into(),
+            });
         }
 
         let repr = match &root.modifier.ident {
@@ -442,7 +446,10 @@ fn resolve_field(context: &mut Context, node: &FieldNode) -> Option<FieldSymbol>
                         .unwrap();
                     let size = number.parse::<u64>().unwrap();
                     let len = Size::try_new(size)
-                        .ok_or(SemanticError::InvalidSize { actual: 0 })
+                        .ok_or(SemanticError::ZeroSize {
+                            kind: "fields",
+                            span: node.span.into(),
+                        })
                         .or_recover(&mut context.diag);
                     FieldType::StaticArray(ArraySymbol { kind, len })
                 }
@@ -577,7 +584,7 @@ fn create_struct_view(context: &mut Context, node: &StructNode, ident: &str) -> 
     let mut list = resolve_fields(None, context, &[], &node.fields);
     prepare_fields_for_view(context, &mut list.inner);
 
-    let meta = get_meta(None, &list.inner).or_recover(&mut context.diag);
+    let meta = get_meta(None, &list.inner).expect("unreachable!");
     context.table.register_type(
         meta,
         Type::StructView(StructViewSymbol {
@@ -597,7 +604,12 @@ fn collect_docs(lines: &[Span], context: &Context) -> Box<[String]> {
 fn resolve_struct(context: &mut Context, node: &StructNode) {
     let ident = get_ident_or!(&node.ident, context, return);
     let list = resolve_fields(None, context, &[], &node.fields);
-    let meta = get_meta(None, &list.inner).or_recover(&mut context.diag);
+    let meta = get_meta(None, &list.inner)
+        .ok_or(SemanticError::ZeroSize {
+            kind: "structs",
+            span: node.span.into(),
+        })
+        .or_recover(&mut context.diag);
     let (kind, fields) = if list.heap_ref {
         let view = create_struct_view(context, node, ident.value);
         let fields = create_original_fields(&list.inner);
@@ -617,7 +629,8 @@ fn resolve_struct(context: &mut Context, node: &StructNode) {
     context.table.register_type(meta, Type::Struct(s));
 }
 
-pub fn get_meta(max_size: Option<u8>, fields: &[FieldSymbol]) -> Result<TypeMeta, SemanticError> {
+#[must_use]
+pub fn get_meta(max_size: Option<u8>, fields: &[FieldSymbol]) -> Option<TypeMeta> {
     let mut max_align = 1u64;
     let mut total_size = compute_layout(max_size, fields, |_, l| {
         if l.align > max_align {
@@ -628,8 +641,8 @@ pub fn get_meta(max_size: Option<u8>, fields: &[FieldSymbol]) -> Result<TypeMeta
     let tail_padding = (max_align - (total_size % max_align)) % max_align;
     total_size += tail_padding;
 
-    Ok(TypeMeta::new(
-        Size::try_new(total_size).ok_or(SemanticError::InvalidSize { actual: 0 })?,
+    Some(TypeMeta::new(
+        Size::try_new(total_size)?,
         Align::new(max_align).expect("unreachable"),
     ))
 }
@@ -729,7 +742,7 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
     let attributes = resolve_attribute_list(context, &node.attributes);
     let header = message_header(context);
     let list = resolve_fields(Some(32), context, &header, &node.fields);
-    let meta = get_meta(Some(MESSAGE_SIZE as u8), &list.inner).or_recover(&mut context.diag);
+    let meta = get_meta(Some(MESSAGE_SIZE as u8), &list.inner).expect("unreachable!");
     let api = attributes.get_api_status(context);
 
     let direction = match node.kind {

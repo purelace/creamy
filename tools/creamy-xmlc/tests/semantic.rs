@@ -18,9 +18,21 @@ fn semantic_errors_zero_sized_types() {
         SAMPLE1_PATH,
         errors,
         vec![
-            SemanticError::InvalidSize { actual: 0 }.into(),
-            SemanticError::InvalidSize { actual: 0 }.into(),
-            SemanticError::InvalidSize { actual: 0 }.into(),
+            SemanticError::ZeroSize {
+                kind: "flags",
+                span: zero_span()
+            }
+            .into(),
+            SemanticError::ZeroSize {
+                kind: "enums",
+                span: zero_span()
+            }
+            .into(),
+            SemanticError::ZeroSize {
+                kind: "structs",
+                span: zero_span()
+            }
+            .into(),
         ],
         SAMPLE1,
     );

@@ -4,7 +4,7 @@
 #schema  1
 
 // Zero sized types
-// ZST messages are allowed
+// Zero sized messages are allowed
 inc test0 {}
 
 struct test1 {}
