@@ -31,6 +31,7 @@ struct Data {
     value2: u16; 1],
     value3: [u32; 1,
     value4: u64: 20,
+    value5: [u128 1],
 }
 
 inc Identifier {

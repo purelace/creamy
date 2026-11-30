@@ -534,12 +534,15 @@ impl<'src> SyntaxTreeBuilder<'src> {
     }
 
     fn consume_semicolon(&mut self, diag: &mut Diagnostics) -> Result<(), Token> {
+        // FIXME: basically, it's the current span, not the previous one
+        let previous = self.tokenizer.previous_span;
         match self.tokenizer.next() {
             Some(Token::Semicolon(_)) => Ok(()),
             Some(other) => {
+                let offset = previous.offset() + previous.length();
                 diag.report_err::<()>(SyntaxError::UnexpectedToken {
                     expected: ";",
-                    span: other.span().into(),
+                    span: Span::new(offset, 1).into(),
                 });
                 Err(other)
             }
