@@ -37,7 +37,7 @@ use crate::{
     table::{FinishedSymbolTable, SymbolTable, TypeId, TypeMeta},
     tokenizer::Span,
     utils::{
-        Access, Direction, Size,
+        Access, Align, Direction, Size,
         layout::{LayoutCalculator, LayoutItem, compute_layout},
         strpool::{StringId, StringPool, StringPoolIntern, StringPoolResolver},
     },
@@ -375,10 +375,9 @@ fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
             variants: resolve_variants(context, &root.variants, repr),
             builtin: attributes.builtin,
         };
-        context.table.register_type(
-            symbol.meta().or_recover(&mut context.diag),
-            Type::Enum(symbol),
-        );
+        context
+            .table
+            .register_type(symbol.meta(), Type::Enum(symbol));
     }
 }
 
@@ -628,10 +627,10 @@ pub fn get_meta(max_size: Option<u8>, fields: &[FieldSymbol]) -> Result<TypeMeta
     let tail_padding = (max_align - (total_size % max_align)) % max_align;
     total_size += tail_padding;
 
-    TypeMeta::try_new(
+    Ok(TypeMeta::new(
         Size::try_new(total_size).ok_or(SemanticError::InvalidSize { actual: 0 })?,
-        max_align,
-    )
+        Align::new(max_align).expect("unreachable"),
+    ))
 }
 
 const MESSAGE_SIZE: u64 = 32;

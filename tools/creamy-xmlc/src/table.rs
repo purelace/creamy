@@ -43,26 +43,8 @@ impl TypeMeta {
     /// * Align: 16 byte
     pub const S16B_A16B: Self = TypeMeta::new_const(16, 16);
 
-    /// Tries to wrap raw size and alignment values into a safe object.
-    ///
-    /// Allowed values:
-    /// * Align: ``[1, 2, 4, 8, 16]``
-    ///
-    /// # Errors
-    ///
-    /// This function will return an error if
-    /// * align != 2^k
-    /// * align > 16
-    pub fn try_new(size: Size, align: u64) -> Result<Self, SemanticError> {
-        if !align.is_power_of_two() {
-            return Err(SemanticError::AlignIsNotPowerOfTwo { actual: align });
-        }
-
-        let Some(align) = Align::new(align) else {
-            return Err(SemanticError::ForbiddenAlign { actual: align });
-        };
-
-        Ok(Self { align, size })
+    pub(crate) const fn new(size: Size, align: Align) -> Self {
+        Self { align, size }
     }
 
     const fn new_const(size: u64, align: u64) -> Self {
@@ -70,10 +52,6 @@ impl TypeMeta {
             align: Align::new(align).unwrap(),
             size: unsafe { Size::new_unchecked(size) },
         }
-    }
-
-    pub(crate) const fn new(size: Size, align: Align) -> Self {
-        Self { align, size }
     }
 
     #[must_use]

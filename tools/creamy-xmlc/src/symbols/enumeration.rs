@@ -1,7 +1,7 @@
 use core::fmt::Display;
 
 use super::PrimitiveRepr;
-use crate::{error::SemanticError, table::TypeMeta, utils::strpool::StringId};
+use crate::{table::TypeMeta, utils::strpool::StringId};
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Number {
@@ -35,13 +35,8 @@ pub struct EnumSymbol {
 }
 
 impl EnumSymbol {
-    /// Returns the [`TypeMeta`] of the [`EnumSymbol`] instance.
-    ///
-    /// # Errors
-    ///
-    /// See [`TypeMeta`].
-    pub fn meta(&self) -> Result<TypeMeta, SemanticError> {
+    pub fn meta(&self) -> TypeMeta {
         let ty = self.repr.as_numberic_symbol();
-        TypeMeta::try_new(ty.size(), ty.align().size())
+        TypeMeta::new(ty.size(), ty.align())
     }
 }
