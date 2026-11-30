@@ -26,6 +26,50 @@ macro_rules! any_matches {
     };
 }
 
+macro_rules! try_consume_delimiter_with {
+    ($name:ident, $type:ident, $expected:expr) => {
+        fn $name(&mut self, center: Span, diag: &mut Diagnostics) -> Span {
+            match self.tokenizer.peek() {
+                Some(&Token::$type(span)) => {
+                    self.tokenizer.next();
+                    span
+                }
+                Some(_) => {
+                    let span = Span::new(center.offset() + 1, 1);
+                    diag.report_err::<()>(SyntaxError::MissingDelimiter {
+                        expected: $expected,
+                        span: span.into(),
+                    });
+                    span
+                }
+                None => todo!("end of file"),
+            }
+        }
+    };
+}
+
+macro_rules! try_consume_delimiter {
+    ($name:ident, $type:ident, $expected:expr) => {
+        fn $name(&mut self, diag: &mut Diagnostics) -> Span {
+            match self.tokenizer.peek() {
+                Some(&Token::$type(span)) => {
+                    self.tokenizer.next();
+                    span
+                }
+                Some(other) => {
+                    let span = Span::new(other.span().offset().saturating_sub(1), 1);
+                    diag.report_err::<()>(SyntaxError::MissingDelimiter {
+                        expected: $expected,
+                        span: span.into(),
+                    });
+                    span
+                }
+                None => todo!("end of file"),
+            }
+        }
+    };
+}
+
 pub trait Node: core::fmt::Debug {
     fn span(&self) -> Span;
 }
@@ -148,9 +192,9 @@ pub struct AttributeListNode<'src> {
 
 #[derive(Debug)]
 pub struct StaticArrayNode<'src> {
+    pub span: Span,
     pub kind: Parsed<IdentifierNode<'src>>,
     pub size: Parsed<NumberNode<'src>>,
-    pub span: Span,
 }
 impl_node!(StaticArrayNode, span);
 
@@ -682,41 +726,10 @@ impl<'src> SyntaxTreeBuilder<'src> {
         }
     }
 
-    fn try_consume_lbracket(&mut self, diag: &mut Diagnostics) -> Span {
-        match self.tokenizer.peek() {
-            Some(&Token::LBracket(span)) => {
-                self.tokenizer.next();
-                span
-            }
-            Some(other) => {
-                let span = Span::new(other.span().offset().saturating_sub(1), 1);
-                diag.report_err::<()>(SyntaxError::MissingDelimiter {
-                    expected: '[',
-                    span: span.into(),
-                });
-                span
-            }
-            None => todo!("end of file"),
-        }
-    }
-
-    fn try_consume_rbracket(&mut self, center: Span, diag: &mut Diagnostics) -> Span {
-        match self.tokenizer.peek() {
-            Some(&Token::RBracket(span)) => {
-                self.tokenizer.next();
-                span
-            }
-            Some(_) => {
-                let span = Span::new(center.offset() + 1, 1);
-                diag.report_err::<()>(SyntaxError::MissingDelimiter {
-                    expected: ']',
-                    span: span.into(),
-                });
-                span
-            }
-            None => todo!("end of file"),
-        }
-    }
+    try_consume_delimiter!(try_consume_lbracket, LBracket, '[');
+    try_consume_delimiter_with!(try_consume_rbracket, RBracket, ']');
+    try_consume_delimiter!(try_consume_langle, LAngle, '<');
+    try_consume_delimiter_with!(try_consume_rangle, RAngle, '>');
 
     fn consume_modifier(&mut self, diag: &mut Diagnostics) -> ModifierNode<'src> {
         self.try_consume_lbracket(diag);
@@ -819,24 +832,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
         }
     }
 
-    fn consume_langle(&mut self, diag: &mut Diagnostics) -> bool {
-        match self.tokenizer.next() {
-            Some(Token::LAngle(_)) => true,
-            Some(other) => {
-                todo!("other: {other:#?}");
-            }
-            None => diag.report_err(SyntaxError::UnexpectedEOF),
-        }
-    }
-
-    fn consume_rangle(&mut self, diag: &mut Diagnostics) {
-        match self.tokenizer.next() {
-            Some(Token::RAngle(_)) => {}
-            Some(other) => todo!(),
-            None => todo!("end of file"),
-        }
-    }
-
     fn consume_type_ref_node_with(
         &mut self,
         diag: &mut Diagnostics,
@@ -850,9 +845,9 @@ impl<'src> SyntaxTreeBuilder<'src> {
             Token::Ident(span) => {
                 let ident = self.slice_for(span);
                 if ident == "Array" {
-                    self.consume_langle(diag);
+                    self.try_consume_langle(diag);
                     let kind = self.consume_type_ref_node(diag);
-                    self.consume_rangle(diag);
+                    self.try_consume_rangle(kind.span(), diag);
                     Parsed::Ok(TypeRefNode::DynamicArray(Box::new(kind)))
                 } else {
                     Parsed::Ok(TypeRefNode::Identifier(Parsed::Ok(IdentifierNode {
