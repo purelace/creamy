@@ -29,6 +29,11 @@ impl Size {
     }
 
     #[must_use]
+    pub const fn new(size: NonZeroU64) -> Self {
+        Self(size)
+    }
+
+    #[must_use]
     pub const fn value(self) -> u64 {
         self.0.get()
     }

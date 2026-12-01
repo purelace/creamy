@@ -1,3 +1,5 @@
+use std::num::NonZeroU64;
+
 use super::Size;
 use crate::symbols::{FieldSymbol, T_U8_ID};
 
@@ -27,7 +29,7 @@ impl LayoutItem {
 pub struct LayoutStep {
     pub size: u64,
     pub align: u64,
-    pub padding: u64,
+    pub padding: Option<NonZeroU64>,
     pub offset: u64,
 }
 
@@ -40,7 +42,7 @@ impl LayoutStep {
         Self {
             size,
             align,
-            padding,
+            padding: NonZeroU64::new(padding),
             offset: total_size + padding,
         }
     }
@@ -73,8 +75,8 @@ impl<I: Iterator<Item = FieldSymbol>> LayoutCalculator<I> {
         self.total_size
     }
 
-    fn new_padding(&mut self, padding: u64) -> (LayoutItem, LayoutStep) {
-        let size = Size::try_new(padding).unwrap();
+    fn new_padding(&mut self, padding: NonZeroU64) -> (LayoutItem, LayoutStep) {
+        let size = Size::new(padding);
         let item = LayoutItem::Padding {
             index: self.padding_index,
             size,
@@ -102,12 +104,12 @@ impl<I: Iterator<Item = FieldSymbol>> Iterator for LayoutCalculator<I> {
             let step = LayoutStep::new(&item, self.total_size);
             self.max_align = self.max_align.max(step.align);
 
-            return if step.padding == 0 {
+            return if let Some(padding) = step.padding {
+                self.prev = Some((item, step));
+                Some(self.new_padding(padding))
+            } else {
                 self.total_size += step.size;
                 Some((item, step))
-            } else {
-                self.prev = Some((item, step));
-                Some(self.new_padding(step.padding))
             };
         }
 
@@ -117,11 +119,7 @@ impl<I: Iterator<Item = FieldSymbol>> Iterator for LayoutCalculator<I> {
         self.left_pad = true;
 
         let left = (self.max_align - (self.total_size % self.max_align)) % self.max_align;
-        if left == 0 {
-            None
-        } else {
-            Some(self.new_padding(left))
-        }
+        NonZeroU64::new(left).map(|value| self.new_padding(value))
     }
 }
 

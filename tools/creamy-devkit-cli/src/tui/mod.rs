@@ -42,7 +42,7 @@ pub fn show_all_messages(model: &SemanticModel) {
 fn get_struct_paddings(fields: &[FieldSymbol]) -> u64 {
     let mut paddings = 0;
     compute_layout(None, fields, |_, l| {
-        paddings += l.padding;
+        paddings += l.padding.map_or(0, std::num::NonZero::get);
     });
     paddings
 }

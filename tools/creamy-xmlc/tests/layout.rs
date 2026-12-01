@@ -1,3 +1,5 @@
+use std::num::NonZeroU64;
+
 use creamy_xmlc::{
     Span,
     symbols::{
@@ -41,7 +43,7 @@ fn single_field() {
             LayoutStep {
                 size: 8,
                 align: 8,
-                padding: 0,
+                padding: None,
                 offset: 0
             }
         ),]
@@ -143,7 +145,7 @@ fn validate() {
                 LayoutStep {
                     size: 4,
                     align: 2,
-                    padding: 0,
+                    padding: None,
                     offset: 4
                 }
             ),
@@ -153,7 +155,7 @@ fn validate() {
                 LayoutStep {
                     size: 1,
                     align: 1,
-                    padding: 0,
+                    padding: None,
                     offset: 8
                 }
             ),
@@ -166,7 +168,7 @@ fn validate() {
                 LayoutStep {
                     size: 3,
                     align: 1,
-                    padding: 0,
+                    padding: None,
                     offset: 9
                 }
             ),
@@ -176,7 +178,7 @@ fn validate() {
                 LayoutStep {
                     size: 4,
                     align: 4,
-                    padding: 3,
+                    padding: NonZeroU64::new(3),
                     offset: 12
                 }
             ),
@@ -186,7 +188,7 @@ fn validate() {
                 LayoutStep {
                     size: 16,
                     align: 16,
-                    padding: 0,
+                    padding: None,
                     offset: 16
                 }
             ),
@@ -196,7 +198,7 @@ fn validate() {
                 LayoutStep {
                     size: 1,
                     align: 1,
-                    padding: 0,
+                    padding: None,
                     offset: 32
                 }
             ),
@@ -209,7 +211,7 @@ fn validate() {
                 LayoutStep {
                     size: 15,
                     align: 1,
-                    padding: 0,
+                    padding: None,
                     offset: 33
                 }
             ),
