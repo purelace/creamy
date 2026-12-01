@@ -210,8 +210,26 @@ fn build_dependency_graph<'src>(
             }
 
             let a = *map.get(root_ident.value).unwrap();
-            let b = *map.get(ident.value).unwrap();
-            graph.add_edge(a, b, ());
+
+            if let Some(&b) = map.get(ident.value) {
+                graph.add_edge(a, b, ());
+            } else {
+                context
+                    .diag
+                    .report_err::<()>(SemanticError::CannotResolveFieldTypeNotFound {
+                        from: root_ident.value.to_string(),
+                        kind: ident.value.to_string(),
+                        span: ident.span.into(),
+                    });
+
+                context.table.register_type(
+                    TypeMeta::S1B_A1B,
+                    Type::Placeholder(IdentifierSymbol {
+                        span: Span::default(),
+                        value: ident.value.intern(&mut context.pool),
+                    }),
+                );
+            }
         }
     }
 
@@ -463,7 +481,7 @@ fn resolve_field(context: &mut Context, node: &FieldNode) -> Option<FieldSymbol>
                         .table
                         .get_type_by_name(ident.intern(&mut context.pool))
                         .unwrap();
-                    let size = number.parse::<u64>().unwrap();
+                    let size = number.parse::<u64>().expect("unreachable!");
                     let len = Size::try_new(size)
                         .ok_or(SemanticError::ZeroSize {
                             kind: "fields",

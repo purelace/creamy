@@ -343,7 +343,6 @@ impl Codegen {
     ) {
         for ty in model.types() {
             match ty {
-                Type::Numeric(_) => {}
                 Type::Enum(s) => {
                     let symbol = EnrichedEnumSymbol {
                         docs: &s.docs,
@@ -399,6 +398,7 @@ impl Codegen {
                     };
                     generator.generate_struct_view(symbol);
                 }
+                Type::Numeric(_) | Type::Placeholder(_) => {}
             }
         }
     }

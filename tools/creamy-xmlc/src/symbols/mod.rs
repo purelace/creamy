@@ -86,6 +86,7 @@ pub enum Type {
     Enum(EnumSymbol),
     Struct(StructSymbol),
     StructView(StructViewSymbol),
+    Placeholder(IdentifierSymbol),
 }
 
 impl Type {
@@ -103,6 +104,7 @@ impl Type {
                 span: Span::new(0, 0),
                 value: s.ident,
             },
+            Type::Placeholder(s) => *s,
         }
     }
 }

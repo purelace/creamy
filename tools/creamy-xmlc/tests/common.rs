@@ -36,6 +36,7 @@ pub fn zeroize_span(err: &mut ProtocolError) {
         },
         ProtocolError::SemanticError(e) => match e {
             SemanticError::InvalidEnumUnderlyingType { span }
+            | SemanticError::CannotResolveFieldTypeNotFound { span, .. }
             | SemanticError::ZeroSize { span, .. }
             | SemanticError::EnumVariantValueOutOfRange { span, .. }
             | SemanticError::NameDefinedMultipleTimes { span, .. } => *span = zero_span(),

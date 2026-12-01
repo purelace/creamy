@@ -197,8 +197,13 @@ pub enum SemanticError {
         span: SourceSpan,
     },
 
-    #[error("[P208] Cannot resolve type {from}: required type '{kind}' not found.")]
-    CannotResolveTypeFieldNotFound { from: String, kind: String },
+    #[error("cannot resolve type {from}: required type '{kind}' not found.")]
+    CannotResolveFieldTypeNotFound {
+        from: String,
+        kind: String,
+        #[label("Here")]
+        span: SourceSpan,
+    },
 
     #[error("[P209] {0}: Self reference is not allowed.")]
     SelfReference(String),

@@ -28,6 +28,17 @@ fn semantic_errors_enums() {
     );
 }
 
+#[test]
+fn semantic_type_not_found() {
+    assert_diag!(
+        "samples/semantic_errors/type_not_found.cmp",
+        SemanticError::CannotResolveFieldTypeNotFound [
+            from: "Player",
+            kind: "Vec2",
+        ]
+    );
+}
+
 /*
 #[test]
 fn missing_reference_in_struct() {
