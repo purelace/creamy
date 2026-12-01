@@ -986,6 +986,11 @@ pub struct Api {
     pub experimental: [u8; 32],
 }
 
+pub struct CompilationResult {
+    pub model: SemanticModel,
+    pub diagnostics: Diagnostics,
+}
+
 #[derive(Debug)]
 pub struct SemanticModel {
     name: String,
@@ -1000,12 +1005,10 @@ pub struct SemanticModel {
 }
 
 impl SemanticModel {
-    pub fn compile(source: &str) -> Result<Self, Diagnostics> {
+    #[must_use]
+    pub fn compile(source: &str) -> CompilationResult {
         let mut diag = Diagnostics::default();
         let tree: SyntaxTree = SyntaxTreeBuilder::new(source).run(&mut diag);
-        //if diag.has_errors() {
-        //    return Err(diag);
-        //}
 
         let mut context = Context::new(source, tree.type_count() as u16, diag);
         let directives = resolve_directive_list(&mut context, &tree.directives);
@@ -1035,11 +1038,7 @@ impl SemanticModel {
             }
         }
 
-        if context.diag.has_errors() {
-            return Err(context.diag);
-        }
-
-        Ok(Self {
+        let model = Self {
             name: directives.name,
             version: directives.version,
             access: directives.access,
@@ -1049,7 +1048,12 @@ impl SemanticModel {
             extension,
             experimental,
             pool: context.pool,
-        })
+        };
+
+        CompilationResult {
+            model,
+            diagnostics: context.diag,
+        }
     }
 
     #[must_use]
@@ -1148,14 +1152,11 @@ mod tests {
 
     #[test]
     fn test() {
-        match super::SemanticModel::compile(SAMPLE) {
-            Ok(model) => {
-                dbg!(model);
-            }
-            Err(d) => {
-                d.print(SAMPLE_PATH, SAMPLE);
-                panic!();
-            }
+        let super::CompilationResult { model, diagnostics } = super::SemanticModel::compile(SAMPLE);
+        if diagnostics.has_errors() {
+            diagnostics.print(SAMPLE_PATH, SAMPLE);
+            panic!();
         }
+        dbg!(model);
     }
 }

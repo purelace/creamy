@@ -1,7 +1,7 @@
 use std::assert_matches;
 
 use creamy_xmlc::{
-    SemanticModel,
+    CompilationResult, SemanticModel,
     symbols::{StructSymbol, StructType, Type},
 };
 
@@ -17,16 +17,14 @@ fn get_struct(t: &Type) -> &StructSymbol {
 
 #[test]
 fn struct_layout() {
-    let protocol = match SemanticModel::compile(SAMPLE) {
-        Ok(protocol) => protocol,
-        Err(d) => {
-            d.print(SAMPLE_PATH, SAMPLE);
-            panic!();
-        }
-    };
+    let CompilationResult { model, diagnostics } = SemanticModel::compile(SAMPLE);
+    if diagnostics.has_errors() {
+        diagnostics.print(SAMPLE, SAMPLE_PATH);
+        panic!();
+    }
 
-    let ident = protocol.pool().get_id("Content");
-    let r#struct = protocol
+    let ident = model.pool().get_id("Content");
+    let r#struct = model
         .types()
         .iter()
         .find(|s| s.ident().value == ident)
@@ -45,8 +43,8 @@ fn struct_layout() {
         "invalid type, expected: `StructType::Simple`"
     );
 
-    let ident = protocol.pool().get_id("Heap");
-    let r#struct = protocol
+    let ident = model.pool().get_id("Heap");
+    let r#struct = model
         .types()
         .iter()
         .find(|s| s.ident().value == ident)
@@ -62,7 +60,7 @@ fn struct_layout() {
         panic!("invalid type");
     };
 
-    let Type::StructView(s) = protocol.table().get_type(view) else {
+    let Type::StructView(s) = model.table().get_type(view) else {
         panic!("invalid type");
     };
 

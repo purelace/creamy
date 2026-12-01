@@ -31,7 +31,7 @@ use std::{collections::HashMap, marker::PhantomData};
 use creamy_manifest::Manifest;
 use creamy_phf::{PerfectHashTable, generate_perfect_hash_table};
 use creamy_xmlc::{
-    SemanticModel,
+    CompilationResult, SemanticModel,
     symbols::{LayoutEntry, MessageSymbolType, Type},
     utils::{
         Direction,
@@ -162,13 +162,11 @@ impl ProtocolLibrary {
         for entry in std::fs::read_dir(path)?.filter_map(Self::filter) {
             let entry = entry?;
             let content = std::fs::read_to_string(entry.path())?;
-            let model = match SemanticModel::compile(&content) {
-                Ok(v) => v,
-                Err(d) => {
-                    d.print(&path.as_os_str().to_string_lossy(), &content);
-                    panic!();
-                }
-            };
+            let CompilationResult { model, diagnostics } = SemanticModel::compile(&content);
+            if diagnostics.has_errors() {
+                diagnostics.print(&path.as_os_str().to_string_lossy(), &content);
+                panic!();
+            }
             self.inner.insert(model.name().to_string(), model);
         }
 

@@ -1,22 +1,20 @@
 use std::assert_matches;
 
-use creamy_xmlc::{SemanticModel, symbols::MessageSymbolType};
+use creamy_xmlc::{CompilationResult, SemanticModel, symbols::MessageSymbolType};
 
 const SAMPLE: &str = include_str!("samples/message.cmp");
 const SAMPLE_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/samples/message.cmp");
 
 #[test]
 fn message_layout() {
-    let protocol = match SemanticModel::compile(SAMPLE) {
-        Ok(protocol) => protocol,
-        Err(d) => {
-            d.print(SAMPLE_PATH, SAMPLE);
-            panic!();
-        }
-    };
+    let CompilationResult { model, diagnostics } = SemanticModel::compile(SAMPLE);
+    if diagnostics.has_errors() {
+        diagnostics.print(SAMPLE, SAMPLE_PATH);
+        panic!();
+    }
 
-    let ident = protocol.pool().get_id("Fields");
-    let message = protocol
+    let ident = model.pool().get_id("Fields");
+    let message = model
         .stable()
         .iter()
         .find(|s| s.ident.value == ident)
@@ -28,8 +26,8 @@ fn message_layout() {
         panic!("Invalid message type")
     };
 
-    let ident = protocol.pool().get_id("Complex");
-    let message = protocol
+    let ident = model.pool().get_id("Complex");
+    let message = model
         .stable()
         .iter()
         .find(|s| s.ident.value == ident)

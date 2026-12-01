@@ -11,7 +11,7 @@ mod tui;
 mod utils;
 
 use clap::Parser;
-use creamy_xmlc::SemanticModel;
+use creamy_xmlc::{CompilationResult, SemanticModel};
 
 use self::utils::get_workdir;
 use crate::{
@@ -35,13 +35,13 @@ pub fn run() -> anyhow::Result<()> {
 
 fn compile_protocol(file: &str) -> anyhow::Result<SemanticModel> {
     let content = std::fs::read_to_string(file)?;
-    match SemanticModel::compile(&content) {
-        Ok(m) => Ok(m),
-        Err(d) => {
-            d.print(file, &content);
-            panic!();
-        }
+    let CompilationResult { model, diagnostics } = SemanticModel::compile(&content);
+    if diagnostics.has_errors() {
+        diagnostics.print(file, &content);
+        panic!();
     }
+
+    Ok(model)
 }
 
 #[allow(unused)]

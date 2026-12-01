@@ -19,7 +19,7 @@ mod version;
 mod diagnostics;
 pub mod error;
 
-pub use compiler::{Api, SemanticModel, get_meta};
+pub use compiler::{Api, CompilationResult, SemanticModel, get_meta};
 pub use diagnostics::Diagnostics;
 pub use tokenizer::Span;
 //TODO: bool type

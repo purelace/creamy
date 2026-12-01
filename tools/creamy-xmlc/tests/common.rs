@@ -8,9 +8,11 @@ use creamy_xmlc::{
 use miette::SourceSpan;
 
 pub fn compile(content: &str) -> Result<SemanticModel, Vec<ProtocolError>> {
-    match SemanticModel::compile(content) {
-        Ok(value) => Ok(value),
-        Err(err) => Err(err.into_inner()),
+    let result = SemanticModel::compile(content);
+    if result.diagnostics.has_errors() {
+        Err(result.diagnostics.into_inner())
+    } else {
+        Ok(result.model)
     }
 }
 

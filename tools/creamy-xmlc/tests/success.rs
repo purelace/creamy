@@ -1,4 +1,4 @@
-use creamy_xmlc::{SemanticModel, utils::strpool::StringPoolResolver};
+use creamy_xmlc::{CompilationResult, SemanticModel, utils::strpool::StringPoolResolver};
 use semver::Version;
 
 const SAMPLE: &str = include_str!("samples/success.cmp");
@@ -6,20 +6,17 @@ const SAMPLE_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/samples/su
 
 #[test]
 fn success_path() {
-    let result = SemanticModel::compile(SAMPLE);
-    let protocol = match result {
-        Ok(protocol) => protocol,
-        Err(d) => {
-            d.print(SAMPLE_PATH, SAMPLE);
-            panic!();
-        }
-    };
-    assert_eq!(protocol.name(), "test");
-    assert_eq!(protocol.version(), &Version::new(0, 0, 1));
-    assert_eq!(protocol.table().type_count(), 21); //Builtin (12) + Custom (9)
-    let first = &protocol.table().types()[12];
-    assert_eq!(first.ident().value.resolve(protocol.pool()), "TypeOptions");
+    let CompilationResult { model, diagnostics } = SemanticModel::compile(SAMPLE);
+    if diagnostics.has_errors() {
+        diagnostics.print(SAMPLE, SAMPLE_PATH);
+        panic!();
+    }
+    assert_eq!(model.name(), "test");
+    assert_eq!(model.version(), &Version::new(0, 0, 1));
+    assert_eq!(model.table().type_count(), 21); //Builtin (12) + Custom (9)
+    let first = &model.table().types()[12];
+    assert_eq!(first.ident().value.resolve(model.pool()), "TypeOptions");
 
-    let second = &protocol.table().types()[13];
-    assert_eq!(second.ident().value.resolve(protocol.pool()), "LogType");
+    let second = &model.table().types()[13];
+    assert_eq!(second.ident().value.resolve(model.pool()), "LogType");
 }

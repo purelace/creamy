@@ -1,5 +1,5 @@
 use creamy_xmlc::{
-    SemanticModel,
+    CompilationResult, SemanticModel,
     symbols::{MessageSymbol, MessageSymbolType, StructSymbol, Type},
 };
 
@@ -33,32 +33,30 @@ fn find_message<'a>(protocol: &'a SemanticModel, message: &'static str) -> &'a M
 
 #[test]
 fn heap_ref_propagation() {
-    let protocol = match SemanticModel::compile(SAMPLE) {
-        Ok(protocol) => protocol,
-        Err(d) => {
-            d.print(SAMPLE_PATH, SAMPLE);
-            panic!();
-        }
-    };
+    let CompilationResult { model, diagnostics } = SemanticModel::compile(SAMPLE);
+    if diagnostics.has_errors() {
+        diagnostics.print(SAMPLE, SAMPLE_PATH);
+        panic!();
+    }
 
-    let string = find_struct(&protocol, "String");
+    let string = find_struct(&model, "String");
     assert!(string.metadata.heap_ref);
     let string_fields = string.fields.clone().to_vec();
     assert_eq!(string_fields.len(), 1);
     assert!(string_fields[0].metadata.heap_ref);
 
-    let parameters = find_struct(&protocol, "Parameters");
+    let parameters = find_struct(&model, "Parameters");
     assert!(!parameters.metadata.heap_ref);
     assert!(parameters.fields.iter().all(|f| !f.metadata.heap_ref));
 
-    let person = find_struct(&protocol, "Person");
+    let person = find_struct(&model, "Person");
     assert!(person.metadata.heap_ref);
     assert_eq!(person.fields.len(), 2);
     assert!(person.fields[0].metadata.heap_ref);
     assert!(!person.fields[1].metadata.heap_ref);
 
     {
-        let send_full_person_data = find_message(&protocol, "SendFullPersonData");
+        let send_full_person_data = find_message(&model, "SendFullPersonData");
         let MessageSymbolType::Stream {
             content, metadata, ..
         } = &send_full_person_data.message_type
@@ -72,7 +70,7 @@ fn heap_ref_propagation() {
     }
 
     {
-        let send_person_params = find_message(&protocol, "SendPersonParams");
+        let send_person_params = find_message(&model, "SendPersonParams");
         let MessageSymbolType::Stream {
             content, metadata, ..
         } = &send_person_params.message_type
@@ -86,7 +84,7 @@ fn heap_ref_propagation() {
     }
 
     {
-        let get_byte = find_message(&protocol, "GetBytes");
+        let get_byte = find_message(&model, "GetBytes");
         let MessageSymbolType::Stream {
             content, metadata, ..
         } = &get_byte.message_type
