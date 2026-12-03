@@ -7,7 +7,7 @@ use strum::EnumCount;
 use crate::{
     Span,
     error::Fallback,
-    symbols::{NumericSymbol, T_U8_ID, Type, U8_META, U16_META, U32_META, U64_META, U128_META},
+    symbols::{NumericSymbol, Type, U8_META, U16_META, U32_META, U64_META, U128_META},
     utils::{Align, Size, strpool::StringId},
 };
 
@@ -82,17 +82,6 @@ impl TypeId {
     #[must_use]
     pub const fn align(self) -> Align {
         self.meta.align()
-    }
-
-    #[must_use]
-    pub const fn meta(self) -> TypeMeta {
-        self.meta
-    }
-}
-
-impl Fallback for TypeId {
-    fn fallback() -> Self {
-        T_U8_ID
     }
 }
 

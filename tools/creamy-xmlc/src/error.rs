@@ -141,26 +141,6 @@ impl Fallback for bool {
     }
 }
 
-const ERROR_IDENT: &str = "Error";
-
-impl Fallback for String {
-    fn fallback() -> Self {
-        ERROR_IDENT.to_string()
-    }
-}
-
-impl Fallback for &str {
-    fn fallback() -> Self {
-        ERROR_IDENT
-    }
-}
-
-impl Fallback for usize {
-    fn fallback() -> Self {
-        0
-    }
-}
-
 #[derive(Debug, Error, Clone, PartialEq, Eq, Diagnostic)]
 #[diagnostic(severity(Error))]
 pub enum SemanticError {
