@@ -10,7 +10,7 @@ use alloc::{string::String, vec::Vec};
 use creamy_binary::{BinRead, BinWrite};
 pub use error::ManifestError;
 use hashbrown::HashMap;
-use semver::Version;
+pub use semver::Version;
 use serde::{Deserialize, Serialize};
 
 #[derive(BinRead, BinWrite, Debug, PartialEq, Eq, Serialize, Deserialize)]
