@@ -396,7 +396,7 @@ impl Codegen {
                     };
                     generator.generate_struct_view(symbol);
                 }
-                Type::Numeric(_) | Type::Placeholder(_) => {}
+                Type::Numeric(_) | Type::Error(_) => {}
             }
         }
     }

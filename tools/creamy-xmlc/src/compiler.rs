@@ -220,7 +220,7 @@ fn build_dependency_graph<'src>(
 
                 context.table.register_type(
                     TypeMeta::S1B_A1B,
-                    Type::Placeholder(IdentifierSymbol {
+                    Type::Error(IdentifierSymbol {
                         span: Span::default(),
                         value: ident.value.intern(&mut context.pool),
                     }),
