@@ -1,4 +1,3 @@
-mod attributes;
 mod template;
 mod utils;
 
@@ -15,10 +14,7 @@ use petgraph::{
 };
 use semver::Version;
 
-use self::{
-    attributes::{Attributes, resolve_attribute_list},
-    template::{message_header, stream_message_fields},
-};
+use self::template::{message_header, stream_message_fields};
 use crate::{
     Diagnostics,
     ast::{
@@ -403,7 +399,7 @@ fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
         };
 
         let ident = resolve_ident(context, ident);
-        let attributes = resolve_attribute_list(context, &root.attributes);
+        //let attributes = resolve_attribute_list(context, &root.attributes);
         //TODO: attributes support
         let symbol = EnumSymbol {
             full_span: root.full_span,
@@ -412,7 +408,7 @@ fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
             ident,
             repr,
             variants: resolve_variants(context, &root.variants, repr),
-            builtin: attributes.builtin,
+            builtin: false, //builtin: attributes.builtin,
         };
 
         let ty = repr.as_numberic_symbol();
@@ -598,15 +594,16 @@ fn resolve_fields(
 }
 
 fn collect_struct_metadata(
-    context: &mut Context,
+    _context: &mut Context,
     heap_ref: bool,
-    attributes: &[AttributeListNode],
+    _attributes: &[AttributeListNode],
 ) -> StructMetadata {
     let mut metadata = StructMetadata::default();
-    let attributes = resolve_attribute_list(context, attributes);
+    //let attributes = resolve_attribute_list(context, attributes);
 
     metadata.heap_ref = heap_ref;
-    metadata.builtin = attributes.builtin;
+    metadata.builtin = false;
+    //metadata.builtin = attributes.builtin;
 
     metadata
 }
@@ -752,13 +749,13 @@ fn calculate_layout_range(fields: &[FieldSymbol]) -> SerializationLayout {
 fn collect_stream_metadata(
     context: &mut Context,
     fields: &[FieldSymbol],
-    attributes: &Attributes,
+    //_attributes: &Attributes,
 ) -> StreamMetadata {
     let mut metadata = StreamMetadata::default();
 
-    if attributes.builtin {
-        todo!("unsupported attribute");
-    }
+    //if attributes.builtin {
+    //    todo!("unsupported attribute");
+    //}
 
     for s in fields {
         match s.kind {
@@ -800,11 +797,11 @@ fn create_stream_view(context: &mut Context, node: &MessageNode, ident: &str) ->
 
 fn resolve_message(context: &mut Context, node: &MessageNode) {
     let ident = get_ident_or!(&node.ident, context, return);
-    let attributes = resolve_attribute_list(context, &node.attributes);
+    //let attributes = resolve_attribute_list(context, &node.attributes);
     let header = message_header(context);
     let list = resolve_fields(Some(32), context, &header, &node.fields);
     let meta = get_meta(Some(MESSAGE_SIZE as u8), &list.inner).expect("unreachable!");
-    let api = attributes.get_api_status(context);
+    //let api = attributes.get_api_status(context);
 
     let direction = match node.kind {
         MessageNodeType::Out => Direction::Outgoing,
@@ -820,7 +817,7 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
         let list = resolve_fields(None, context, &[], &node.fields);
         let content = create_original_fields(&list.inner);
         let layout = calculate_layout_range(&list.inner);
-        let metadata = collect_stream_metadata(context, &list.inner, &attributes);
+        let metadata = collect_stream_metadata(context, &list.inner /* , &attributes*/);
         (
             MessageSymbolType::Stream {
                 serialization_layout: layout,
@@ -877,7 +874,7 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
         fields,
         direction,
         kind: 0,
-        api,
+        api: ApiStatus::Stable,
         message_type,
     });
 }

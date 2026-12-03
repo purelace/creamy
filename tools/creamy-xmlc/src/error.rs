@@ -220,21 +220,6 @@ pub enum SemanticError {
     #[error("The name `{name}` is defined multiple times")]
     NameDefinedMultipleTimes { name: String, span: SourceSpan },
 
-    #[error("Duplicate `[{name}]` attribute")]
-    #[diagnostic(help(
-        "the `[{name}]` attribute cannot be applied multiple times to the same item"
-    ))]
-    DuplicateAttributeError {
-        name: &'static str,
-        #[label("Here")]
-        span: SourceSpan,
-    },
-    #[error("conflicting attributes `[{a}]` and `[{b}]`")]
-    #[diagnostic(help(
-        "`[{a}]` and `[{b}]` are mutually exclusive. Remove one of the conflicting attributes"
-    ))]
-    ConflictingAttributes { a: &'static str, b: &'static str },
-
     #[error("unknown attribute `{name}`")]
     UnknownAttribute {
         name: String,

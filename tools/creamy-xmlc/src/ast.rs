@@ -150,21 +150,14 @@ pub struct DirectiveNode<'src> {
     pub value: DefineValueNode<'src>,
 }
 
+#[allow(unused)]
 #[derive(Debug)]
 pub enum AttributeParameterValueNode<'src> {
     Number(NumberNode<'src>),
     String(StringNode<'src>),
 }
 
-impl AttributeParameterValueNode<'_> {
-    pub const fn span(&self) -> Span {
-        match self {
-            AttributeParameterValueNode::Number(n) => n.span,
-            AttributeParameterValueNode::String(n) => n.span,
-        }
-    }
-}
-
+#[allow(unused)]
 #[derive(Debug)]
 pub struct NamedAttributeParameterNode<'src> {
     pub span: Span,
@@ -172,12 +165,14 @@ pub struct NamedAttributeParameterNode<'src> {
     pub value: AttributeParameterValueNode<'src>,
 }
 
+#[allow(unused)]
 #[derive(Debug)]
 pub enum AttributeParameterListNode<'src> {
     Unnamed(AttributeParameterValueNode<'src>),
     Named(Vec<NamedAttributeParameterNode<'src>>),
 }
 
+#[allow(unused)]
 #[derive(Debug)]
 pub struct AttributeNode<'src> {
     pub span: Span,
@@ -443,11 +438,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
                     }
                 }
 
-                // attribute
-                Token::LBracket(_) => {
-                    attributes.push(self.parse_attribute_node(diag));
-                }
-
                 Token::Unknown(_) => todo!(),
                 u => {
                     //diag.report_err(SyntaxError::UnexpectedToken {
@@ -519,14 +509,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
         }
     }
 
-    fn consume_rparen(&mut self, diag: &mut Diagnostics) {
-        match self.tokenizer.next() {
-            Some(Token::RParen(_)) => {}
-            Some(other) => todo!(),
-            None => todo!("end of file"),
-        }
-    }
-
     fn consume_equals(&mut self, diag: &mut Diagnostics) -> Result<(), Token> {
         // FIXME: basically, it's the current span, not the previous one
         let previous = self.tokenizer.previous_span;
@@ -559,141 +541,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
             }
             None => todo!("end of file"),
         }
-    }
-
-    fn consume_named_parameter_node(
-        &mut self,
-        ident_span: Span,
-        diag: &mut Diagnostics,
-    ) -> NamedAttributeParameterNode<'src> {
-        let ident = IdentifierNode {
-            value: self.slice_for(ident_span),
-            span: ident_span,
-        };
-
-        //TODO: fix
-        self.consume_equals(diag);
-
-        match self.tokenizer.next() {
-            Some(Token::Number(span)) => NamedAttributeParameterNode {
-                span: Span::extend(ident.span, span),
-                ident,
-                value: AttributeParameterValueNode::Number(NumberNode {
-                    value: self.slice_for(span),
-                    span,
-                }),
-            },
-            Some(Token::String(span)) => NamedAttributeParameterNode {
-                span: Span::extend(ident.span, span),
-                ident,
-                value: AttributeParameterValueNode::String(StringNode {
-                    value: self.slice_for(span),
-                    span,
-                }),
-            },
-            Some(other) => todo!(),
-            None => todo!("end of file"),
-        }
-    }
-
-    fn consume_attribute_parameter_list_node(
-        &mut self,
-        diag: &mut Diagnostics,
-    ) -> AttributeParameterListNode<'src> {
-        match self.tokenizer.next() {
-            Some(Token::RParen(_)) => AttributeParameterListNode::Named(Vec::new()),
-            Some(Token::Number(span)) => {
-                self.consume_rparen(diag);
-                AttributeParameterListNode::Unnamed(AttributeParameterValueNode::Number(
-                    NumberNode {
-                        value: self.slice_for(span),
-                        span,
-                    },
-                ))
-            }
-            Some(Token::String(span)) => {
-                self.consume_rparen(diag);
-                AttributeParameterListNode::Unnamed(AttributeParameterValueNode::String(
-                    StringNode {
-                        value: self.slice_for(span),
-                        span,
-                    },
-                ))
-            }
-            Some(Token::Ident(span)) => {
-                let mut inner = vec![self.consume_named_parameter_node(span, diag)];
-                loop {
-                    match self.tokenizer.next() {
-                        Some(Token::Ident(span)) => {
-                            inner.push(self.consume_named_parameter_node(span, diag));
-                            match self.tokenizer.next() {
-                                Some(Token::RParen(_)) => {
-                                    return AttributeParameterListNode::Named(inner);
-                                }
-                                Some(Token::Comma(_)) => {}
-                                Some(other) => todo!("other: {other:#?}"),
-                                None => todo!("end of file"),
-                            }
-                        }
-                        Some(Token::RParen(_)) => return AttributeParameterListNode::Named(inner),
-                        Some(Token::Comma(_)) => {
-                            /* TODO: этого тут не должно быть */
-                        }
-                        Some(other) => todo!("other: {other:#?}"),
-                        None => todo!("end of file"),
-                    }
-                }
-            }
-            Some(other) => todo!(),
-            None => todo!("end of file"),
-        }
-    }
-
-    fn parse_attribute_node(&mut self, diag: &mut Diagnostics) -> AttributeListNode<'src> {
-        let mut list = AttributeListNode::default();
-
-        loop {
-            let ident = match self.tokenizer.next() {
-                Some(Token::RBracket(_)) => break,
-                Some(Token::Ident(span)) => IdentifierNode {
-                    value: self.slice_for(span),
-                    span,
-                },
-                Some(Token::Comma(_)) => continue,
-                Some(other) => todo!("other: {other:#?}"),
-                None => todo!("end of file"),
-            };
-
-            match self.tokenizer.next() {
-                Some(Token::Comma(_)) => {
-                    list.inner.push(AttributeNode {
-                        span: ident.span,
-                        ident,
-                        parameters: None,
-                    });
-                }
-                Some(Token::RBracket(_)) => {
-                    list.inner.push(AttributeNode {
-                        span: ident.span,
-                        ident,
-                        parameters: None,
-                    });
-                    break;
-                }
-                Some(Token::LParen(_)) => {
-                    let parameters = self.consume_attribute_parameter_list_node(diag);
-                    list.inner.push(AttributeNode {
-                        span: ident.span,
-                        ident,
-                        parameters: Some(parameters),
-                    });
-                }
-                Some(other) => todo!("other: {other:#?}"),
-                None => todo!("end of file"),
-            }
-        }
-
-        list
     }
 
     try_consume_delimiter!(try_consume_lbracket, LBracket, '[');
