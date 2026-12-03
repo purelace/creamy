@@ -438,13 +438,11 @@ impl<'src> SyntaxTreeBuilder<'src> {
                     }
                 }
 
-                Token::Unknown(_) => todo!(),
                 u => {
-                    //diag.report_err(SyntaxError::UnexpectedToken {
-                    //    expected: "keyword, documentation or attribute",
-                    //    span: u.span().into(),
-                    //});
-                    todo!("unexpected token: {u:#?}")
+                    diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                        expected: "type or documentation",
+                        span: u.span().into(),
+                    });
                 }
             }
         }
