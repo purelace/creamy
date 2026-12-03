@@ -24,6 +24,24 @@ pub struct Package {
 }
 
 impl Package {
+    pub fn new(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        version: Version,
+        description: impl Into<String>,
+        repository: impl Into<String>,
+        authors: Vec<String>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            version,
+            description: description.into(),
+            repository: repository.into(),
+            authors,
+        }
+    }
+
     #[must_use]
     pub const fn id(&self) -> &str {
         self.id.as_str()
