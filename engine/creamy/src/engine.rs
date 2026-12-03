@@ -10,6 +10,7 @@ use creamy_engine_core::{
             buffer::{IncBuf, OutBuf},
         },
     },
+    manifest::Package,
     scanner::ApiScanner,
 };
 use creamy_sdk::{ProtocolId, state::PluginState};
@@ -207,30 +208,30 @@ impl<R: Runtime<MM>, H: HostSubscriber, const MM: usize, const MG: usize, const 
         }
     }
 
-    /*
-        fn create_custom_validation_context(
-            &mut self,
-            metadata: Metadata,
-            custom: impl Fn(IncBuf<MM>, OutBuf<MM>) -> PluginState<H>,
-        ) -> Result<Option<ValidationContext>, Error> {
-            let package = match PluginPackage::from_metadata(metadata) {
-                Ok(v) => v,
-                Err(e) => {
-                    self.errors.push(e);
-                    return Ok(None);
-                }
-            };
+    fn create_host_validation_context(
+        &mut self,
+        manifest: Package,
+        custom: impl Fn(IncBuf<MM>, OutBuf<MM>) -> PluginState<H>,
+    ) -> Result<Option<ValidationContext>, Error> {
+        let mut api = None;
 
-            let name = package.manifest.name().to_smolstr();
+        let id = self.bus.add_subscriber(|inc, out| {
+            let mut custom = custom(inc, out);
+            let mutable_custom: &mut H = &mut custom;
 
-            let id = self.bus.add_subscriber(|inc, out| Plugin {
-                manifest: package.manifest,
-                kind: SubscriberType::Custom(custom(inc, out)),
-            })?;
+            api = Some(Api::scan(mutable_custom));
+            Plugin {
+                manifest: Some(manifest),
+                kind: SubscriberType::Custom(custom),
+            }
+        })?;
 
-            Ok(Some(ValidationContext { id, name }))
-        }
-    */
+        Ok(Some(ValidationContext {
+            id,
+            api: api.expect("unreachable!"),
+        }))
+    }
+
     fn create_validation_context(
         &mut self,
         mut module: R::Module,
@@ -446,28 +447,14 @@ impl<R: Runtime<MM>, H: HostSubscriber, const MM: usize, const MG: usize, const 
         }
     }
 
-    /*
-    pub fn register_custom_plugin(
+    pub fn register_host_plugin(
         &mut self,
-        mut package: &[u8],
+        manifest: Package,
         custom: impl Fn(IncBuf<MM>, OutBuf<MM>) -> PluginState<H>,
     ) -> Option<SubscriberId> {
-        let package = match BinaryPlugin::read_ne(&mut package) {
-            Ok(v) => v,
-            Err(e) => {
-                self.errors.push(PluginError::Binary(e));
-                return None;
-            }
-        };
-
-        let metadata = Metadata {
-            version: package.version,
-            manifest: package.manifest,
-        };
-
-        let context = self.create_custom_validation_context(metadata, custom);
+        let context = self.create_host_validation_context(manifest, custom);
         self.handle_ready_plugin(context)
-    }*/
+    }
 
     fn load_plugins(&mut self) {
         match self.runtime.pop_ready_plugin() {
