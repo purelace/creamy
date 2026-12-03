@@ -922,45 +922,49 @@ fn resolve_directive_list(context: &mut Context, nodes: &[DirectiveNode]) -> Dir
         let ident = get_ident_or!(&root.ident, context, continue);
         match ident.value {
             "name" if name.is_none() => match &root.value {
-                DefineValueNode::String(n) => {
+                Parsed::Ok(DefineValueNode::String(n)) => {
                     name = Some(n.value.to_string());
                 }
-                DefineValueNode::Number(_) => {
+                Parsed::Ok(DefineValueNode::Number(_)) => {
                     todo!("unexpected expression")
                 }
+                Parsed::Broken(_) => todo!(),
             },
             "name" if name.is_some() => {
                 todo!("attribute defined multiple times");
             }
             "version" if version.is_none() => match &root.value {
-                DefineValueNode::String(n) => {
+                Parsed::Ok(DefineValueNode::String(n)) => {
                     version = Some(parse_version(&mut context.diag, n.value, n.span));
                 }
-                DefineValueNode::Number(_) => {
+                Parsed::Ok(DefineValueNode::Number(_)) => {
                     todo!("unexpected expression")
                 }
+                Parsed::Broken(_) => todo!(),
             },
             "version" if version.is_some() => {
                 todo!("attribute defined multiple times");
             }
             "access" if access.is_none() => match &root.value {
-                DefineValueNode::String(n) => {
+                Parsed::Ok(DefineValueNode::String(n)) => {
                     access = Some(Access::from_str(n.value).unwrap());
                 }
-                DefineValueNode::Number(_) => {
+                Parsed::Ok(DefineValueNode::Number(_)) => {
                     todo!("unexpected expression")
                 }
+                Parsed::Broken(_) => todo!(),
             },
             "access" if access.is_some() => {
                 todo!("attribute defined multiple times");
             }
             "schema" if schema.is_none() => match &root.value {
-                DefineValueNode::String(_) => {
+                Parsed::Ok(DefineValueNode::String(_)) => {
                     todo!("unexpected expression")
                 }
-                DefineValueNode::Number(n) => {
+                Parsed::Ok(DefineValueNode::Number(n)) => {
                     schema = Some(n.value.parse::<u32>().unwrap());
                 }
+                Parsed::Broken(_) => todo!(),
             },
             "schema" if schema.is_some() => {
                 todo!("attribute defined multiple times");

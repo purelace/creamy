@@ -147,7 +147,7 @@ impl Node for DefineValueNode<'_> {
 #[derive(Debug)]
 pub struct DirectiveNode<'src> {
     pub ident: Parsed<IdentifierNode<'src>>,
-    pub value: DefineValueNode<'src>,
+    pub value: Parsed<DefineValueNode<'src>>,
 }
 
 #[allow(unused)]
@@ -381,9 +381,9 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
         while let Some(token) = self.tokenizer.next() {
             match token {
-                // define
+                // directive
                 Token::Hash(_) => {
-                    tree.directives.push(self.parse_directive_node(diag));
+                    tree.directives.push(self.parse_directive_node());
                 }
 
                 // keyword
@@ -483,27 +483,25 @@ impl<'src> SyntaxTreeBuilder<'src> {
         }
     }
 
-    fn consume_define_value_node(&mut self, diag: &mut Diagnostics) -> DefineValueNode<'src> {
+    fn consume_define_value_node(&mut self) -> Parsed<DefineValueNode<'src>> {
         match self.tokenizer.next() {
-            Some(Token::String(span)) => DefineValueNode::String(StringNode {
+            Some(Token::String(span)) => Parsed::Ok(DefineValueNode::String(StringNode {
                 value: self.slice_for(span),
                 span,
-            }),
-            Some(Token::Number(span)) => DefineValueNode::Number(NumberNode {
+            })),
+            Some(Token::Number(span)) => Parsed::Ok(DefineValueNode::Number(NumberNode {
                 value: self.slice_for(span),
                 span,
-            }),
-            Some(other) => {
-                todo!("report an unexpected token error and return broken node");
-            }
+            })),
+            Some(other) => Parsed::Broken(other.span()),
             None => todo!("end of file"),
         }
     }
 
-    fn parse_directive_node(&mut self, diag: &mut Diagnostics) -> DirectiveNode<'src> {
+    fn parse_directive_node(&mut self) -> DirectiveNode<'src> {
         DirectiveNode {
             ident: self.consume_ident_or_skip_until(any!(String, Number)),
-            value: self.consume_define_value_node(diag),
+            value: self.consume_define_value_node(),
         }
     }
 
