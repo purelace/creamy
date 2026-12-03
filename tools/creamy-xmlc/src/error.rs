@@ -172,16 +172,7 @@ pub enum SemanticError {
         span: SourceSpan,
     },
 
-    #[error("[P201] Target align '{actual}' is not power of 2")]
-    #[diagnostic(code(semantic::align_is_not_power_of_two))]
-    AlignIsNotPowerOfTwo { actual: u64 },
-
-    #[error("[P202] Target align cannot be '{actual}'. Probably, this is a bug.")]
-    #[diagnostic(code(semantic::forbidden_align))]
-    #[diagnostic(help("allowed align: [1, 2, 4, 8, 16]"))]
-    ForbiddenAlign { actual: u64 },
-
-    #[error("[P204] Invalid enum underlying type")]
+    #[error("invalid enum underlying type")]
     #[diagnostic(code(semantic::invalid_enum_underlying_type))]
     #[diagnostic(help("supported types: u8, u16, u32, u64, i8, i16, i32, i64"))]
     InvalidEnumUnderlyingType {
@@ -189,7 +180,7 @@ pub enum SemanticError {
         span: SourceSpan,
     },
 
-    #[error("[P207] Enum variant value out of range: {value}")]
+    #[error("enum variant value out of range: {value}")]
     #[diagnostic(code(semantic::enum_variant_value_out_of_range))]
     #[diagnostic(help("allowed range ({min}..={max})"))]
     EnumVariantValueOutOfRange {
@@ -208,20 +199,24 @@ pub enum SemanticError {
         span: SourceSpan,
     },
 
-    #[error("[P209] {0}: Self reference is not allowed.")]
-    SelfReference(String),
+    //#[error("[P209] {0}: Self reference is not allowed.")]
+    //SelfReference(String),
 
-    #[error("[P210] {0}: Message reference is not allowed.")]
-    MessageReference(String),
+    //#[error("[P210] {0}: Message reference is not allowed.")]
+    //MessageReference(String),
 
     // --- Protocol Limits ---
-    #[error("[P211] Too many messages in protocol")]
+    #[error("too many messages in protocol")]
     #[diagnostic(code(ast::too_many_messages))]
     #[diagnostic(help("max 256"))]
     TooManyMessages,
 
-    #[error("The name `{name}` is defined multiple times")]
-    NameDefinedMultipleTimes { name: String, span: SourceSpan },
+    #[error("item with name `{name}` already exist")]
+    NameDefinedMultipleTimes {
+        name: String,
+        #[label("Here")]
+        span: SourceSpan,
+    },
 
     #[error("unknown attribute `{name}`")]
     UnknownAttribute {
