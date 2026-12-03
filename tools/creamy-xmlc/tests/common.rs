@@ -33,8 +33,8 @@ pub fn zeroize_span(err: &mut ProtocolError) {
             | SyntaxError::UnexpectedTokenWithList { span, .. }
             | SyntaxError::UnexpectedTrailingTokens { span }
             | SyntaxError::MissingDelimiter { span, .. }
+            | SyntaxError::UnexpectedEOF { span }
             | SyntaxError::NotANumber { span } => *span = zero_span(),
-            SyntaxError::UnexpectedEOF => (),
         },
         ProtocolError::SemanticError(e) => match e {
             SemanticError::InvalidEnumUnderlyingType { span }

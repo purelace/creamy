@@ -1,3 +1,5 @@
+//#![deny(clippy::todo)]
+
 use std::iter::Peekable;
 
 use crate::{
@@ -42,7 +44,7 @@ macro_rules! try_consume_delimiter_with {
                     });
                     span
                 }
-                None => todo!("end of file"),
+                None => self.eof_span(),
             }
         }
     };
@@ -64,7 +66,7 @@ macro_rules! try_consume_delimiter {
                     });
                     span
                 }
-                None => todo!("end of file"),
+                None => self.eof_span(),
             }
         }
     };
@@ -450,6 +452,25 @@ impl<'src> SyntaxTreeBuilder<'src> {
         tree
     }
 
+    const fn eof_span(&self) -> Span {
+        let offset = self.tokenizer.previous_span.offset();
+        Span::new(offset, 1)
+    }
+
+    const fn eof_token<T: Node>(&self) -> Parsed<T> {
+        Parsed::Broken(self.eof_span())
+    }
+
+    fn report_eof(&mut self, diag: &mut Diagnostics) {
+        if self.eof_reported {
+            return;
+        }
+        self.eof_reported = true;
+        diag.report_err::<()>(SyntaxError::UnexpectedEOF {
+            span: self.eof_span().into(),
+        });
+    }
+
     fn slice_for(&self, span: Span) -> &'src str {
         &self.source[span.as_range()]
     }
@@ -468,7 +489,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
                 span,
             }),
             Some(other) => self.fallback(&other, slice),
-            None => todo!("end of file"),
+            None => self.eof_token(),
         }
     }
 
@@ -479,7 +500,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
                 span,
             }),
             Some(other) => self.fallback(&other, slice),
-            None => todo!("end of file"),
+            None => self.eof_token(),
         }
     }
 
@@ -494,7 +515,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
                 span,
             })),
             Some(other) => Parsed::Broken(other.span()),
-            None => todo!("end of file"),
+            None => self.eof_token(),
         }
     }
 
@@ -509,7 +530,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         // FIXME: basically, it's the current span, not the previous one
         let previous = self.tokenizer.previous_span;
         match self.tokenizer.next() {
-            Some(Token::Equals(_)) => Ok(()),
+            Some(Token::Equals(_)) | None => Ok(()),
             Some(other) => {
                 let offset = previous.offset() + previous.length();
                 diag.report_err::<()>(SyntaxError::UnexpectedToken {
@@ -518,7 +539,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
                 });
                 Err(other)
             }
-            None => todo!("end of file"),
         }
     }
 
@@ -526,7 +546,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         // FIXME: basically, it's the current span, not the previous one
         let previous = self.tokenizer.previous_span;
         match self.tokenizer.next() {
-            Some(Token::Semicolon(_)) => Ok(()),
+            Some(Token::Semicolon(_)) | None => Ok(()),
             Some(other) => {
                 let offset = previous.offset() + previous.length();
                 diag.report_err::<()>(SyntaxError::UnexpectedToken {
@@ -535,7 +555,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
                 });
                 Err(other)
             }
-            None => todo!("end of file"),
         }
     }
 
@@ -576,7 +595,10 @@ impl<'src> SyntaxTreeBuilder<'src> {
                         },
                     });
                 }
-                None => todo!("eof error"),
+                None => {
+                    self.report_eof(diag);
+                    break;
+                }
             }
         }
 
@@ -678,7 +700,10 @@ impl<'src> SyntaxTreeBuilder<'src> {
                         },
                     });
                 }
-                None => todo!("end of file"),
+                None => {
+                    self.report_eof(diag);
+                    break;
+                }
             }
         }
         inner
@@ -779,7 +804,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
                     Parsed::Broken(span)
                 }
             },
-            None => todo!("end of file"),
+            None => self.eof_token(),
         }
     }
 
@@ -822,7 +847,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
                     _ => self.consume_type_ref_or_skip_until(diag, any!(Comma, RBrace)),
                 }
             }
-            None => todo!("end of file"),
+            None => self.eof_token(),
         };
 
         FieldNode {
@@ -874,12 +899,18 @@ impl<'src> SyntaxTreeBuilder<'src> {
                         match self.tokenizer.next() {
                             Some(Token::Comma(_)) => {}
                             Some(Token::RBrace(_)) => break,
-                            None => todo!("end of file"),
+                            None => {
+                                self.report_eof(diag);
+                                break;
+                            }
                             _ => unreachable!(),
                         }
                     }
                 }
-                None => todo!("end of file"),
+                None => {
+                    self.report_eof(diag);
+                    break;
+                }
             }
         }
 
@@ -924,12 +955,18 @@ impl<'src> SyntaxTreeBuilder<'src> {
                 match self.tokenizer.next() {
                     Some(Token::RAngle(_)) => Some(self.consume_ident_or_skip_until(any!(LBrace))),
                     Some(other) => todo!("other: {other:#?}"),
-                    None => todo!("end of file"),
+                    None => {
+                        self.report_eof(diag);
+                        None
+                    }
                 }
             }
             Some(Token::LBrace(_)) => None,
             Some(other) => todo!("other: {other:#?}"),
-            None => todo!("end of file"),
+            None => {
+                self.report_eof(diag);
+                None
+            }
         };
         let lbrace_span = self.try_consume_lbrace(diag);
         let fields = self.consume_field_list(diag);

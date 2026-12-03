@@ -78,8 +78,11 @@ pub enum SyntaxError {
         span: SourceSpan,
     },
 
-    #[error("Syntax Error: expected an item")]
-    UnexpectedEOF,
+    #[error("expected an item")]
+    UnexpectedEOF {
+        #[label("Here")]
+        span: SourceSpan,
+    },
 
     #[error("Syntax Error: unknown keyword '{actual}'")]
     UnknownKeyword {
