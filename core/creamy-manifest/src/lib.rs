@@ -68,20 +68,6 @@ impl Package {
     }
 }
 
-//TODO: remove
-impl Default for Package {
-    fn default() -> Self {
-        Self {
-            id: String::default(),
-            name: String::default(),
-            version: Version::new(1, 0, 0),
-            description: String::default(),
-            repository: String::default(),
-            authors: Vec::default(),
-        }
-    }
-}
-
 #[derive(BinRead, BinWrite, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RequestedProtocol {
     version: Version,
