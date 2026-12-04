@@ -152,6 +152,30 @@ impl<T> Array<T> {
         let len = this.capacity as usize;
         unsafe { Vec::from_raw_parts(this.ptr.as_ptr(), len, len) }
     }
+
+    fn into_maybe_uninit(self) -> Array<MaybeUninit<T>> {
+        let this = ManuallyDrop::new(self);
+        Array {
+            ptr: this.ptr.cast(),
+            capacity: this.capacity,
+            _padding: Default::default(),
+        }
+    }
+
+    #[cfg_attr(coverage_nightly, coverage(off))]
+    pub fn iter(&self) -> core::slice::Iter<'_, T> {
+        self.into_iter()
+    }
+
+    /// # Errors
+    ///
+    /// This function will return an error if:
+    /// - `len > u32::MAX`
+    /// - `size_of::<T>() * len > u32::MAX`
+    #[cfg_attr(coverage_nightly, coverage(off))]
+    pub fn try_from_iter<I: IntoIterator<Item = T>>(iter: I) -> Result<Self, ArrayError> {
+        Self::try_from(iter.into_iter().collect::<Vec<_>>())
+    }
 }
 
 impl<T> Index<u32> for Array<T> {
@@ -283,6 +307,52 @@ impl<T> TryFrom<Vec<T>> for Array<T> {
 impl<T> From<Array<T>> for Vec<T> {
     fn from(array: Array<T>) -> Self {
         array.into_vec()
+    }
+}
+
+pub struct ArrayIter<T> {
+    array: Array<MaybeUninit<T>>,
+    index: u32,
+}
+
+impl<T> ArrayIter<T> {
+    fn new(array: Array<T>) -> Self {
+        Self {
+            array: array.into_maybe_uninit(),
+            index: 0,
+        }
+    }
+}
+
+impl<T> Iterator for ArrayIter<T> {
+    type Item = T;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.index >= self.array.capacity() {
+            return None;
+        }
+        let item = core::mem::replace(&mut self.array[self.index], MaybeUninit::uninit());
+        self.index += 1;
+        Some(unsafe { item.assume_init() })
+    }
+}
+
+#[cfg_attr(coverage_nightly, coverage(off))]
+impl<'a, T> IntoIterator for &'a Array<T> {
+    type Item = &'a T;
+    type IntoIter = core::slice::Iter<'a, T>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.as_slice().iter()
+    }
+}
+
+impl<T> IntoIterator for Array<T> {
+    type Item = T;
+    type IntoIter = ArrayIter<T>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        ArrayIter::new(self)
     }
 }
 
@@ -439,5 +509,36 @@ mod tests {
                 actual: u32::MAX as usize + size_of::<[u8; 1024]>() + 1
             }
         );
+    }
+
+    #[test]
+    fn array_iter_basic() {
+        let array: Array<u32> = Array::new(3);
+        let mut iter = array.into_iter();
+        assert_eq!(iter.next(), Some(0));
+        assert_eq!(iter.next(), Some(0));
+        assert_eq!(iter.next(), Some(0));
+        assert_eq!(iter.next(), None);
+    }
+
+    #[test]
+    fn array_iter_multiple() {
+        let mut array: Array<u32> = Array::new(3);
+        array[0] = 10;
+        array[1] = 20;
+        array[2] = 30;
+
+        let mut iter = array.into_iter();
+        assert_eq!(iter.next(), Some(10));
+        assert_eq!(iter.next(), Some(20));
+        assert_eq!(iter.next(), Some(30));
+        assert_eq!(iter.next(), None);
+    }
+
+    #[test]
+    fn array_iter_empty() {
+        let array: Array<u32> = Array::new(0);
+        let mut iter = array.into_iter();
+        assert_eq!(iter.next(), None);
     }
 }
