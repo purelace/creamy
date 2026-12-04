@@ -13,7 +13,13 @@ where
 {
     let name = symbol.name;
     let docs = generate_docs(symbol.docs);
-    let derives = generate_derive(args, &[]);
+    let derives = generate_derive(
+        args,
+        &[
+            args.binary_write_derive_path(),
+            args.binary_read_derive_path(),
+        ],
+    );
     let fields = symbol
         .fields
         .clone()
