@@ -28,7 +28,11 @@ where
     let fields = symbol
         .fields
         .clone()
-        .map(|f| {
+        .filter_map(|f| {
+            if f.metadata.padding {
+                return None;
+            }
+
             let name = &f.name;
             let kind = match f.kind {
                 EnrichedFieldType::Type { name } => {
@@ -43,6 +47,7 @@ where
                     path
                 }
                 EnrichedFieldType::HeapArray { kind } => {
+                    size.push(String::from("Some(size_of::<u32>())"));
                     size.push(format!(
                         "self.{}.size_in_bytes().map(|v| v as usize)",
                         f.name
@@ -52,7 +57,7 @@ where
                 EnrichedFieldType::Special(_) => unreachable!(),
             };
 
-            field_entry(name, &kind, f.metadata.padding, &f.docs)
+            Some(field_entry(name, &kind, f.metadata.padding, &f.docs))
         })
         .collect::<Vec<_>>();
 
