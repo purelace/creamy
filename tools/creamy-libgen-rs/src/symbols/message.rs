@@ -189,6 +189,13 @@ where
             Some(quote!($name: self.$name,))
         })
         .collect::<Vec<_>>();
+    let is_zero_sized = symbol
+        .fields
+        .clone()
+        .skip(4)
+        .filter(|f| !f.metadata.padding)
+        .count()
+        == 0;
 
     let typed_message_impl = generate_typed_message_trait_impl(args, name);
     let message_impl = generate_message_trait_impl(
@@ -231,9 +238,13 @@ where
 
         $docs
         $derive
-        pub struct $name {
-            $user_fields
-        }
+        $(if is_zero_sized {
+            pub struct $name;
+        } else {
+            pub struct $name {
+                $user_fields
+            }
+        })
 
         impl $name {
             #[doc(hidden)]
