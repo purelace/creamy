@@ -18,6 +18,8 @@ pub struct Panic;
 impl private::Sealed for Panic {}
 impl OverflowHandler for Panic {
     fn flush(&mut self, _: &mut DynOutBuf) {}
+    #[cold]
+    #[inline(never)]
     fn handle(&mut self, _: UntypedMessage) {
         panic!("outgoing buffer overflow");
     }
