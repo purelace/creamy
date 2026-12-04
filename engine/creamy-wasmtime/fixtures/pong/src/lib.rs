@@ -1,6 +1,9 @@
 #![no_std]
 
-use creamy_sdk::api::{Panic, Plugin};
+use creamy_sdk::{
+    api::{Panic, Plugin},
+    message::Metadata,
+};
 use creamy_sdk_wasm::declare_plugin;
 
 use self::generated::{
@@ -15,6 +18,7 @@ type Sender = creamy_sdk::Sender<Panic>;
 
 struct PongPlugin {
     sender: Sender,
+    metadata: Metadata,
 }
 
 impl Plugin for PongPlugin {
@@ -23,7 +27,10 @@ impl Plugin for PongPlugin {
     type OnOverflow = Panic;
 
     fn init(sender: Sender, _: Self::CustomData) -> Option<Self> {
-        Some(Self { sender })
+        Some(Self {
+            sender,
+            metadata: Metadata::DEFAULT,
+        })
     }
 
     fn sender(&mut self) -> &mut Sender {
@@ -32,23 +39,25 @@ impl Plugin for PongPlugin {
 }
 
 impl MessageHandler for PongPlugin {
+    fn store_metadata(&mut self, metadata: Metadata) {
+        self.metadata = metadata;
+    }
+
     fn handle_ping(&mut self, message: Ping) {
-        assert!(
-            self.sender.send_to(
-                &Pong::PREPARED
-                    .with_dst(message.src)
-                    .with_serial(message.serial),
-            )
+        self.sender.send_to(
+            Pong {
+                serial: message.serial,
+            },
+            &[self.metadata.src],
         );
     }
 
     fn handle_pong(&mut self, message: Pong) {
-        assert!(
-            self.sender.send_to(
-                &Ping::PREPARED
-                    .with_dst(message.src)
-                    .with_serial(message.serial),
-            )
+        self.sender.send_to(
+            Ping {
+                serial: message.serial,
+            },
+            &[self.metadata.src],
         );
     }
 }

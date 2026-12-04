@@ -99,6 +99,8 @@ where
     let reader = args.binary_read_derive_path();
     let writer = args.binary_write_derive_path();
     let size = build_sum(size);
+    let stream = args.stream_impl_path();
+    let message_trait = args.message_trait_path();
     quote! {
         $docs
         #[derive($reader, $writer)]
@@ -117,10 +119,13 @@ where
             }
         }
 
-        impl $stream_message_trait for $name {
+        impl $message_trait for $name {
             const PROTOCOL: $protocol_id = $protocol_id::new_u8($protocol).unwrap();
             const KIND: u8 = $kind;
+            type Type = $stream;
+        }
 
+        impl $stream_message_trait for $name {
             fn size_in_bytes(&self) -> Option<u32> {
                 $size
             }

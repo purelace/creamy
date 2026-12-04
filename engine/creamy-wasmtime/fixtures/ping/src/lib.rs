@@ -5,6 +5,7 @@ include!(concat!(env!("OUT_DIR"), "/ping.rs"));
 use creamy_sdk::{
     Sender,
     api::{Panic, Plugin},
+    message::Metadata,
 };
 use creamy_sdk_wasm::{declare_plugin, error, info, warn};
 
@@ -17,6 +18,7 @@ declare_plugin!(PingPlugin);
 
 struct PingPlugin {
     sender: Sender<Panic>,
+    metadata: Metadata,
 }
 
 impl Plugin for PingPlugin {
@@ -28,7 +30,10 @@ impl Plugin for PingPlugin {
         info!("Hello, World!");
         warn!("Дарова, заебал!");
         error!("Как дела?");
-        Some(Self { sender })
+        Some(Self {
+            sender,
+            metadata: Metadata::DEFAULT,
+        })
     }
 
     fn sender(&mut self) -> &mut Sender<Self::OnOverflow> {
@@ -41,23 +46,25 @@ impl Plugin for PingPlugin {
 }
 
 impl MessageHandler for PingPlugin {
+    fn store_metadata(&mut self, metadata: Metadata) {
+        self.metadata = metadata;
+    }
+
     fn handle_ping(&mut self, message: Ping) {
-        assert!(
-            self.sender.send_to(
-                &Pong::PREPARED
-                    .with_dst(message.src)
-                    .with_serial(message.serial),
-            )
+        self.sender.send_to(
+            Pong {
+                serial: message.serial,
+            },
+            &[self.metadata.src],
         );
     }
 
     fn handle_pong(&mut self, message: Pong) {
-        assert!(
-            self.sender.send_to(
-                &Ping::PREPARED
-                    .with_dst(message.src)
-                    .with_serial(message.serial),
-            )
+        self.sender.send_to(
+            Ping {
+                serial: message.serial,
+            },
+            &[self.metadata.src],
         );
     }
 }

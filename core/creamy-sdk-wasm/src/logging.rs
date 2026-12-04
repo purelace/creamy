@@ -24,7 +24,7 @@ pub fn send_log(string: Arguments, log_type: LogType) {
 
     match result {
         Ok(data) => {
-            stream.send(&Log::new(log_type, data));
+            stream.send(&Log::new(log_type, data)).unwrap();
         }
         Err(_) => todo!(),
     }

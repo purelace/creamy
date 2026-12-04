@@ -8,18 +8,17 @@ use alloc::vec::Vec;
 use core::fmt::Display;
 
 pub use array::Array;
-use cbus_core::{ProtocolId, SubscriberId};
+use cbus_core::ProtocolId;
 use creamy_binary::{BinaryReader, BinaryWriter};
 pub use pool::StreamPool;
 pub use reader::ReaderError;
 pub use writer::StreamWriter;
 
+use crate::message::Message;
+
 pub const MAX_STREAM_PAYLOAD: usize = 27;
 
-pub trait StreamMessage: BinaryWriter + BinaryReader {
-    const PROTOCOL: ProtocolId;
-    const KIND: u8;
-
+pub trait StreamMessage: Message + BinaryWriter + BinaryReader {
     /// Calculates the size of messsage in `bytes`.
     ///
     /// Returns `None` if `size > u32`
@@ -89,14 +88,6 @@ impl Display for StreamId {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "{}", self.value())
     }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct Header {
-    pub dst: SubscriberId,
-    pub protocol: ProtocolId,
-    pub src: SubscriberId,
-    pub kind: u8,
 }
 
 // TODO: compile time map

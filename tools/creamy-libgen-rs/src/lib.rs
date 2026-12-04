@@ -11,7 +11,6 @@ mod derive;
 mod dispatcher;
 pub mod script;
 mod symbols;
-mod utils;
 
 use std::{
     fmt::{Display, Write as FmtWrite},

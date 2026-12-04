@@ -18,6 +18,8 @@ where
     let mut fields = vec![];
     let mut fields_default = vec![];
 
+    let metadata = &args.message_metadata_path();
+
     for path in protocols {
         let postfix = &match &path {
             Path::Global { name } => name.to_snake_case(),
@@ -25,6 +27,7 @@ where
         };
 
         trait_functions.push(quote! {
+            fn store_metadata(&mut self, metadata: $metadata) {}
             fn on_$(postfix)_protocol_enabled(&mut self) {}
             fn on_$(postfix)_protocol_disabled(&mut self) {}
         });
@@ -48,7 +51,6 @@ where
             Path::Global { name } => name.to_snake_case(),
             Path::Absolute { components } => components.last().unwrap().to_snake_case(),
         };
-        let kind = &path_to_string(&path);
         let cast_message = args.cast_message_fn_path();
 
         if is_stream {
@@ -70,10 +72,8 @@ where
             let typed_pool = &format!("{pool}::<{path}>");
             fields_default.push(quote!(pool$index: $typed_pool::default(),));
 
-            let header = &args.stream_header_path();
-
             trait_functions.push(quote! {
-                fn handle_$postfix(&mut self, message: $(path), header: $header);
+                fn handle_$postfix(&mut self, message: $(path));
             });
 
             match_branches.push(quote! {
@@ -85,12 +85,13 @@ where
 
                     match result {
                         Ok(mut c) => {
-                            handler.handle_$postfix(c, $header {
+                            handler.store_metadata($metadata {
                                 dst: message.dst,
                                 protocol: message.protocol,
                                 src: message.src,
                                 kind: message.kind,
                             });
+                            handler.handle_$postfix(c);
                         },
                         Err(e) => {
                             handler.handle_reader_error(e);
@@ -101,13 +102,25 @@ where
 
             index += 1;
         } else {
+            let kind = &path_to_string(&path);
             trait_functions.push(quote! {
                 fn handle_$postfix(&mut self, message: $kind);
             });
 
+            let mut out = path.clone();
+            let Path::Absolute { components } = &mut out else {
+                unreachable!();
+            };
+
+            let s = components.last_mut().unwrap();
+            s.insert_str(0, "__Raw");
+            let out = path_to_string(&out);
+
             match_branches.push(quote! {
                 $kind::DISPATCH_VALUE => {
-                    handler.handle_$postfix($cast_message(message))
+                    let (metadata, message) = $cast_message::<$out, _>(message).into_parts();
+                    handler.store_metadata(metadata);
+                    handler.handle_$postfix(message);
                 }
             });
         }

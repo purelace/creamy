@@ -91,6 +91,18 @@ impl Args {
         format!("{}::stream::StreamMessage", self.creamy_sdk_path)
     }
 
+    pub(crate) fn atomic_message_trait_path(&self) -> String {
+        format!("{}::message::AtomicMessage", self.creamy_sdk_path)
+    }
+
+    pub(crate) fn atomic_impl_path(&self) -> String {
+        format!("{}::message::Atomic", self.creamy_sdk_path)
+    }
+
+    pub(crate) fn stream_impl_path(&self) -> String {
+        format!("{}::message::Stream", self.creamy_sdk_path)
+    }
+
     pub(crate) fn array_path(&self) -> String {
         format!("{}::stream::Array", self.creamy_sdk_path)
     }
@@ -132,8 +144,8 @@ impl Args {
         format!("{}::stream::StreamPool", self.creamy_sdk_path)
     }
 
-    pub(crate) fn stream_header_path(&self) -> String {
-        format!("{}::stream::Header", self.creamy_sdk_path)
+    pub(crate) fn message_metadata_path(&self) -> String {
+        format!("{}::message::Metadata", self.creamy_sdk_path)
     }
 
     pub(crate) fn stream_reader_error_path(&self) -> String {

@@ -4,7 +4,8 @@ use creamy_engine_core::bus::core::{SubscriberId, buffer::DynOutBuf};
 use creamy_sdk::{
     ProtocolId, Sender,
     api::{Panic, Plugin},
-    stream::{Header, ReaderError},
+    message::Metadata,
+    stream::ReaderError,
 };
 use smol_str::SmolStr;
 
@@ -22,6 +23,7 @@ pub struct System<const MS: usize> {
     names: Box<[Option<SmolStr>; MS]>,
     plugins: u8,
     sender: Sender<Panic>,
+    metadata: Metadata,
 }
 
 impl<const MS: usize> Plugin for System<MS> {
@@ -38,6 +40,7 @@ impl<const MS: usize> Plugin for System<MS> {
             names: buffer,
             plugins: 1, // System plugin itself
             sender,
+            metadata: Metadata::DEFAULT,
         })
     }
 
@@ -132,9 +135,13 @@ impl<const MS: usize> System<MS> {
 }
 
 impl<const MS: usize> MessageHandler for System<MS> {
-    fn handle_log(&mut self, message: Log, header: Header) {
+    fn store_metadata(&mut self, metadata: Metadata) {
+        self.metadata = metadata;
+    }
+
+    fn handle_log(&mut self, message: Log) {
         let content = str::from_utf8(message.content.as_slice()).unwrap();
-        let target = self.names[header.src.as_usize() - Self::ARRAY_OFFSET]
+        let target = self.names[self.metadata.src.as_usize() - Self::ARRAY_OFFSET]
             .as_ref()
             .unwrap();
 
