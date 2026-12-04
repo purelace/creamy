@@ -8,6 +8,14 @@ use super::{
     message::{HandshakeStreamMessage, UntypedStreamMessage},
 };
 
+#[derive(Debug, thiserror::Error)]
+pub enum WriterError {
+    #[error("stream violation: too big message size")]
+    TooBigMessageSize,
+    #[error("{0}")]
+    Write(#[from] WriteError<!>),
+}
+
 pub struct StreamWriter<W: StreamMessage> {
     buffer: DynOutBuf,
     message: UntypedStreamMessage,
@@ -52,9 +60,9 @@ impl<W: StreamMessage> StreamWriter<W> {
         assert!(self.buffer.send(&message));
     }
 
-    pub fn send(&mut self, content: &W) -> Result<(), WriteError<!>> {
+    pub fn send(&mut self, content: &W) -> Result<(), WriterError> {
         let Some(size) = content.size_in_bytes() else {
-            todo!();
+            return Err(WriterError::TooBigMessageSize);
         };
         self.send_handshake_message(size);
 
