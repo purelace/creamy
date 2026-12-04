@@ -11,13 +11,9 @@ use crate::{
     utils::generate_message_const_block,
 };
 
-pub fn generate_builder_pattern<'s, I, C>(
-    args: &Args,
-    symbol: &EnrichedMessageSymbol<'s, I, C>,
-) -> Tokens
+pub fn generate_builder_pattern<'s, I>(args: &Args, symbol: &EnrichedMessageSymbol<'s, I>) -> Tokens
 where
     I: SymbolIterator<EnrichedFieldSymbol<'s>>,
-    C: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
     let functions = symbol
         .fields
@@ -36,7 +32,6 @@ where
                 EnrichedFieldType::Special(s) => match s {
                     SpecialType::SubscriberId => args.subscriber_id_path(),
                     SpecialType::ProtocolId => args.protocol_id_path(),
-                    SpecialType::Array => args.array_path(),
                 },
                 EnrichedFieldType::HeapArray { .. } => {
                     unreachable!()
@@ -134,7 +129,6 @@ pub fn generate_basic_field_list<'s>(
                 EnrichedFieldType::Special(s) => match s {
                     SpecialType::SubscriberId => args.subscriber_id_path(),
                     SpecialType::ProtocolId => args.protocol_id_path(),
-                    SpecialType::Array => args.array_path(),
                 },
                 EnrichedFieldType::HeapArray { .. } => unreachable!(),
             };
@@ -144,13 +138,9 @@ pub fn generate_basic_field_list<'s>(
         .collect::<Vec<_>>()
 }
 
-pub fn generate_single_message<'s, I, C>(
-    args: &Args,
-    symbol: &EnrichedMessageSymbol<'s, I, C>,
-) -> Tokens
+pub fn generate_single_message<'s, I>(args: &Args, symbol: &EnrichedMessageSymbol<'s, I>) -> Tokens
 where
     I: SymbolIterator<EnrichedFieldSymbol<'s>>,
-    C: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
     let name = symbol.name;
     let docs = generate_docs(symbol.docs);

@@ -56,44 +56,35 @@ fn heap_ref_propagation() {
     assert!(!person.fields[1].metadata.heap_ref);
 
     {
-        let send_full_person_data = find_message(&model, "SendFullPersonData");
-        let MessageSymbolType::Stream {
-            content, metadata, ..
-        } = &send_full_person_data.message_type
-        else {
+        let message = find_message(&model, "SendFullPersonData");
+        let MessageSymbolType::Stream { metadata, .. } = &message.message_type else {
             panic!("invalid type");
         };
 
         assert!(metadata.heap_ref);
-        assert_eq!(content.len(), 1);
-        assert!(content[0].metadata.heap_ref);
+        assert_eq!(message.fields.len(), 1);
+        assert!(message.fields[0].metadata.heap_ref);
     }
 
     {
-        let send_person_params = find_message(&model, "SendPersonParams");
-        let MessageSymbolType::Stream {
-            content, metadata, ..
-        } = &send_person_params.message_type
-        else {
+        let message = find_message(&model, "SendPersonParams");
+        let MessageSymbolType::Stream { metadata, .. } = &message.message_type else {
             panic!("invalid type");
         };
 
         assert!(!metadata.heap_ref);
-        assert_eq!(content.len(), 1);
-        assert!(!content[0].metadata.heap_ref);
+        assert_eq!(message.fields.len(), 1);
+        assert!(!message.fields[0].metadata.heap_ref);
     }
 
     {
-        let get_byte = find_message(&model, "GetBytes");
-        let MessageSymbolType::Stream {
-            content, metadata, ..
-        } = &get_byte.message_type
-        else {
+        let message = find_message(&model, "GetBytes");
+        let MessageSymbolType::Stream { metadata, .. } = &message.message_type else {
             panic!("invalid type");
         };
 
         assert!(metadata.heap_ref);
-        assert_eq!(content.len(), 1);
-        assert!(content[0].metadata.heap_ref);
+        assert_eq!(message.fields.len(), 1);
+        assert!(message.fields[0].metadata.heap_ref);
     }
 }

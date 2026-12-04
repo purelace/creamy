@@ -108,7 +108,6 @@ fn make_flat_report(model: &SemanticModel, report: &mut MemoryReport, fields: &[
                     });
                 }
                 Type::Flags(_) => todo!(),
-                Type::StructView(_) => todo!(),
                 Type::Error(_) => {}
             },
             FieldType::StaticArray(array) => {
@@ -173,7 +172,6 @@ fn make_report(model: &SemanticModel, report: &mut MemoryReport, fields: &[Field
                 });
             }
             Type::Flags(_) => todo!(),
-            Type::StructView(_) => todo!(),
             Type::Error(_) => {}
         }
     }

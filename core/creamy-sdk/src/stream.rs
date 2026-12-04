@@ -1,3 +1,4 @@
+mod array;
 mod message;
 mod pool;
 mod reader;
@@ -6,41 +7,23 @@ mod writer;
 use alloc::vec::Vec;
 use core::fmt::Display;
 
+pub use array::Array;
 use cbus_core::{ProtocolId, SubscriberId};
-use creamy_binary::BinaryWriter;
+use creamy_binary::{BinaryReader, BinaryWriter};
 pub use pool::StreamPool;
 pub use reader::ReaderError;
 pub use writer::StreamWriter;
 
 pub const MAX_STREAM_PAYLOAD: usize = 27;
 
-#[derive(Clone, Copy)]
-pub struct Array(u32);
-impl Array {
-    #[must_use]
-    pub const fn count(self) -> u32 {
-        self.0
-    }
-}
-
-pub trait StreamContentView: Sized {
-    /// Creates a reference to `Self` by casting a raw byte slice to the target type.
-    ///
-    /// # Safety
-    ///
-    /// This method **is not intended for manual invocation** by end-users. Safety is
-    /// guaranteed exclusively for code generated automatically.
-    unsafe fn new(data: &[u8]) -> &Self;
-}
-
-pub trait StreamMessage: BinaryWriter {
+pub trait StreamMessage: BinaryWriter + BinaryReader {
     const PROTOCOL: ProtocolId;
     const KIND: u8;
 
-    type View: StreamContentView;
-
-    /// Returns the size of additional data in `bytes`.
-    fn additional_data(&self) -> u32;
+    /// Calculates the size of messsage in `bytes`.
+    ///
+    /// Returns `None` if `size > u32`
+    fn size_in_bytes(&self) -> Option<u32>;
 }
 
 #[repr(u8)]

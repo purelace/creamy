@@ -5,9 +5,7 @@ use std::{fs::File, io::Write};
 use creamy_libgen::{
     AbsolutePath, Message,
     prelude::*,
-    proxy::{
-        EnrichedMessageSymbol, EnrichedStructSymbol, EnrichedStructViewSymbol, Flag, MessageType,
-    },
+    proxy::{EnrichedMessageSymbol, EnrichedStructSymbol, Flag, MessageType},
 };
 use creamy_xmlc::symbols::{FieldMetadata, Number};
 use pretty_assertions::assert_eq;
@@ -22,10 +20,9 @@ fn header_field(name: &'static str, kind: EnrichedFieldType) -> EnrichedFieldSym
     }
 }
 
-fn assert_message<'s, F, C>(symbol: EnrichedMessageSymbol<'s, F, C>)
+fn assert_message<'s, F>(symbol: EnrichedMessageSymbol<'s, F>)
 where
     F: SymbolIterator<EnrichedFieldSymbol<'s>>,
-    C: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
     assert_eq!(symbol.name, "SetPermissions");
     assert_eq!(symbol.protocol, 2);
@@ -90,18 +87,11 @@ where
     );
 }
 
-fn assert_stream<'s, F, C>(symbol: EnrichedMessageSymbol<'s, F, C>)
+fn assert_stream<'s, F>(symbol: EnrichedMessageSymbol<'s, F>)
 where
     F: SymbolIterator<EnrichedFieldSymbol<'s>>,
-    C: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
-    let MessageType::Stream {
-        _phantom,
-        content,
-        view,
-        ..
-    } = symbol.message_type
-    else {
+    let MessageType::Stream { .. } = symbol.message_type else {
         unreachable!();
     };
 
@@ -111,66 +101,6 @@ where
     assert_eq!(symbol.dispatch_value, 2u32 << 16);
     assert_eq!(
         symbol.fields.collect::<Vec<_>>(),
-        [
-            header_field("dst", EnrichedFieldType::Special(SpecialType::SubscriberId)),
-            header_field(
-                "protocol",
-                EnrichedFieldType::Special(SpecialType::ProtocolId)
-            ),
-            header_field("src", EnrichedFieldType::Special(SpecialType::SubscriberId)),
-            header_field(
-                "kind",
-                EnrichedFieldType::Type {
-                    name: Path::from_global("u8")
-                }
-            ),
-            EnrichedFieldSymbol {
-                docs: Box::new([]),
-                name: "meta",
-                kind: EnrichedFieldType::Type {
-                    name: Path::from_global("u8")
-                },
-                metadata: FieldMetadata::default(),
-            },
-            EnrichedFieldSymbol {
-                docs: Box::new([]),
-                name: "data",
-                kind: EnrichedFieldType::StaticArray {
-                    kind: Path::from_global("u8"),
-                    len: 27
-                },
-                metadata: FieldMetadata::default(),
-            }
-        ]
-    );
-
-    assert_eq!(
-        content.collect::<Vec<_>>(),
-        [
-            EnrichedFieldSymbol {
-                docs: Box::new([]),
-                name: "level",
-                kind: EnrichedFieldType::Type {
-                    name: Path::from_absolute(AbsolutePath::from_iter(["system", "Level"])),
-                },
-                metadata: FieldMetadata::default(),
-            },
-            EnrichedFieldSymbol {
-                docs: Box::new([]),
-                name: "content",
-                kind: EnrichedFieldType::Type {
-                    name: Path::from_absolute(AbsolutePath::from_iter(["system", "String"]))
-                },
-                metadata: FieldMetadata {
-                    padding: false,
-                    heap_ref: true
-                },
-            }
-        ]
-    );
-
-    assert_eq!(
-        view.fields.collect::<Vec<_>>(),
         [
             EnrichedFieldSymbol {
                 docs: Box::new([]),
@@ -185,7 +115,7 @@ where
                 name: "__padding0",
                 kind: EnrichedFieldType::StaticArray {
                     kind: Path::from_global("u8"),
-                    len: 3
+                    len: 7
                 },
                 metadata: FieldMetadata {
                     padding: true,
@@ -196,7 +126,7 @@ where
                 docs: Box::new([]),
                 name: "content",
                 kind: EnrichedFieldType::Type {
-                    name: Path::from_absolute(AbsolutePath::from_iter(["system", "StringView"]))
+                    name: Path::from_absolute(AbsolutePath::from_iter(["system", "String"]))
                 },
                 metadata: FieldMetadata {
                     padding: false,
@@ -211,10 +141,9 @@ struct Mock;
 impl<'s> CodeGenerator<'s> for Mock {
     fn start_protocol(&mut self, _: &'s str, _: Option<u8>) {}
 
-    fn generate_message<F, C>(&mut self, symbol: EnrichedMessageSymbol<'s, F, C>)
+    fn generate_message<F>(&mut self, symbol: EnrichedMessageSymbol<'s, F>)
     where
         F: SymbolIterator<EnrichedFieldSymbol<'s>>,
-        C: SymbolIterator<EnrichedFieldSymbol<'s>>,
     {
         if symbol.name == "Log" {
             assert_stream(symbol);
@@ -270,24 +199,6 @@ impl<'s> CodeGenerator<'s> for Mock {
                     value: Number::Unsigned(4)
                 },
             ]
-        );
-    }
-
-    fn generate_struct_view<I>(&mut self, symbol: EnrichedStructViewSymbol<'s, I>)
-    where
-        I: SymbolIterator<EnrichedFieldSymbol<'s>>,
-    {
-        assert_eq!(
-            symbol.fields.collect::<Vec<_>>(),
-            [EnrichedFieldSymbol {
-                docs: Box::new([]),
-                name: "inner",
-                kind: EnrichedFieldType::Special(SpecialType::Array),
-                metadata: FieldMetadata {
-                    padding: false,
-                    heap_ref: true
-                },
-            }]
         );
     }
 

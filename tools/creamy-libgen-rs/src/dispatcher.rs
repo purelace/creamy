@@ -64,16 +64,16 @@ where
             let path = Path::Absolute { components };
             let path = &path_to_string(&path);
 
-            let typed_pool = &format!("{pool}<{path}View>");
+            let typed_pool = &format!("{pool}<{path}>");
             fields.push(quote!(pool$index: $typed_pool,));
 
-            let typed_pool = &format!("{pool}::<{path}View>");
+            let typed_pool = &format!("{pool}::<{path}>");
             fields_default.push(quote!(pool$index: $typed_pool::default(),));
 
             let header = &args.stream_header_path();
 
             trait_functions.push(quote! {
-                fn handle_$postfix(&mut self, message: &$(path)View, header: $header);
+                fn handle_$postfix(&mut self, message: $(path), header: $header);
             });
 
             match_branches.push(quote! {
@@ -85,7 +85,7 @@ where
 
                     match result {
                         Ok(mut c) => {
-                            handler.handle_$postfix(c.read(), $header {
+                            handler.handle_$postfix(c, $header {
                                 dst: message.dst,
                                 protocol: message.protocol,
                                 src: message.src,

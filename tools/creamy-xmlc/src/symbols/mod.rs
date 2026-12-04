@@ -50,12 +50,6 @@ pub struct StructMetadata {
 }
 
 #[derive(Debug)]
-pub enum StructType {
-    Simple,
-    Complex { view: TypeId },
-}
-
-#[derive(Debug)]
 pub struct StructSymbol {
     pub full_span: Span,
     pub keyword_span: Span,
@@ -63,13 +57,6 @@ pub struct StructSymbol {
     pub ident: IdentifierSymbol,
     pub fields: Box<[FieldSymbol]>,
     pub metadata: StructMetadata,
-    pub kind: StructType,
-}
-
-#[derive(Debug)]
-pub struct StructViewSymbol {
-    pub ident: StringId,
-    pub fields: Box<[FieldSymbol]>,
 }
 
 #[derive(Debug)]
@@ -85,7 +72,6 @@ pub enum Type {
     Flags(FlagsSymbol),
     Enum(EnumSymbol),
     Struct(StructSymbol),
-    StructView(StructViewSymbol),
     Error(IdentifierSymbol),
 }
 
@@ -100,10 +86,6 @@ impl Type {
             Type::Flags(s) => s.ident,
             Type::Enum(s) => s.ident,
             Type::Struct(s) => s.ident,
-            Type::StructView(s) => IdentifierSymbol {
-                span: Span::new(0, 0),
-                value: s.ident,
-            },
             Type::Error(s) => *s,
         }
     }

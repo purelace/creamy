@@ -1,45 +1,53 @@
 use creamy_libgen::{
     SymbolIterator,
-    proxy::{EnrichedFieldSymbol, EnrichedFieldType, EnrichedSerializationLayout},
+    proxy::{EnrichedFieldSymbol, EnrichedFieldType, EnrichedMessageSymbol},
 };
 use genco::{lang::rust::Tokens, quote};
 
 use crate::{
     Args, path_to_string,
-    symbols::{
-        field_entry, generate_docs,
-        stream::writer::generate_binary_writer_trait_impl_with_partial_slices,
-    },
+    symbols::{field_entry, generate_docs},
 };
 
-pub fn generate_stream_content<'s, I>(
-    args: &Args,
-    name: &str,
-    docs: &[String],
-    layout: EnrichedSerializationLayout,
-    fields_iter: I,
-    dispatch_value: u32,
-    protocol: u8,
-    kind: u8,
-) -> Tokens
+fn build_sum(items: Vec<String>) -> String {
+    let sum = items
+        .into_iter()
+        .reduce(|acc, next| format!("{acc}.and_then(|a| {next}.and_then(|b| a.checked_add(b)))"))
+        .unwrap_or_else(|| "Some(0usize)".to_string());
+
+    format!("{sum}.and_then(|v| u32::try_from(v).ok())")
+}
+
+pub fn generate_stream_content<'s, I>(args: &Args, symbol: EnrichedMessageSymbol<'s, I>) -> Tokens
 where
     I: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
-    let mut additional_size_content = Vec::new();
+    let array = &args.array_path();
+    let mut size = Vec::new();
 
-    let fields = fields_iter
+    let fields = symbol
+        .fields
         .clone()
         .map(|f| {
             let name = &f.name;
             let kind = match f.kind {
-                EnrichedFieldType::Type { name } => path_to_string(&name),
+                EnrichedFieldType::Type { name } => {
+                    let path = path_to_string(&name);
+                    size.push(format!("Some(size_of::<{path}>())"));
+                    path
+                }
                 EnrichedFieldType::StaticArray { kind, len } => {
-                    format!("[{}; {len}]", path_to_string(&kind))
+                    let path = path_to_string(&kind);
+                    let path = format!("[{path}; {len}]");
+                    size.push(format!("Some(size_of::<{path}>())"));
+                    path
                 }
                 EnrichedFieldType::HeapArray { kind } => {
-                    //TODO: сделать проверку на переполнение
-                    additional_size_content.push(format!("self.{}.len() as u32", f.name));
-                    format!("alloc::boxed::Box<[{}]>", path_to_string(&kind))
+                    size.push(format!(
+                        "self.{}.size_in_bytes().map(|v| v as usize)",
+                        f.name
+                    ));
+                    format!("{array}<{}>", path_to_string(&kind))
                 }
                 EnrichedFieldType::Special(_) => unreachable!(),
             };
@@ -48,15 +56,9 @@ where
         })
         .collect::<Vec<_>>();
 
-    let writer_impl = generate_binary_writer_trait_impl_with_partial_slices(args, name, layout);
-
-    let mut additional_data = additional_size_content.join("+").clone();
-    if additional_data.is_empty() {
-        additional_data = String::from("0");
-    }
-
     let mut params = Vec::new();
-    let ctor_args = fields_iter
+    let ctor_args = symbol
+        .fields
         .filter_map(|f| {
             let name = f.name;
 
@@ -70,7 +72,7 @@ where
                     format!("[{}; {len}]", path_to_string(&kind))
                 }
                 EnrichedFieldType::HeapArray { kind } => {
-                    format!("alloc::boxed::Box<[{}]>", path_to_string(&kind))
+                    format!("{array}<{}>", path_to_string(&kind))
                 }
                 EnrichedFieldType::Special(_) => unreachable!(),
             };
@@ -82,11 +84,19 @@ where
         })
         .collect::<Vec<_>>();
 
-    let docs = generate_docs(docs);
+    let name = symbol.name;
+    let dispatch_value = symbol.dispatch_value;
+    let protocol = symbol.protocol;
+    let kind = symbol.kind;
+    let docs = generate_docs(symbol.docs);
     let stream_message_trait = args.stream_message_trait_path();
     let protocol_id = &args.protocol_id_path();
+    let reader = args.binary_read_derive_path();
+    let writer = args.binary_write_derive_path();
+    let size = build_sum(size);
     quote! {
         $docs
+        #[derive($reader, $writer)]
         #[repr(C)]
         pub struct $name {
             $fields
@@ -102,15 +112,12 @@ where
             }
         }
 
-        $writer_impl
-
         impl $stream_message_trait for $name {
             const PROTOCOL: $protocol_id = $protocol_id::new_u8($protocol).unwrap();
             const KIND: u8 = $kind;
-            type View = $(name)View;
 
-            fn additional_data(&self) -> u32 {
-                $additional_data
+            fn size_in_bytes(&self) -> Option<u32> {
+                $size
             }
         }
     }

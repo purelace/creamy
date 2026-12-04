@@ -29,6 +29,7 @@ struct String {
 
 inc Log {
     level: Level,
+    // _padding: [u8; 7]
     content: String,
 }
 

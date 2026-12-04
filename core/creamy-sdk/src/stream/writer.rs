@@ -1,7 +1,7 @@
 use core::marker::PhantomData;
 
 use cbus_core::{SubscriberId, buffer::DynOutBuf};
-use creamy_binary::{ErrorType, Write};
+use creamy_binary::{ErrorType, Write, WriteError};
 
 use super::{
     ChunkType, MAX_STREAM_PAYLOAD, StreamId, StreamMessage,
@@ -37,7 +37,7 @@ impl<W: StreamMessage> StreamWriter<W> {
         }
     }
 
-    fn send_handshake_message(&mut self, additional_size: u32) {
+    fn send_handshake_message(&mut self, size: u32) {
         self.message.with_chunk_type(ChunkType::Handshake);
         let message = HandshakeStreamMessage {
             dst: self.message.dst,
@@ -46,17 +46,21 @@ impl<W: StreamMessage> StreamWriter<W> {
             kind: self.message.kind,
             meta: self.message.meta,
             timeout: 4,
-            additional_size,
+            size,
             data: [0; 20],
         };
         assert!(self.buffer.send(&message));
     }
 
-    pub fn send(&mut self, content: &W) {
-        self.send_handshake_message(content.additional_data());
+    pub fn send(&mut self, content: &W) -> Result<(), WriteError<!>> {
+        let Some(size) = content.size_in_bytes() else {
+            todo!();
+        };
+        self.send_handshake_message(size);
 
-        content.write_ne(self).unwrap();
+        content.write_ne(self)?;
         self.flush_packet();
+        Ok(())
     }
 
     fn send_message(&mut self) {

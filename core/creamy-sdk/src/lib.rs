@@ -2,13 +2,10 @@
 #![no_std]
 #![allow(clippy::inline_always)]
 
-include!(concat!(env!("OUT_DIR"), "/system.rs"));
+#[cfg(not(any(target_pointer_width = "32", target_pointer_width = "64")))]
+compile_error!("creamy-sdk supports only 32-bit and 64-bit targets");
 
-// TODO: возможное переполнениие additional data
-// сделать выравнивание данных
-// проверка на общую длину
-// проверка на пересечения
-// сравнение длины в байтах с размером типа
+include!(concat!(env!("OUT_DIR"), "/system.rs"));
 
 extern crate alloc;
 pub mod api;

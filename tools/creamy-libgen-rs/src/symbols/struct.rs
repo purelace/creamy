@@ -1,32 +1,11 @@
 use creamy_libgen::{
     SymbolIterator,
-    proxy::{
-        EnrichedFieldSymbol, EnrichedFieldType, EnrichedStructSymbol, EnrichedStructViewSymbol,
-    },
+    proxy::{EnrichedFieldSymbol, EnrichedFieldType, EnrichedStructSymbol},
 };
 use genco::{lang::rust::Tokens, quote};
 
 use super::field_entry;
-use crate::{
-    args::Args,
-    derive::generate_derive,
-    path_to_string,
-    symbols::{generate_docs, generate_view_fields},
-};
-
-pub fn generate_struct_view<'s, I>(args: &Args, symbol: EnrichedStructViewSymbol<'s, I>) -> Tokens
-where
-    I: SymbolIterator<EnrichedFieldSymbol<'s>>,
-{
-    let name = symbol.name;
-    let fields = generate_view_fields(args, symbol.fields);
-    quote! {
-        #[repr(C)]
-        pub struct $(name) {
-            $fields
-        }
-    }
-}
+use crate::{args::Args, derive::generate_derive, path_to_string, symbols::generate_docs};
 
 pub fn generate_struct<'s, I>(args: &Args, symbol: &EnrichedStructSymbol<'s, I>) -> Tokens
 where

@@ -2,7 +2,7 @@
 
 use creamy_binary::BinWrite;
 
-use super::{ArraySymbol, HeapArraySymbol, IdentifierSymbol, T_U8_ID, T_U32_ID};
+use super::{ArraySymbol, HeapArraySymbol, IdentifierSymbol, T_U8_ID};
 use crate::{table::TypeId, tokenizer::Span};
 
 #[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq)]
@@ -10,7 +10,6 @@ use crate::{table::TypeId, tokenizer::Span};
 pub enum SpecialType {
     SubscriberId = 0,
     ProtocolId = 1,
-    Array = 2,
 }
 
 #[derive(BinWrite, Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,7 +62,6 @@ impl FieldSymbol {
             FieldType::StaticArray(s) => s.kind,
             FieldType::HeapArray(s) => s.kind,
             FieldType::Special(SpecialType::ProtocolId | SpecialType::SubscriberId) => T_U8_ID,
-            FieldType::Special(SpecialType::Array) => T_U32_ID,
         }
     }
 
@@ -72,9 +70,8 @@ impl FieldSymbol {
         match self.kind {
             FieldType::Type(s) => s.id.align().size(),
             FieldType::StaticArray(s) => s.kind.align().size(),
-            FieldType::HeapArray(s) => s.align(),
+            FieldType::HeapArray(_) => 8,
             FieldType::Special(SpecialType::ProtocolId | SpecialType::SubscriberId) => 1,
-            FieldType::Special(SpecialType::Array) => 4,
         }
     }
 
@@ -83,9 +80,8 @@ impl FieldSymbol {
         match self.kind {
             FieldType::Type(s) => s.id.size().value(),
             FieldType::StaticArray(s) => s.total_size(),
-            FieldType::HeapArray(s) => s.size(),
+            FieldType::HeapArray(_) => 16,
             FieldType::Special(SpecialType::ProtocolId | SpecialType::SubscriberId) => 1,
-            FieldType::Special(SpecialType::Array) => 4,
         }
     }
 }

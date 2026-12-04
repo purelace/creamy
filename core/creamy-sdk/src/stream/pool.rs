@@ -1,26 +1,22 @@
 use alloc::vec::Vec;
 
-use super::{
-    ReaderError, StreamContentView,
-    message::UntypedStreamMessage,
-    reader::{Converter, StreamReader},
-};
+use super::{ReaderError, StreamMessage, message::UntypedStreamMessage, reader::StreamReader};
 
-pub struct StreamPool<S: StreamContentView> {
+pub struct StreamPool<S: StreamMessage> {
     inner: Vec<(u8, StreamReader<S>)>,
 }
 
-impl<S: StreamContentView> Default for StreamPool<S> {
+impl<S: StreamMessage> Default for StreamPool<S> {
     fn default() -> Self {
         Self { inner: Vec::new() }
     }
 }
 
-impl<S: StreamContentView> StreamPool<S> {
+impl<S: StreamMessage> StreamPool<S> {
     pub fn accept_message(
         &mut self,
         message: &UntypedStreamMessage,
-    ) -> Option<Result<Converter<S>, ReaderError>> {
+    ) -> Option<Result<S, ReaderError>> {
         let result = self
             .inner
             .binary_search_by_key(&message.stream_id().0, |(id, _)| *id);

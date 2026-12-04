@@ -14,7 +14,7 @@ use petgraph::{
 };
 use semver::Version;
 
-use self::template::{message_header, stream_message_fields};
+use self::template::message_header;
 use crate::{
     Diagnostics,
     ast::{
@@ -26,12 +26,11 @@ use crate::{
     symbols::{
         ApiStatus, ArraySymbol, EnumSymbol, F32_ID, F64_ID, FieldMetadata, FieldSymbol, FieldType,
         FlagsSymbol, HeapArraySymbol, I8_ID, I16_ID, I32_ID, I64_ID, I128_ID, IdentifierSymbol,
-        LayoutEntry, MessageSymbol, MessageSymbolType, Number, OptionSymbol, PrimitiveRepr,
-        SerializationLayout, SpecialType, StreamMetadata, StreamView, StructMetadata, StructSymbol,
-        StructType, StructViewSymbol, T_U8_ID, Type, TypeSymbol, U8_ID, U16_ID, U32_ID, U64_ID,
+        MessageSymbol, MessageSymbolType, Number, OptionSymbol, PrimitiveRepr, StreamMetadata,
+        StructMetadata, StructSymbol, T_U8_ID, Type, TypeSymbol, U8_ID, U16_ID, U32_ID, U64_ID,
         U128_ID, VariantSymbol,
     },
-    table::{FinishedSymbolTable, SymbolTable, TypeId, TypeMeta},
+    table::{FinishedSymbolTable, SymbolTable, TypeMeta},
     tokenizer::Span,
     utils::{
         Access, Align, Direction, Size,
@@ -608,43 +607,6 @@ fn collect_struct_metadata(
     metadata
 }
 
-fn prepare_fields_for_view(context: &Context, fields: &mut [FieldSymbol]) {
-    for field in fields {
-        field.kind = match field.kind {
-            t @ FieldType::Type(sym) => {
-                if let Type::Struct(s) = context.table.get_type(sym.id) {
-                    if let StructType::Complex { view } = s.kind {
-                        FieldType::Type(TypeSymbol {
-                            span: sym.span,
-                            id: view,
-                        })
-                    } else {
-                        t
-                    }
-                } else {
-                    t
-                }
-            }
-            FieldType::HeapArray(_) => FieldType::Special(SpecialType::Array),
-            o => o,
-        };
-    }
-}
-
-fn create_struct_view(context: &mut Context, node: &StructNode, ident: &str) -> TypeId {
-    let mut list = resolve_fields(None, context, &[], &node.fields);
-    prepare_fields_for_view(context, &mut list.inner);
-
-    let meta = get_meta(None, &list.inner).expect("unreachable!");
-    context.table.register_type(
-        meta,
-        Type::StructView(StructViewSymbol {
-            ident: format!("{ident}View").intern(&mut context.pool),
-            fields: list.inner,
-        }),
-    )
-}
-
 fn collect_docs(lines: &[Span], context: &Context) -> Box<[String]> {
     lines
         .iter()
@@ -661,13 +623,6 @@ fn resolve_struct(context: &mut Context, node: &StructNode) {
             span: node.full_span.into(),
         })
         .or_recover(&mut context.diag);
-    let (kind, fields) = if list.heap_ref {
-        let view = create_struct_view(context, node, ident.value);
-        let fields = create_original_fields(&list.inner);
-        (StructType::Complex { view }, fields)
-    } else {
-        (StructType::Simple, list.inner)
-    };
 
     let ident = resolve_ident(context, ident);
     let metadata = collect_struct_metadata(context, list.heap_ref, &node.attributes);
@@ -676,9 +631,8 @@ fn resolve_struct(context: &mut Context, node: &StructNode) {
         keyword_span: node.keyword_span,
         docs: collect_docs(&node.docs, context),
         ident,
-        fields,
+        fields: list.inner,
         metadata,
-        kind,
     };
     context.table.register_type(meta, Type::Struct(s));
 }
@@ -702,49 +656,6 @@ pub fn get_meta(max_size: Option<u8>, fields: &[FieldSymbol]) -> Option<TypeMeta
 }
 
 const MESSAGE_SIZE: u64 = 32;
-
-fn calculate_layout_range(fields: &[FieldSymbol]) -> SerializationLayout {
-    let mut layout = SerializationLayout::default();
-    let mut array_write = vec![];
-
-    let mut to = 0;
-
-    for field in fields {
-        match field.kind {
-            FieldType::Type(s) => {
-                to += s.id.size().value();
-            }
-            FieldType::StaticArray(s) => {
-                to += s.total_size();
-            }
-            FieldType::HeapArray(s) => {
-                if to != 0 {
-                    layout.push(LayoutEntry::Slice { to, kind: s.kind });
-                }
-
-                layout.push(LayoutEntry::ArrayLength {
-                    name: field.ident.value,
-                });
-                array_write.push(LayoutEntry::ArrayWrite {
-                    name: field.ident.value,
-                });
-
-                to = 0;
-            }
-            FieldType::Special(_) => unreachable!(),
-        }
-    }
-
-    if to != 0 {
-        layout.push(LayoutEntry::LastSlice { to });
-    }
-
-    for entry in array_write {
-        layout.push(entry);
-    }
-
-    layout
-}
 
 fn collect_stream_metadata(
     context: &mut Context,
@@ -779,22 +690,6 @@ fn collect_stream_metadata(
     metadata
 }
 
-fn create_original_fields(view_content: &[FieldSymbol]) -> Box<[FieldSymbol]> {
-    let mut original_content = view_content.to_vec();
-    original_content.retain(|f| !f.metadata.padding);
-    original_content.into_boxed_slice()
-}
-
-fn create_stream_view(context: &mut Context, node: &MessageNode, ident: &str) -> StreamView {
-    let mut list = resolve_fields(None, context, &[], &node.fields);
-    prepare_fields_for_view(context, &mut list.inner);
-
-    StreamView {
-        ident: format!("{ident}View").intern(&mut context.pool),
-        fields: list.inner,
-    }
-}
-
 fn resolve_message(context: &mut Context, node: &MessageNode) {
     let ident = get_ident_or!(&node.ident, context, return);
     //let attributes = resolve_attribute_list(context, &node.attributes);
@@ -812,58 +707,10 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
     let (message_type, fields) = if meta.size().value() <= MESSAGE_SIZE && !list.heap_ref {
         (MessageSymbolType::Single, list.inner)
     } else {
-        let view = create_stream_view(context, node, ident.value);
-        //let basic_fields = stream_message_fields(context);
         let list = resolve_fields(None, context, &[], &node.fields);
-        let content = create_original_fields(&list.inner);
-        let layout = calculate_layout_range(&list.inner);
         let metadata = collect_stream_metadata(context, &list.inner /* , &attributes*/);
-        (
-            MessageSymbolType::Stream {
-                serialization_layout: layout,
-                content,
-                metadata,
-                view,
-            },
-            stream_message_fields(context),
-        )
+        (MessageSymbolType::Stream { metadata }, list.inner)
     };
-
-    /*
-    let symbol = match node.kind {
-        MessageNodeType::Single => MessageSymbol {
-            ident: ident.value.intern(&mut context.pool),
-            fields,
-            direction: resolve_message_modififer(&mut context.diag, &node.modifier),
-            kind: 0,
-            api,
-            message_type: MessageSymbolType::Single,
-        },
-        MessageNodeType::Stream => {
-            let view = create_stream_view(context, node, ident.value);
-
-            let basic_fields = stream_message_fields(context);
-            let fields = resolve_fields(context, &[], &node.fields);
-            let content = create_original_fields(&fields);
-            let layout = calculate_layout_range(&fields);
-            let metadata = collect_stream_metadata(context, &fields, &attributes);
-
-            MessageSymbol {
-                ident: ident.value.intern(&mut context.pool),
-                fields: basic_fields,
-                direction: resolve_message_modififer(&mut context.diag, &node.modifier),
-                kind: 0,
-                api,
-                message_type: MessageSymbolType::Stream {
-                    serialization_layout: layout,
-                    content,
-                    view,
-                    metadata,
-                },
-            }
-        }
-    };
-    */
 
     let ident = resolve_ident(context, ident);
     context.messages.push(MessageSymbol {

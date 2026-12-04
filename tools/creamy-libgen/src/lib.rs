@@ -26,13 +26,13 @@ pub mod prelude {
 
 pub mod proxy;
 mod utils;
-use std::{collections::HashMap, marker::PhantomData};
+use std::collections::HashMap;
 
 use creamy_manifest::Manifest;
 use creamy_phf::{PerfectHashTable, generate_perfect_hash_table};
 use creamy_xmlc::{
     CompilationResult, SemanticModel,
-    symbols::{LayoutEntry, MessageSymbolType, Type},
+    symbols::{MessageSymbolType, Type},
     utils::{
         Direction,
         strpool::{StringId, StringPoolResolver},
@@ -43,10 +43,9 @@ pub use utils::{AbsolutePath, Path};
 use self::{
     api::LinkSections,
     proxy::{
-        EnrichedEnumSymbol, EnrichedFieldSymbol, EnrichedFlagsSymbol, EnrichedLayoutEntry,
-        EnrichedMessageSymbol, EnrichedSerializationLayout, EnrichedStreamView,
-        EnrichedStructSymbol, EnrichedStructViewSymbol, EnrichedVariantSymbol, FieldList, Flag,
-        FlagUnderlyingType, MessageType, OptionList,
+        EnrichedEnumSymbol, EnrichedFieldSymbol, EnrichedFlagsSymbol, EnrichedMessageSymbol,
+        EnrichedStructSymbol, EnrichedVariantSymbol, FieldList, Flag, FlagUnderlyingType,
+        MessageType, OptionList,
     },
 };
 
@@ -71,10 +70,9 @@ pub trait CodeGenerator<'s> {
     //TODO: start/end namespace
     fn start_protocol(&mut self, protocol: &'s str, id: Option<u8>);
 
-    fn generate_message<F, C>(&mut self, symbol: EnrichedMessageSymbol<'s, F, C>)
+    fn generate_message<F>(&mut self, symbol: EnrichedMessageSymbol<'s, F>)
     where
-        F: SymbolIterator<EnrichedFieldSymbol<'s>>,
-        C: SymbolIterator<EnrichedFieldSymbol<'s>>;
+        F: SymbolIterator<EnrichedFieldSymbol<'s>>;
 
     fn generate_flags<I>(&mut self, symbol: EnrichedFlagsSymbol<'s, I>)
     where
@@ -83,10 +81,6 @@ pub trait CodeGenerator<'s> {
     fn generate_enum<I>(&mut self, symbol: EnrichedEnumSymbol<'s, I>)
     where
         I: SymbolIterator<EnrichedVariantSymbol<'s>>;
-
-    fn generate_struct_view<I>(&mut self, symbol: EnrichedStructViewSymbol<'s, I>)
-    where
-        I: SymbolIterator<EnrichedFieldSymbol<'s>>;
 
     fn generate_struct<I>(&mut self, symbol: EnrichedStructSymbol<'s, I>)
     where
@@ -384,18 +378,6 @@ impl Codegen {
                     };
                     generator.generate_struct(symbol);
                 }
-                Type::StructView(s) => {
-                    let symbol = EnrichedStructViewSymbol {
-                        name: s.ident.resolve(model.pool()),
-                        fields: FieldList::new(
-                            module_path.clone(),
-                            model.pool(),
-                            model.table(),
-                            s.fields.iter().cloned(),
-                        ),
-                    };
-                    generator.generate_struct_view(symbol);
-                }
                 Type::Numeric(_) | Type::Error(_) => {}
             }
         }
@@ -422,56 +404,9 @@ impl Codegen {
 
             let message_type = match &symbol.message_type {
                 MessageSymbolType::Single => MessageType::Single,
-                MessageSymbolType::Stream {
-                    serialization_layout,
-                    content,
-                    view,
-                    metadata,
-                } => {
-                    let items = serialization_layout
-                        .items()
-                        .iter()
-                        .map(|e| match e {
-                            LayoutEntry::ArrayLength { name } => EnrichedLayoutEntry::ArrayLength {
-                                name: name.resolve(model.pool()),
-                            },
-                            LayoutEntry::ArrayWrite { name } => EnrichedLayoutEntry::ArrayWrite {
-                                name: name.resolve(model.pool()),
-                            },
-                            &LayoutEntry::Slice { to, kind } => EnrichedLayoutEntry::Slice {
-                                to,
-                                kind: model
-                                    .table()
-                                    .get_type(kind)
-                                    .ident()
-                                    .value
-                                    .resolve(model.pool()),
-                            },
-                            &LayoutEntry::LastSlice { to } => EnrichedLayoutEntry::LastSlice { to },
-                        })
-                        .collect::<Vec<_>>();
-
-                    MessageType::Stream {
-                        _phantom: PhantomData,
-                        serialization_layout: EnrichedSerializationLayout { items },
-                        content: FieldList::new(
-                            module_path.clone(),
-                            model.pool(),
-                            model.table(),
-                            content.iter().cloned(),
-                        ),
-                        view: EnrichedStreamView {
-                            name: view.ident.resolve(model.pool()),
-                            fields: FieldList::new(
-                                module_path.clone(),
-                                model.pool(),
-                                model.table(),
-                                view.fields.iter().cloned(),
-                            ),
-                        },
-                        metadata: *metadata,
-                    }
-                }
+                MessageSymbolType::Stream { metadata } => MessageType::Stream {
+                    metadata: *metadata,
+                },
             };
 
             let symbol = EnrichedMessageSymbol {

@@ -95,26 +95,23 @@ impl Args {
         format!("{}::stream::Array", self.creamy_sdk_path)
     }
 
-    pub(crate) fn stream_content_view_path(&self) -> String {
-        format!("{}::stream::StreamContentView", self.creamy_sdk_path)
-    }
+    /*
+        pub(crate) fn binary_writer_trait_path(&self) -> String {
+            format!("{}::binary::BinaryWriter", self.creamy_sdk_path)
+        }
 
-    pub(crate) fn binary_writer_trait_path(&self) -> String {
-        format!("{}::binary::BinaryWriter", self.creamy_sdk_path)
-    }
+        pub(crate) fn binary_write_error_path(&self) -> String {
+            format!("{}::binary::WriteError", self.creamy_sdk_path)
+        }
 
-    pub(crate) fn binary_write_error_path(&self) -> String {
-        format!("{}::binary::WriteError", self.creamy_sdk_path)
-    }
+        pub(crate) fn binary_write_trait_path(&self) -> String {
+            format!("{}::binary::Write", self.creamy_sdk_path)
+        }
 
-    pub(crate) fn binary_write_trait_path(&self) -> String {
-        format!("{}::binary::Write", self.creamy_sdk_path)
-    }
-
-    pub(crate) fn binary_endianness_trait_path(&self) -> String {
-        format!("{}::binary::Endianness", self.creamy_sdk_path)
-    }
-
+        pub(crate) fn binary_endianness_trait_path(&self) -> String {
+            format!("{}::binary::Endianness", self.creamy_sdk_path)
+        }
+    */
     pub(crate) fn binary_read_derive_path(&self) -> String {
         format!("{}::binary::BinRead", self.creamy_sdk_path)
     }

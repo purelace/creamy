@@ -6,7 +6,8 @@ impl_typed_message!(HandshakeStreamMessage {
     meta: u8,
     /* padding */
     timeout: u16,
-    additional_size: u32,
+    // Size of message in bytes
+    size: u32,
     data: [u8; 20],
 });
 

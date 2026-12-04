@@ -33,19 +33,17 @@ fn message_layout() {
         .find(|s| s.ident.value == ident)
         .expect("message `Complex` not found");
 
-    let MessageSymbolType::Stream { content, view, .. } = &message.message_type else {
-        panic!("Invalid message type")
-    };
+    assert_matches!(
+        message.message_type,
+        MessageSymbolType::Stream { .. },
+        "invalid message type"
+    );
 
-    let original = content.clone().to_vec();
-    let view = view.fields.clone().to_vec();
-
-    assert_eq!(original.len(), 5);
-    assert!(!original[0].metadata.padding);
-    assert!(!original[1].metadata.padding);
-
-    assert_eq!(view.len(), 6);
-    assert!(!view[0].metadata.padding);
-    assert!(view[1].metadata.padding);
-    assert!(!view[2].metadata.padding);
+    assert_eq!(message.fields.len(), 6);
+    assert!(!message.fields[0].metadata.padding);
+    assert!(message.fields[1].metadata.padding);
+    assert!(!message.fields[2].metadata.padding);
+    assert!(!message.fields[3].metadata.padding);
+    assert!(!message.fields[4].metadata.padding);
+    assert!(!message.fields[5].metadata.padding);
 }

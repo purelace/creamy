@@ -1,13 +1,13 @@
-use alloc::{boxed::Box, vec::Vec};
+use alloc::vec::Vec;
 use core::marker::PhantomData;
 
 use cbus_core::message::cast_message_ref;
+use creamy_binary::ReadError;
 
 use super::{
-    ChunkType, MAX_STREAM_PAYLOAD,
+    ChunkType, MAX_STREAM_PAYLOAD, StreamMessage,
     message::{HandshakeStreamMessage, UntypedStreamMessage},
 };
-use crate::stream::StreamContentView;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ReaderError {
@@ -22,21 +22,24 @@ pub enum ReaderError {
     ReadingFinished,
     #[error("stream has closed")]
     StreamHasClosed,
+
+    #[error("{0}")]
+    Read(#[from] ReadError<!>),
 }
 
 enum ReaderState {
     WaitHandshake,
-    WaitChunks { buffer: Vec<u8>, additional: usize },
+    WaitChunks { buffer: Vec<u8> },
     Finished,
     Closed,
 }
 
-pub struct StreamReader<S: StreamContentView> {
+pub struct StreamReader<S: StreamMessage> {
     _phantom: PhantomData<S>,
     state: ReaderState,
 }
 
-impl<S: StreamContentView> Default for StreamReader<S> {
+impl<S: StreamMessage> Default for StreamReader<S> {
     fn default() -> Self {
         Self {
             _phantom: PhantomData,
@@ -45,79 +48,57 @@ impl<S: StreamContentView> Default for StreamReader<S> {
     }
 }
 
-impl<S: StreamContentView> StreamReader<S> {
+impl<S: StreamMessage> StreamReader<S> {
     pub fn accept_message(
         &mut self,
         message: &UntypedStreamMessage,
-    ) -> Option<Result<Converter<S>, ReaderError>> {
+    ) -> Option<Result<S, ReaderError>> {
         match &mut self.state {
-            ReaderState::WaitHandshake => {
-                match message.chunk_type() {
-                    ChunkType::Handshake => {
-                        let message: &HandshakeStreamMessage = cast_message_ref(message);
+            ReaderState::WaitHandshake => match message.chunk_type() {
+                ChunkType::Handshake => {
+                    let message: &HandshakeStreamMessage = cast_message_ref(message);
 
-                        let mut capacity = size_of::<S>() + message.additional_size as usize;
-                        capacity += (capacity % MAX_STREAM_PAYLOAD) % capacity;
+                    let mut capacity = message.size as usize;
+                    capacity += (capacity % MAX_STREAM_PAYLOAD) % capacity;
 
-                        self.state = ReaderState::WaitChunks {
-                            // TODO: possible overflow
-                            buffer: Vec::with_capacity(capacity),
-                            additional: message.additional_size as usize,
-                        };
-                    }
-                    ChunkType::Chunk => return Some(Err(ReaderError::InvalidChunkOrder)),
-                    ChunkType::KeepAlive => {}
-                    ChunkType::Close => {
-                        self.state = ReaderState::Closed;
-                        return Some(Err(ReaderError::StreamHasClosed));
-                    }
-                    ChunkType::Broken => return Some(Err(ReaderError::BrokenChunk)),
+                    self.state = ReaderState::WaitChunks {
+                        buffer: Vec::with_capacity(capacity),
+                    };
                 }
-            }
-            ReaderState::WaitChunks { buffer, additional } => {
-                match message.chunk_type() {
-                    ChunkType::Handshake => return Some(Err(ReaderError::InvalidChunkOrder)),
-                    ChunkType::Chunk => {
-                        let empty_space = buffer.capacity() - buffer.len();
-                        let to_write = empty_space.min(message.data.len());
-                        let slice = &message.data[..to_write];
-                        buffer.extend_from_slice(slice);
-
-                        //TODO: possible overflow
-                        let expected_size = size_of::<S>() + *additional;
-                        if buffer.len() >= expected_size {
-                            let buffer = core::mem::take(buffer).into_boxed_slice();
-                            self.state = ReaderState::Finished;
-                            return Some(Ok(Converter {
-                                buffer,
-                                _phantom: PhantomData,
-                            }));
-                        }
-                    }
-                    ChunkType::KeepAlive => {}
-                    ChunkType::Close => {
-                        self.state = ReaderState::Closed;
-                        return Some(Err(ReaderError::StreamHasClosed));
-                    }
-                    ChunkType::Broken => return Some(Err(ReaderError::BrokenChunk)),
+                ChunkType::Chunk => return Some(Err(ReaderError::InvalidChunkOrder)),
+                ChunkType::KeepAlive => {}
+                ChunkType::Close => {
+                    self.state = ReaderState::Closed;
+                    return Some(Err(ReaderError::StreamHasClosed));
                 }
-            }
+                ChunkType::Broken => return Some(Err(ReaderError::BrokenChunk)),
+            },
+            ReaderState::WaitChunks { buffer } => match message.chunk_type() {
+                ChunkType::Handshake => return Some(Err(ReaderError::InvalidChunkOrder)),
+                ChunkType::Chunk => {
+                    let empty_space = buffer.capacity() - buffer.len();
+                    let to_write = empty_space.min(message.data.len());
+                    let slice = &message.data[..to_write];
+                    buffer.extend_from_slice(slice);
+
+                    let expected_size = buffer.capacity();
+                    if buffer.len() >= expected_size {
+                        let result = S::read_ne(&mut buffer.as_slice()).ok();
+                        self.state = ReaderState::Finished;
+                        return Some(Ok(result?));
+                    }
+                }
+                ChunkType::KeepAlive => {}
+                ChunkType::Close => {
+                    self.state = ReaderState::Closed;
+                    return Some(Err(ReaderError::StreamHasClosed));
+                }
+                ChunkType::Broken => return Some(Err(ReaderError::BrokenChunk)),
+            },
             ReaderState::Finished => return Some(Err(ReaderError::ReadingFinished)),
             ReaderState::Closed => return Some(Err(ReaderError::StreamHasClosed)),
         }
 
         None
-    }
-}
-
-#[derive(Debug)]
-pub struct Converter<S: StreamContentView> {
-    buffer: Box<[u8]>,
-    _phantom: PhantomData<S>,
-}
-
-impl<S: StreamContentView> Converter<S> {
-    pub fn read(&self) -> &S {
-        unsafe { S::new(&self.buffer) }
     }
 }

@@ -12,7 +12,7 @@ use crate::generated::{
     dispatcher::{Dispatcher, MessageHandler},
     system::{
         ConsumerAppeared, ConsumerDisappeared, LogType, ProtocolDeclared, ProtocolUndeclared,
-        log::LogView,
+        log::Log,
     },
 };
 
@@ -132,8 +132,8 @@ impl<const MS: usize> System<MS> {
 }
 
 impl<const MS: usize> MessageHandler for System<MS> {
-    fn handle_log(&mut self, message: &LogView, header: Header) {
-        let content = str::from_utf8(message.read_content()).unwrap();
+    fn handle_log(&mut self, message: Log, header: Header) {
+        let content = str::from_utf8(message.content.as_slice()).unwrap();
         let target = self.names[header.src.as_usize() - Self::ARRAY_OFFSET]
             .as_ref()
             .unwrap();

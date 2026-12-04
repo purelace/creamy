@@ -1,9 +1,9 @@
-use alloc::{boxed::Box, string::ToString};
+use alloc::string::ToString;
 use core::fmt::Arguments;
 
 use cbus_core::SubscriberId;
 use creamy_sdk::{
-    stream::StreamId,
+    stream::{Array, StreamId},
     system::{LogType, log::Log},
 };
 
@@ -13,16 +13,21 @@ const SYSTEM: SubscriberId = SubscriberId::new_u8(1).unwrap();
 const ID: StreamId = StreamId::try_new(0).unwrap();
 
 pub fn send_log(string: Arguments, log_type: LogType) {
-    // TODO: use const
     // TODO: fix allocations
     // TODO: implement dynamic stream id
     let mut stream = creamy_sdk::stream::StreamWriter::<Log>::new(get_outgoing(), SYSTEM, ID);
-    let content = if let Some(string) = string.as_str() {
-        Box::from(string.as_bytes())
+    let result = if let Some(string) = string.as_str() {
+        Array::try_from(string.as_bytes())
     } else {
-        Box::from(string.to_string().as_bytes())
+        Array::try_from(string.to_string().as_bytes())
     };
-    stream.send(&Log::new(log_type, content));
+
+    match result {
+        Ok(data) => {
+            stream.send(&Log::new(log_type, data));
+        }
+        Err(_) => todo!(),
+    }
 }
 
 #[macro_export]
