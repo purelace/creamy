@@ -9,7 +9,7 @@ use crate::{
     symbols::{field_entry, generate_docs},
 };
 
-fn build_sum(items: Vec<String>) -> String {
+pub fn build_sum(items: Vec<String>) -> String {
     let sum = items
         .into_iter()
         .reduce(|acc, next| format!("{acc}.and_then(|a| {next}.and_then(|b| a.checked_add(b)))"))
@@ -37,14 +37,24 @@ where
             let kind = match f.kind {
                 EnrichedFieldType::Type { name } => {
                     let path = path_to_string(&name);
-                    size.push(format!("Some(size_of::<{path}>())"));
+                    let value = match path.as_str() {
+                        "i8" | "i16" | "i32" | "i64" | "i128" | "u8" | "u16" | "u32" | "u64"
+                        | "u128" | "f32" | "f64" => format!("Some(size_of::<{path}>())"),
+                        _ => format!("{path}::size_in_bytes().map(|v| v as usize)"),
+                    };
+                    size.push(value);
                     path
                 }
                 EnrichedFieldType::StaticArray { kind, len } => {
                     let path = path_to_string(&kind);
-                    let path = format!("[{path}; {len}]");
-                    size.push(format!("Some(size_of::<{path}>())"));
-                    path
+                    let array = format!("[{path}; {len}]");
+                    let value = match path.as_str() {
+                        "i8" | "i16" | "i32" | "i64" | "i128" | "u8" | "u16" | "u32" | "u64"
+                        | "u128" | "f32" | "f64" => format!("Some(size_of::<{array}>())"),
+                        _ => format!("{path}::size_in_bytes().map(|v| v as usize).and_then(|v| v.checked_mul({len}))"),
+                    };
+                    size.push(value);
+                    array
                 }
                 EnrichedFieldType::HeapArray { kind } => {
                     size.push(String::from("Some(size_of::<u32>())"));
@@ -126,6 +136,7 @@ where
         }
 
         impl $stream_message_trait for $name {
+            #[inline(always)]
             fn size_in_bytes(&self) -> Option<u32> {
                 $size
             }

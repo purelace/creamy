@@ -44,5 +44,12 @@ where
         pub enum $name {
             $variants
         }
+
+        impl $name {
+            #[inline(always)]
+            fn size_in_bytes() -> Option<u32> {
+                Some(size_of::<$name>()).and_then(|v| u32::try_from(v).ok())
+            }
+        }
     }
 }
