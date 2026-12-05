@@ -124,6 +124,7 @@ where
         $derives
         #[repr(transparent)]
         pub struct $name($repr);
+        #[allow(non_upper_case_globals)]
         impl $name {
             $variants
 
