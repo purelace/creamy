@@ -55,6 +55,9 @@ impl<T: Debug> Debug for Array<T> {
 
 impl<T> Drop for Array<T> {
     fn drop(&mut self) {
+        if self.ptr == NonNull::dangling() {
+            return;
+        }
         unsafe {
             for item in self.as_slice_mut() {
                 drop_in_place(core::ptr::from_mut(item));
@@ -98,6 +101,14 @@ impl<T> Array<T> {
         { assert!(align_of::<Array<T>>() == 8, "bug: invalid array alignment") };
 
     fn new_uninit(capacity: u32) -> Self {
+        if capacity == 0 {
+            return Self {
+                ptr: NonNull::dangling(),
+                capacity,
+                _padding: Default::default(),
+            };
+        }
+
         let layout = Layout::array::<T>(capacity as usize).expect("Allocation too large");
         let ptr = unsafe { alloc::alloc::alloc(layout).cast::<T>() };
         if let Some(ptr) = NonNull::new(ptr) {
@@ -540,5 +551,11 @@ mod tests {
         let array: Array<u32> = Array::new(0);
         let mut iter = array.into_iter();
         assert_eq!(iter.next(), None);
+    }
+
+    #[test]
+    fn array_empty() {
+        let array: Array<u32> = Array::new(0);
+        drop(array);
     }
 }
