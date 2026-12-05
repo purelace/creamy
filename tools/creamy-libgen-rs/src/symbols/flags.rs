@@ -1,7 +1,10 @@
-use creamy_libgen::proxy::{EnrichedFlagsSymbol, Flag, FlagUnderlyingType};
-use genco::{lang::rust::Tokens, quote};
+use creamy_libgen::{
+    SymbolIterator,
+    proxy::{EnrichedFlagsSymbol, Flag, FlagUnderlyingType},
+};
+use genco::{lang::rust::Tokens, quote, tokens::quoted};
 
-use crate::{args::Args, derive::generate_derive, symbols::generate_docs};
+use crate::{args::Args, symbols::generate_docs};
 
 fn generate_set_methods(target: &str) -> Tokens {
     quote! {
@@ -79,10 +82,35 @@ fn generate_iterator_impl(target: &str, repr: &str, max_iterations: usize) -> To
     }
 }
 
+fn generate_debug_impl<'s, I>(name: &str, flags: I) -> Tokens
+where
+    I: Iterator<Item = Flag<'s>>,
+{
+    let options = flags
+        .map(|f| {
+            let name = f.name;
+            quote!(Self::$name => Some($(quoted(f.name))),)
+        })
+        .collect::<Vec<_>>();
+    quote! {
+        impl core::fmt::Debug for $name {
+            fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+                let iter = self.into_iter().filter_map(|s| {
+                    match s {
+                        $options
+                        _ => None,
+                    }
+                });
+                f.debug_list().entries(iter).finish()
+            }
+        }
+    }
+}
+
 #[allow(clippy::similar_names)]
 pub fn generate_flags<'s, I>(args: &Args, symbol: EnrichedFlagsSymbol<'s, I>) -> Tokens
 where
-    I: Iterator<Item = Flag<'s>>,
+    I: SymbolIterator<Flag<'s>>,
 {
     let name = symbol.name;
     let repr = match symbol.underlying_type {
@@ -92,17 +120,24 @@ where
         FlagUnderlyingType::U64 => "u64",
         FlagUnderlyingType::U128 => "u128",
     };
-    let derives = generate_derive(
-        args,
-        &[
-            "Default".to_string(),
-            args.binary_write_derive_path(),
-            args.binary_read_derive_path(),
-        ],
-    );
+    let derives = [
+        "Clone".to_string(),
+        "Copy".to_string(),
+        "Default".to_string(),
+        "PartialEq".to_string(),
+        "Eq".to_string(),
+        "PartialOrd".to_string(),
+        "Ord".to_string(),
+        "Hash".to_string(),
+        args.binary_write_derive_path(),
+        args.binary_read_derive_path(),
+    ]
+    .join(",")
+    .clone();
 
-    let variants = symbol
+    let options = symbol
         .options
+        .clone()
         .enumerate()
         .map(|(i, s)| {
             let name = s.name;
@@ -118,21 +153,23 @@ where
     let set_methods = generate_set_methods(name);
     let bitor = generate_bitor_impl(name, repr);
     let bitxor = generate_bitxor_impl(name, repr);
-    let iterator = generate_iterator_impl(name, repr, variants.len());
+    let iterator = generate_iterator_impl(name, repr, options.len());
+    let debug = generate_debug_impl(name, symbol.options);
 
     quote! {
-        $derives
+        #[derive($derives)]
         #[repr(transparent)]
         pub struct $name($repr);
         #[allow(non_upper_case_globals)]
         impl $name {
-            $variants
+            $options
 
             #[inline(always)]
             fn size_in_bytes() -> Option<u32> {
                 Some(size_of::<$name>()).and_then(|v| u32::try_from(v).ok())
             }
         }
+        $debug
         $set_methods
         $bitor
         $bitxor

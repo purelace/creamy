@@ -114,7 +114,7 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
 
     fn generate_flags<I>(&mut self, symbol: EnrichedFlagsSymbol<'s, I>)
     where
-        I: Iterator<Item = Flag<'s>>,
+        I: SymbolIterator<Flag<'s>>,
     {
         self.push_tokens(symbols::generate_flags(&self.args, symbol));
     }
