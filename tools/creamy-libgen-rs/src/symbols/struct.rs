@@ -20,6 +20,7 @@ where
             args.binary_read_derive_path(),
         ],
     );
+    let array = args.array_path();
     let fields = symbol
         .fields
         .clone()
@@ -30,7 +31,7 @@ where
                     format!("[{}; {len}]", path_to_string(&kind))
                 }
                 EnrichedFieldType::HeapArray { kind } => {
-                    format!("&'a [{}]", path_to_string(&kind))
+                    format!("{array}<{}>", path_to_string(&kind))
                 }
                 EnrichedFieldType::Special(_) => unreachable!(),
             };
@@ -42,7 +43,7 @@ where
         $docs
         $derives
         #[repr(C)]
-        pub struct $name$(if symbol.metadata.heap_ref {<'a>}) {
+        pub struct $name {
             $fields
         }
     }
