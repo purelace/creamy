@@ -353,6 +353,10 @@ impl ProtocolRegistry {
         &mut self,
         api: CheckedProtocolApi,
     ) -> (GlobalProtocolId, &mut ProtocolContext) {
+        if let Some(id) = self.name_to_id.get(&api.name) {
+            return (*id, self.map.get_mut(id).expect("unreachable!"));
+        }
+
         let id = self.global_id.issue().expect("Too many protocols declared");
         let global_id = GlobalProtocolId(ProtocolId::new_u8(id).expect("zero value is reserved"));
         self.name_to_id.insert(api.name.clone(), global_id);
