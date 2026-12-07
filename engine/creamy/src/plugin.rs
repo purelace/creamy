@@ -18,6 +18,18 @@ where
     R: Runtime<MM>,
     H: HostSubscriber,
 {
+    pub fn as_custom(&self) -> &H {
+        match self {
+            SubscriberType::Custom(c) => c,
+            SubscriberType::System(_) => {
+                panic!("invalid subscriber type: System, expected: Custom")
+            }
+            SubscriberType::Module(_) => {
+                panic!("invalid subscriber type: Module, expected: Custom")
+            }
+        }
+    }
+
     pub fn as_custom_mut(&mut self) -> &mut H {
         match self {
             SubscriberType::Custom(c) => c,
