@@ -5,7 +5,7 @@ use cbus_core::message::cast_message_ref;
 use creamy_binary::ReadError;
 
 use super::{
-    ChunkType, MAX_STREAM_PAYLOAD, StreamMessage,
+    ChunkType, StreamMessage,
     message::{HandshakeStreamMessage, UntypedStreamMessage},
 };
 
@@ -57,12 +57,8 @@ impl<S: StreamMessage> StreamReader<S> {
             ReaderState::WaitHandshake => match message.chunk_type() {
                 ChunkType::Handshake => {
                     let message: &HandshakeStreamMessage = cast_message_ref(message);
-
-                    let mut capacity = message.size as usize;
-                    capacity += (capacity % MAX_STREAM_PAYLOAD) % capacity;
-
                     self.state = ReaderState::WaitChunks {
-                        buffer: Vec::with_capacity(capacity),
+                        buffer: Vec::with_capacity(message.size as usize),
                     };
                 }
                 ChunkType::Chunk => return Some(Err(ReaderError::InvalidChunkOrder)),
