@@ -75,6 +75,7 @@ impl<const MS: usize> System<MS> {
         protocol_id: ProtocolId,
         consumer: SubscriberId,
     ) {
+        log::debug!("Protocol '{protocol_id}' declared for `{consumer}`");
         assert!(
             self.out.send(
                 &ProtocolDeclared::PREPARED
@@ -91,6 +92,7 @@ impl<const MS: usize> System<MS> {
         protocol_id: ProtocolId,
         consumer: SubscriberId,
     ) {
+        log::debug!("Protocol '{protocol_id}' undeclared");
         assert!(
             self.out.send(
                 &ProtocolUndeclared::PREPARED
@@ -107,6 +109,7 @@ impl<const MS: usize> System<MS> {
         protocol_id: ProtocolId,
         consumer: SubscriberId,
     ) {
+        log::debug!("Consumer '{consumer}' appeared");
         assert!(
             self.out.send(
                 &ConsumerAppeared::PREPARED
@@ -123,6 +126,7 @@ impl<const MS: usize> System<MS> {
         protocol_id: ProtocolId,
         consumer: SubscriberId,
     ) {
+        log::debug!("Consumer '{consumer}' disappeared");
         assert!(
             self.out.send(
                 &ConsumerDisappeared::PREPARED
