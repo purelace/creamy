@@ -12,10 +12,7 @@ mod dispatcher;
 pub mod script;
 mod symbols;
 
-use std::{
-    fmt::{Display, Write as FmtWrite},
-    io::Write as IoWrite,
-};
+use std::{fmt::Display, io::Write as IoWrite};
 
 pub use args::Args;
 use creamy_libgen::{
@@ -151,84 +148,21 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
         self.push_tokens(tokens);
     }
 
-    fn generate_plugin_protocol_table(&mut self, pht: PerfectHashTable) {
-        let mut t = String::with_capacity(2048);
-        t.push('[');
-        for id in &pht.table {
-            let _ = write!(&mut t, "{id}u8, ");
-        }
-        t.push(']');
-
-        let len = pht.table.len();
-        self.push_tokens(quote! {
-            #[unsafe(no_mangle)]
-            #[doc(hidden)]
-            static __INTERNAL__TABLE: [u8; $len] = $t;
-
-            #[unsafe(no_mangle)]
-            #[doc(hidden)]
-            static __INTERNAL__TABLE_SIZE: u8 = $len;
-        });
-
-        let mut s = String::with_capacity(1024);
-        s.push('[');
-        for id in &pht.special_table {
-            let _ = write!(&mut s, "{id}u64, ");
-        }
-        s.push(']');
-
-        let len = pht.special_table.len();
-        self.push_tokens(quote! {
-            #[unsafe(no_mangle)]
-            #[doc(hidden)]
-            static __INTERNAL__SPECIAL: [u64; $len] = $s;
-
-            #[unsafe(no_mangle)]
-            #[doc(hidden)]
-            static __INTERNAL__SPECIAL_TABLE_SIZE: u8 = $len;
-        });
-    }
-
-    fn generate_host_protocol_table(&mut self, pht: PerfectHashTable) {
-        let mut t = String::with_capacity(2048);
-        t.push('[');
-        for id in &pht.table {
-            let _ = write!(&mut t, "{id}u8, ");
-        }
-        t.push(']');
-
-        let len = pht.table.len();
-        self.push_tokens(quote! {
-            pub static TABLE: [u8; $len] = $t;
-        });
-
-        let mut s = String::with_capacity(1024);
-        s.push('[');
-
-        for id in &pht.special_table {
-            let _ = write!(&mut s, "{id}u64, ");
-        }
-
-        s.push(']');
-
-        let len = pht.special_table.len();
-        self.push_tokens(quote! {
-            pub static SPECIAL: [u64; $len] = $s;
-        });
-    }
-
+    //FIX: hide symbols from the user
     fn generate_link_section(&mut self, data: LinkSections) {
         let section = data.protocol.link_section;
 
-        let manifest = data.manifest.symbol_name;
-        let bytes = bytes_to_token(&data.manifest.bytes);
-        let len = data.manifest.bytes.len();
-        self.push_tokens(quote! {
-            #[used]
-            #[unsafe(no_mangle)]
-            #[unsafe(link_section = $(quoted(section)))]
-            static $manifest: [u8; $len] = $bytes;
-        });
+        if let Some(manifest_section) = data.manifest {
+            let manifest = manifest_section.symbol_name;
+            let bytes = bytes_to_token(&manifest_section.bytes);
+            let len = manifest_section.bytes.len();
+            self.push_tokens(quote! {
+                #[used]
+                #[unsafe(no_mangle)]
+                #[unsafe(link_section = $(quoted(section)))]
+                static $manifest: [u8; $len] = $bytes;
+            });
+        }
 
         for ProtocolEntry {
             name,
@@ -247,12 +181,12 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
                 #[used]
                 #[unsafe(no_mangle)]
                 #[unsafe(link_section = $(quoted(section)))]
-                static $contract: [u8; $contract_len] = $bytes;
+                pub static $contract: [u8; $contract_len] = $bytes;
 
                 #[used]
                 #[unsafe(no_mangle)]
                 #[unsafe(link_section = $(quoted(section)))]
-                static $name: [u8; $name_len] = $name_bytes;
+                pub static $name: [u8; $name_len] = $name_bytes;
             });
 
             for LinkSectionEntry {
@@ -267,7 +201,7 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
                     #[used]
                     #[unsafe(no_mangle)]
                     #[unsafe(link_section = $(quoted(section)))]
-                    static $symbol_name: [u8; 32] = $hash;
+                    pub static $symbol_name: [u8; 32] = $hash;
                 });
             }
         }
@@ -284,21 +218,6 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
             panic!("Missing protocol");
         }
     }
-
-    /*
-    fn generate_host_package(&mut self, binary: Vec<u8>) {
-        use std::fmt::Write;
-        let len = binary.len();
-        let mut content = String::new();
-        for byte in binary {
-            let _ = write!(&mut content, "{byte}u8, ");
-        }
-
-        self.push_tokens(quote! {
-            pub static PACKAGE: &[u8; $len] = &[$content];
-        });
-    }
-    */
 }
 
 fn bytes_to_token(hash: &[u8]) -> Tokens {

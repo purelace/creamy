@@ -29,7 +29,6 @@ mod utils;
 use std::collections::HashMap;
 
 use creamy_manifest::Manifest;
-use creamy_phf::{PerfectHashTable, generate_perfect_hash_table};
 use creamy_xmlc::{
     CompilationResult, SemanticModel,
     symbols::{MessageSymbolType, Type},
@@ -92,10 +91,6 @@ pub trait CodeGenerator<'s> {
     where
         P: Iterator<Item = Path>,
         M: Iterator<Item = Message>;
-
-    fn generate_plugin_protocol_table(&mut self, pht: PerfectHashTable);
-
-    fn generate_host_protocol_table(&mut self, pht: PerfectHashTable);
 
     fn generate_link_section(&mut self, data: LinkSections);
 
@@ -211,11 +206,10 @@ impl Codegen {
 
         match self.target {
             Target::Plugin => {
-                Self::generate_link_section(manifest, inner, generator);
+                Self::generate_link_section(manifest, true, inner, generator);
             }
             Target::Host => {
-                Self::generate_host_protocol_table(manifest, generator);
-                //Self::generate_link_section(manifest, inner, generator);
+                Self::generate_link_section(manifest, false, inner, generator);
             }
             Target::Engine | Target::Sdk => {}
         }
@@ -292,40 +286,13 @@ impl Codegen {
         }
     }
 
-    fn generate_host_protocol_table<'s, G: CodeGenerator<'s>>(
-        manifest: &Manifest,
-        generator: &mut G,
-    ) {
-        generator.generate_host_protocol_table(Self::generate_hash_table(manifest));
-    }
-
     fn generate_link_section<'s, G: CodeGenerator<'s>>(
         manifest: &Manifest,
+        generate_manifest_api: bool,
         models: &HashMap<String, SemanticModel>,
         generator: &mut G,
     ) {
-        let data = LinkSections::new(manifest, models);
-        generator.generate_link_section(data);
-    }
-
-    fn generate_hash_table(manifest: &Manifest) -> PerfectHashTable {
-        let samples = manifest
-            .requested_protocols()
-            .keys()
-            .cloned()
-            .enumerate()
-            .map(|(index, path)| (path, index as u8 + 2))
-            .collect::<Vec<_>>();
-
-        let size_of_table: usize = samples.len();
-        assert!(u8::try_from(size_of_table).is_ok());
-        let size_of_table = size_of_table as u8;
-
-        generate_perfect_hash_table(
-            size_of_table.div_ceil(4),
-            size_of_table,
-            samples.iter().map(|(a, b)| (a.as_str(), *b)),
-        )
+        generator.generate_link_section(LinkSections::new(manifest, generate_manifest_api, models));
     }
 
     fn generate_types<'s, G: CodeGenerator<'s>>(

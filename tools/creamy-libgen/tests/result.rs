@@ -253,10 +253,6 @@ impl<'s> CodeGenerator<'s> for Mock {
     {
     }
 
-    fn generate_plugin_protocol_table(&mut self, _: PerfectHashTable) {}
-
-    fn generate_host_protocol_table(&mut self, _: PerfectHashTable) {}
-
     fn generate_link_section(&mut self, _: LinkSections) {}
 
     fn flush(&mut self) -> anyhow::Result<()> {
