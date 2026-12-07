@@ -211,7 +211,7 @@ impl<R: Runtime<MM>, H: HostSubscriber, const MM: usize, const MG: usize, const 
     fn create_host_validation_context(
         &mut self,
         manifest: Package,
-        custom: impl Fn(IncBuf<MM>, OutBuf<MM>) -> PluginState<H>,
+        custom: impl FnOnce(IncBuf<MM>, OutBuf<MM>) -> PluginState<H>,
     ) -> Result<Option<ValidationContext>, Error> {
         let mut api = None;
 
@@ -450,7 +450,7 @@ impl<R: Runtime<MM>, H: HostSubscriber, const MM: usize, const MG: usize, const 
     pub fn register_host_plugin(
         &mut self,
         manifest: Package,
-        custom: impl Fn(IncBuf<MM>, OutBuf<MM>) -> PluginState<H>,
+        custom: impl FnOnce(IncBuf<MM>, OutBuf<MM>) -> PluginState<H>,
     ) -> Option<SubscriberId> {
         let context = self.create_host_validation_context(manifest, custom);
         self.handle_ready_plugin(context)
