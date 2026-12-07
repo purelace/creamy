@@ -7,7 +7,7 @@ use core::{
     alloc::Layout,
     fmt::Debug,
     mem::{ManuallyDrop, MaybeUninit},
-    ops::{Index, IndexMut},
+    ops::{Index, IndexMut, Range},
     ptr::{NonNull, drop_in_place},
 };
 
@@ -200,6 +200,20 @@ impl<T> Index<u32> for Array<T> {
 impl<T> IndexMut<u32> for Array<T> {
     fn index_mut(&mut self, index: u32) -> &mut Self::Output {
         &mut self.as_slice_mut()[index as usize]
+    }
+}
+
+impl<T> Index<Range<u32>> for Array<T> {
+    type Output = [T];
+
+    fn index(&self, range: Range<u32>) -> &Self::Output {
+        &self.as_slice()[range.start as usize..range.end as usize]
+    }
+}
+
+impl<T> IndexMut<Range<u32>> for Array<T> {
+    fn index_mut(&mut self, range: Range<u32>) -> &mut Self::Output {
+        &mut self.as_slice_mut()[range.start as usize..range.end as usize]
     }
 }
 
@@ -557,5 +571,62 @@ mod tests {
     fn array_empty() {
         let array: Array<u32> = Array::new(0);
         drop(array);
+    }
+
+    #[test]
+    fn array_index_range() {
+        let mut array: Array<u32> = Array::new(5);
+        array[0] = 10;
+        array[1] = 20;
+        array[2] = 30;
+        array[3] = 40;
+        array[4] = 50;
+
+        // Test single element range
+        assert_eq!(array[0..1], [10]);
+
+        // Test multi-element range
+        assert_eq!(array[1..3], [20, 30]);
+
+        // Test full range
+        assert_eq!(array[0..5], [10, 20, 30, 40, 50]);
+
+        // Test empty range
+        assert_eq!(array[2..2], []);
+    }
+
+    #[test]
+    fn array_index_range_mut() {
+        let mut array: Array<u32> = Array::new(5);
+        array[0] = 10;
+        array[1] = 20;
+        array[2] = 30;
+        array[3] = 40;
+        array[4] = 50;
+
+        // Modify a single element range
+        let range = &mut array[0..1];
+        range[0] = 100;
+        assert_eq!(array[0], 100);
+
+        // Modify a multi-element range
+        let range = &mut array[1..3];
+        range[0] = 200;
+        range[1] = 300;
+        assert_eq!(array[1], 200);
+        assert_eq!(array[2], 300);
+
+        // Modify the entire range
+        let range = &mut array[0..5];
+        range[0] = 1000;
+        range[1] = 2000;
+        range[2] = 3000;
+        range[3] = 4000;
+        range[4] = 5000;
+        assert_eq!(array[0], 1000);
+        assert_eq!(array[1], 2000);
+        assert_eq!(array[2], 3000);
+        assert_eq!(array[3], 4000);
+        assert_eq!(array[4], 5000);
     }
 }
