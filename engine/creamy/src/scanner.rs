@@ -19,7 +19,7 @@ fn scan_package(pointer: &[u8]) -> Option<Package> {
     Package::read_ne(&mut data).ok()
 }
 
-#[derive(Hash, PartialEq, Eq)]
+#[derive(Debug, Hash, PartialEq, Eq)]
 pub struct CheckedProtocolApi {
     pub access: Access,
     pub name: String,

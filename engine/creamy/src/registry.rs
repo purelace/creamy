@@ -217,7 +217,7 @@ impl Iterator for ConsumerList<'_> {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub(crate) struct Owner {
     id: SubscriberId,
     protocol_id: ProtocolId,
