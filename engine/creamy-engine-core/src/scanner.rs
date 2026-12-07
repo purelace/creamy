@@ -1,6 +1,6 @@
 use alloc::string::String;
 
-#[derive(PartialEq, Eq, Hash)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 pub enum Access {
     /// Single provider - many consumers
     Public = 0,
@@ -38,4 +38,27 @@ pub trait ApiScanner {
         extension_symbol: &str,
         experimental_symbol: &str,
     ) -> ProtocolApi;
+}
+
+impl<T: ApiScanner> ApiScanner for alloc::boxed::Box<T> {
+    fn scan_manifest(&mut self, manifest_symbol: &str) -> Option<&[u8]> {
+        self.as_mut().scan_manifest(manifest_symbol)
+    }
+
+    fn scan_api(
+        &mut self,
+        name_symbol: &str,
+        contract_symbol: &str,
+        stable_symbol: &str,
+        extension_symbol: &str,
+        experimental_symbol: &str,
+    ) -> ProtocolApi {
+        self.as_mut().scan_api(
+            name_symbol,
+            contract_symbol,
+            stable_symbol,
+            extension_symbol,
+            experimental_symbol,
+        )
+    }
 }
