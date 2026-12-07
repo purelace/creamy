@@ -1,4 +1,4 @@
-use alloc::vec::Vec;
+use alloc::{boxed::Box, vec::Vec};
 
 use cbus_core::{UntypedMessage, buffer::DynOutBuf};
 
@@ -68,4 +68,46 @@ pub trait DispatchDelegate: Default {
     );
     fn handle_on_protocol_enabled_event(protocol_id: u8, handler: &mut Self::Handler);
     fn handle_on_protocol_disabled_event(protocol_id: u8, handler: &mut Self::Handler);
+}
+
+#[derive(Default)]
+pub struct BoxDelegate<D>(pub D);
+impl<T, D> DispatchDelegate for BoxDelegate<D>
+where
+    T: Plugin,
+    D: DispatchDelegate<Handler = T>,
+{
+    type Handler = Box<T>;
+
+    fn dispatch_message(
+        &mut self,
+        dispatch_value: u32,
+        message: UntypedMessage,
+        handler: &mut Self::Handler,
+    ) {
+        self.0
+            .dispatch_message(dispatch_value, message, handler.as_mut());
+    }
+
+    fn handle_on_protocol_enabled_event(protocol_id: u8, handler: &mut Self::Handler) {
+        D::handle_on_protocol_enabled_event(protocol_id, handler.as_mut());
+    }
+
+    fn handle_on_protocol_disabled_event(protocol_id: u8, handler: &mut Self::Handler) {
+        D::handle_on_protocol_disabled_event(protocol_id, handler.as_mut());
+    }
+}
+
+impl<T: Plugin> Plugin for Box<T> {
+    type CustomData = T::CustomData;
+    type Delegate = BoxDelegate<T::Delegate>;
+    type OnOverflow = T::OnOverflow;
+
+    fn init(sender: Sender<Self::OnOverflow>, data: Self::CustomData) -> Option<Self> {
+        T::init(sender, data).map(Box::new)
+    }
+
+    fn sender(&mut self) -> &mut Sender<Self::OnOverflow> {
+        self.as_mut().sender()
+    }
 }
