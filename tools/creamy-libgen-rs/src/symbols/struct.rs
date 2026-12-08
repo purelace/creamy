@@ -40,7 +40,7 @@ where
                     let path = path_to_string(&name);
                     let value = match path.as_str() {
                         "i8" | "i16" | "i32" | "i64" | "i128" | "u8" | "u16" | "u32" | "u64"
-                        | "u128" | "f32" | "f64" => format!("Some(size_of::<{path}>())"),
+                        | "u128" | "f32" | "f64" | "bool" => format!("Some(size_of::<{path}>())"),
                         _ => format!("{path}::size_in_bytes().map(|v| v as usize)"),
                     };
                     size.push(value);
@@ -51,7 +51,7 @@ where
                     let array = format!("[{path}; {len}]");
                     let value = match path.as_str() {
                         "i8" | "i16" | "i32" | "i64" | "i128" | "u8" | "u16" | "u32" | "u64"
-                        | "u128" | "f32" | "f64" => format!("Some(size_of::<{array}>())"),
+                        | "u128" | "f32" | "f64" | "bool"=> format!("Some(size_of::<{array}>())"),
                         _ => format!("{path}::size_in_bytes().map(|v| v as usize).and_then(|v| v.checked_mul({len}))"),
                     };
                     size.push(value);

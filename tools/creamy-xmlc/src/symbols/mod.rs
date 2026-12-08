@@ -68,7 +68,7 @@ pub struct ArrayFieldSymbol {
 
 #[derive(Debug)]
 pub enum Type {
-    Numeric((NumericSymbol, Span)),
+    Builtin((NumericSymbol, Span)),
     Flags(FlagsSymbol),
     Enum(EnumSymbol),
     Struct(StructSymbol),
@@ -79,7 +79,7 @@ impl Type {
     #[must_use]
     pub const fn ident(&self) -> IdentifierSymbol {
         match self {
-            Type::Numeric((s, span)) => IdentifierSymbol {
+            Type::Builtin((s, span)) => IdentifierSymbol {
                 span: *span,
                 value: s.name(),
             },

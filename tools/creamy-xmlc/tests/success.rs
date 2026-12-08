@@ -13,10 +13,10 @@ fn success_path() {
     }
     assert_eq!(model.name(), "test");
     assert_eq!(model.version(), &Version::new(0, 0, 1));
-    assert_eq!(model.table().type_count(), 20); //Builtin (12) + Custom (8)
-    let first = &model.table().types()[12];
+    assert_eq!(model.table().type_count(), 21); //Builtin (13) + Custom (8)
+    let first = &model.table().types()[13];
     assert_eq!(first.ident().value.resolve(model.pool()), "TypeOptions");
 
-    let second = &model.table().types()[13];
+    let second = &model.table().types()[14];
     assert_eq!(second.ident().value.resolve(model.pool()), "LogType");
 }

@@ -24,11 +24,11 @@ use crate::{
     },
     error::{ProtocolErrorExt, SemanticError, SyntaxError},
     symbols::{
-        ApiStatus, ArraySymbol, EnumSymbol, F32_ID, F64_ID, FieldMetadata, FieldSymbol, FieldType,
-        FlagsSymbol, HeapArraySymbol, I8_ID, I16_ID, I32_ID, I64_ID, I128_ID, IdentifierSymbol,
-        MessageSymbol, MessageSymbolType, Number, OptionSymbol, PrimitiveRepr, StreamMetadata,
-        StructMetadata, StructSymbol, T_U8_ID, Type, TypeSymbol, U8_ID, U16_ID, U32_ID, U64_ID,
-        U128_ID, VariantSymbol,
+        ApiStatus, ArraySymbol, BOOL_ID, EnumSymbol, F32_ID, F64_ID, FieldMetadata, FieldSymbol,
+        FieldType, FlagsSymbol, HeapArraySymbol, I8_ID, I16_ID, I32_ID, I64_ID, I128_ID,
+        IdentifierSymbol, MessageSymbol, MessageSymbolType, Number, OptionSymbol, PrimitiveRepr,
+        StreamMetadata, StructMetadata, StructSymbol, T_U8_ID, Type, TypeSymbol, U8_ID, U16_ID,
+        U32_ID, U64_ID, U128_ID, VariantSymbol,
     },
     table::{FinishedSymbolTable, SymbolTable, TypeMeta},
     tokenizer::Span,
@@ -133,6 +133,7 @@ impl<'a> Context<'a> {
 
         assert_eq!(pool.get_id_or_add("f32"), F32_ID);
         assert_eq!(pool.get_id_or_add("f64"), F64_ID);
+        assert_eq!(pool.get_id_or_add("bool"), BOOL_ID);
 
         Self {
             source,

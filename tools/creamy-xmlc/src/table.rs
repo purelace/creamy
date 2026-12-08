@@ -101,49 +101,54 @@ impl SymbolTable {
             inner: HashMap::new(),
         };
 
-        instance.register_type(U8_META, Type::Numeric((NumericSymbol::U8, Span::default())));
+        instance.register_type(U8_META, Type::Builtin((NumericSymbol::U8, Span::default())));
         instance.register_type(
             U16_META,
-            Type::Numeric((NumericSymbol::U16, Span::default())),
+            Type::Builtin((NumericSymbol::U16, Span::default())),
         );
         instance.register_type(
             U32_META,
-            Type::Numeric((NumericSymbol::U32, Span::default())),
+            Type::Builtin((NumericSymbol::U32, Span::default())),
         );
         instance.register_type(
             U64_META,
-            Type::Numeric((NumericSymbol::U64, Span::default())),
+            Type::Builtin((NumericSymbol::U64, Span::default())),
         );
         instance.register_type(
             U128_META,
-            Type::Numeric((NumericSymbol::U128, Span::default())),
+            Type::Builtin((NumericSymbol::U128, Span::default())),
         );
 
-        instance.register_type(U8_META, Type::Numeric((NumericSymbol::I8, Span::default())));
+        instance.register_type(U8_META, Type::Builtin((NumericSymbol::I8, Span::default())));
         instance.register_type(
             U16_META,
-            Type::Numeric((NumericSymbol::I16, Span::default())),
+            Type::Builtin((NumericSymbol::I16, Span::default())),
         );
         instance.register_type(
             U32_META,
-            Type::Numeric((NumericSymbol::I32, Span::default())),
+            Type::Builtin((NumericSymbol::I32, Span::default())),
         );
         instance.register_type(
             U64_META,
-            Type::Numeric((NumericSymbol::I64, Span::default())),
+            Type::Builtin((NumericSymbol::I64, Span::default())),
         );
         instance.register_type(
             U128_META,
-            Type::Numeric((NumericSymbol::I128, Span::default())),
+            Type::Builtin((NumericSymbol::I128, Span::default())),
         );
 
         instance.register_type(
             U32_META,
-            Type::Numeric((NumericSymbol::F32, Span::default())),
+            Type::Builtin((NumericSymbol::F32, Span::default())),
         );
         instance.register_type(
             U64_META,
-            Type::Numeric((NumericSymbol::F64, Span::default())),
+            Type::Builtin((NumericSymbol::F64, Span::default())),
+        );
+
+        instance.register_type(
+            U8_META,
+            Type::Builtin((NumericSymbol::Bool, Span::default())),
         );
 
         instance

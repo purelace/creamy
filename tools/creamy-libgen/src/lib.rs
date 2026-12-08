@@ -345,7 +345,7 @@ impl Codegen {
                     };
                     generator.generate_struct(symbol);
                 }
-                Type::Numeric(_) | Type::Error(_) => {}
+                Type::Builtin(_) | Type::Error(_) => {}
             }
         }
     }

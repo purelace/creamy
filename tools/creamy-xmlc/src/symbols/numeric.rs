@@ -23,6 +23,8 @@ pub const I128_ID: StringId = StringId::new(9);
 pub const F32_ID: StringId = StringId::new(10);
 pub const F64_ID: StringId = StringId::new(11);
 
+pub const BOOL_ID: StringId = StringId::new(12);
+
 pub const BUILTIN_PROTOCOL: NonZeroU8 = NonZeroU8::new(1).unwrap();
 pub const U8_META: TypeMeta = TypeMeta::new(Size::B1, Align::B1);
 pub const U16_META: TypeMeta = TypeMeta::new(Size::B2, Align::B2);
@@ -44,6 +46,7 @@ pub const T_I128_ID: TypeId = TypeId::new(StringId::new(9), U128_META);
 
 pub const T_F32_ID: TypeId = TypeId::new(StringId::new(10), U32_META);
 pub const T_F64_ID: TypeId = TypeId::new(StringId::new(11), U64_META);
+pub const T_BOOL_ID: TypeId = TypeId::new(BOOL_ID, U8_META);
 
 #[must_use]
 pub const fn is_builtin_type(ty: TypeId) -> bool {
@@ -59,6 +62,9 @@ pub const fn is_builtin_type(ty: TypeId) -> bool {
             | T_I32_ID
             | T_I64_ID
             | T_I128_ID
+            | T_F32_ID
+            | T_F64_ID
+            | T_BOOL_ID
     )
 }
 
@@ -78,6 +84,9 @@ pub const fn get_builtin_type_name(ty: TypeId) -> StringId {
         T_I32_ID => I32_ID,
         T_I64_ID => I64_ID,
         T_I128_ID => I128_ID,
+        T_F32_ID => F32_ID,
+        T_F64_ID => F64_ID,
+        T_BOOL_ID => BOOL_ID,
         _ => panic!("not a builtin type"),
     }
 }
@@ -96,6 +105,7 @@ pub enum NumericSymbol {
     I128,
     F32,
     F64,
+    Bool,
 }
 
 impl NumericSymbol {
@@ -114,13 +124,14 @@ impl NumericSymbol {
             NumericSymbol::I128 => I128_ID,
             NumericSymbol::F32 => F32_ID,
             NumericSymbol::F64 => F64_ID,
+            NumericSymbol::Bool => BOOL_ID,
         }
     }
 
     #[must_use]
     pub const fn size(&self) -> Size {
         match self {
-            NumericSymbol::U8 | NumericSymbol::I8 => Size::B1,
+            NumericSymbol::Bool | NumericSymbol::U8 | NumericSymbol::I8 => Size::B1,
             NumericSymbol::U16 | NumericSymbol::I16 => Size::B2,
             NumericSymbol::U32 | NumericSymbol::I32 | NumericSymbol::F32 => Size::B4,
             NumericSymbol::U64 | NumericSymbol::I64 | NumericSymbol::F64 => Size::B8,
@@ -131,7 +142,7 @@ impl NumericSymbol {
     #[must_use]
     pub const fn align(&self) -> Align {
         match self {
-            NumericSymbol::U8 | NumericSymbol::I8 => Align::B1,
+            NumericSymbol::Bool | NumericSymbol::U8 | NumericSymbol::I8 => Align::B1,
             NumericSymbol::U16 | NumericSymbol::I16 => Align::B2,
             NumericSymbol::U32 | NumericSymbol::I32 | NumericSymbol::F32 => Align::B4,
             NumericSymbol::U64 | NumericSymbol::I64 | NumericSymbol::F64 => Align::B8,
