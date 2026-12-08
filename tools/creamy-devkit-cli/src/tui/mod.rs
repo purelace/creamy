@@ -99,7 +99,7 @@ fn make_flat_report(model: &SemanticModel, report: &mut MemoryReport, fields: &[
                 Type::Struct(symbol) => {
                     make_flat_report(model, report, &symbol.fields);
                 }
-                Type::Builtin(_) | Type::Enum(_) => {
+                Type::Builtin(_) | Type::Enum(_) | Type::Flags(_) => {
                     report.add_field(SimpleField {
                         name: field.ident.value.resolve(model.pool()).to_string(),
                         kind: tt.name_of_type(s.id).resolve(model.pool()).to_string(),
@@ -107,7 +107,6 @@ fn make_flat_report(model: &SemanticModel, report: &mut MemoryReport, fields: &[
                         align: align as usize,
                     });
                 }
-                Type::Flags(_) => todo!(),
                 Type::Error(_) => {}
             },
             FieldType::StaticArray(array) => {
@@ -163,7 +162,7 @@ fn make_report(model: &SemanticModel, report: &mut MemoryReport, fields: &[Field
                     align: align as usize,
                 });
             }
-            Type::Builtin(_) | Type::Enum(_) => {
+            Type::Builtin(_) | Type::Enum(_) | Type::Flags(_) => {
                 report.add_field(SimpleField {
                     name: field.ident.value.resolve(model.pool()).to_string(),
                     kind: tt.name_of_type(tid).resolve(model.pool()).to_string(),
@@ -171,7 +170,6 @@ fn make_report(model: &SemanticModel, report: &mut MemoryReport, fields: &[Field
                     align: align as usize,
                 });
             }
-            Type::Flags(_) => todo!(),
             Type::Error(_) => {}
         }
     }
