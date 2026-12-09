@@ -1,7 +1,6 @@
 #name    "unknown_directives"
 #version "0.0.1"
 #access  "Public"
-#schema  1
 
 #optimize Layout
 #optimize Flags

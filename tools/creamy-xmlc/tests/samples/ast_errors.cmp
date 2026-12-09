@@ -1,7 +1,6 @@
 #name    "ast_errors"
 #version "5.0.0"
 #access  "Private"
-#schema  1
 
 // unknown keyword
 class

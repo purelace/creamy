@@ -1,7 +1,6 @@
 #name    "struct"
 #version "1.0.0"
 #access  "Private"
-#schema  1
 
 struct Content {
     value0: u32,

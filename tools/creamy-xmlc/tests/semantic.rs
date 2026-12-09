@@ -46,7 +46,6 @@ fn semantic_invalid_directive_values() {
         SemanticError::InvalidDirectiveValue [ expected: "string" ],
         SemanticError::InvalidDirectiveValue [ expected: "string" ],
         SemanticError::InvalidDirectiveValue [ expected: "string" ],
-        SemanticError::InvalidDirectiveValue [ expected: "number" ],
     );
 }
 
@@ -57,7 +56,6 @@ fn semantic_broken_directives() {
         SyntaxError::UnexpectedToken [ expected: "string" ],
         SyntaxError::UnexpectedToken [ expected: "string" ],
         SyntaxError::UnexpectedToken [ expected: "string" ],
-        SyntaxError::UnexpectedToken [ expected: "number" ],
         SyntaxError::UnexpectedToken [ expected: "identifier" ],
     );
 }
@@ -69,7 +67,6 @@ fn semantic_item_already_defined() {
         SemanticError::ItemDefinedMultipleTimes [ name: "name" ],
         SemanticError::ItemDefinedMultipleTimes [ name: "version" ],
         SemanticError::ItemDefinedMultipleTimes [ name: "access" ],
-        SemanticError::ItemDefinedMultipleTimes [ name: "schema" ],
     );
 }
 
@@ -91,7 +88,6 @@ fn semantic_missing_directives() {
             { SemanticError::MissingDirective { name: "name" }.into() },
             { SemanticError::MissingDirective { name: "version" }.into() },
             { SemanticError::MissingDirective { name: "access" }.into() },
-            { SemanticError::MissingDirective { name: "schema" }.into() }
         ]
     );
 }

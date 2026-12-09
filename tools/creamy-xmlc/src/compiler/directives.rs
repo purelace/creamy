@@ -38,16 +38,6 @@ impl Fallback for DirectiveSymbol<Version> {
     }
 }
 
-impl Fallback for DirectiveSymbol<u32> {
-    fn fallback() -> Self {
-        Self {
-            value: 1,
-            value_span: Span::default(),
-            full_span: Span::default(),
-        }
-    }
-}
-
 impl Fallback for DirectiveSymbol<String> {
     fn fallback() -> Self {
         Self {
@@ -118,26 +108,6 @@ fn resolve_access(diag: &mut Diagnostics, root: &DirectiveNode) -> DirectiveSymb
     }
 }
 
-fn resolve_schema(diag: &mut Diagnostics, root: &DirectiveNode) -> DirectiveSymbol<u32> {
-    match &root.value {
-        Parsed::Ok(DefineValueNode::String(node)) => {
-            diag.report_err(SemanticError::InvalidDirectiveValue {
-                expected: "number",
-                span: node.span.into(),
-            })
-        }
-        Parsed::Ok(DefineValueNode::Number(node)) => DirectiveSymbol {
-            value: node.value.parse::<u32>().unwrap(),
-            value_span: node.span,
-            full_span: root.span,
-        },
-        Parsed::Broken(span) => diag.report_err(SyntaxError::UnexpectedToken {
-            expected: "number",
-            span: (*span).into(),
-        }),
-    }
-}
-
 fn parse_version(diag: &mut Diagnostics, value: &str, span: Span) -> Version {
     Version::from_str(value)
         .map_err(|_| SemanticError::InvalidVersionFormat { span: span.into() })
@@ -148,14 +118,12 @@ pub struct Directives {
     pub name: DirectiveSymbol<String>,
     pub version: DirectiveSymbol<Version>,
     pub access: DirectiveSymbol<Access>,
-    pub schema: DirectiveSymbol<u32>,
 }
 
 pub fn resolve_directive_list(diag: &mut Diagnostics, nodes: &[DirectiveNode]) -> Directives {
     let mut name = None;
     let mut version = None;
     let mut access = None;
-    let mut schema = None;
 
     for root in nodes {
         let ident = get_ident_or!(&root.ident, diag, continue);
@@ -187,15 +155,6 @@ pub fn resolve_directive_list(diag: &mut Diagnostics, nodes: &[DirectiveNode]) -
                     span: root.span.into(),
                 });
             }
-            "schema" if schema.is_none() => {
-                schema = Some(resolve_schema(diag, root));
-            }
-            "schema" if schema.is_some() => {
-                diag.report_err::<()>(SemanticError::ItemDefinedMultipleTimes {
-                    name: "schema".to_string(),
-                    span: root.span.into(),
-                });
-            }
             _ => {
                 diag.report_err::<()>(SemanticError::UnknownDirective {
                     span: ident.span.into(),
@@ -222,16 +181,9 @@ pub fn resolve_directive_list(diag: &mut Diagnostics, nodes: &[DirectiveNode]) -
         diag.report_err(SemanticError::MissingDirective { name: "access" })
     };
 
-    let schema = if let Some(schema) = schema {
-        schema
-    } else {
-        diag.report_err(SemanticError::MissingDirective { name: "schema" })
-    };
-
     Directives {
         name,
         version,
         access,
-        schema,
     }
 }

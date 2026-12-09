@@ -1,7 +1,6 @@
 #name    "enum"
 #version "0.0.1"
 #access  "Public"
-#schema  1
 
 enum[C] Identifier {
     Valid   = 0,

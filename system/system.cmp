@@ -1,7 +1,6 @@
 #name    "system"
 #version "1.0.0"
 #access  "Public"
-#schema  1
 
 // Reference: cbus-core
 //[Builtin]

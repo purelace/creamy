@@ -44,8 +44,7 @@ fn too_many_messages() {
     const HEADER: &str = r#"
     #name    "name"
     #version "0.0.1"
-    #access  "Private"
-    #schema  1"#;
+    #access  "Private""#;
 
     let generator = CMPGeneratorBuilder::default()
         .messages(MAX_MESSAGES + 1)

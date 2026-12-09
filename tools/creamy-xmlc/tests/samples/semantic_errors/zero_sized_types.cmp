@@ -1,7 +1,6 @@
 #name    "zero_sized_types"
 #version "0.0.1"
 #access  "Public"
-#schema  1
 
 // Zero sized types
 // Zero sized messages are allowed

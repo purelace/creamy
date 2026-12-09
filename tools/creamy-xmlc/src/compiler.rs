@@ -753,7 +753,6 @@ pub struct SemanticModel {
     name: DirectiveSymbol<String>,
     version: DirectiveSymbol<Version>,
     access: DirectiveSymbol<Access>,
-    schema: DirectiveSymbol<u32>,
     table: FinishedSymbolTable,
     stable: Vec<MessageSymbol>,
     extension: Vec<MessageSymbol>,
@@ -799,7 +798,6 @@ impl SemanticModel {
             name: directives.name,
             version: directives.version,
             access: directives.access,
-            schema: directives.schema,
             table: context.table.finish(),
             stable,
             extension,
@@ -826,11 +824,6 @@ impl SemanticModel {
     #[must_use]
     pub const fn access(&self) -> Access {
         self.access.value
-    }
-
-    #[must_use]
-    pub const fn schema(&self) -> u32 {
-        self.schema.value
     }
 
     #[must_use]

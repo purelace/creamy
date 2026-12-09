@@ -1,7 +1,6 @@
 #name    "stream"
 #version "1.0.0"
 #access  "Private"
-#schema  1
 
 out Fields {
     value0: u32,

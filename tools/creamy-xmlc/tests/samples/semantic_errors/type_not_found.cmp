@@ -1,7 +1,6 @@
 #name    "type_not_found"
 #version "0.0.1"
 #access  "Public"
-#schema  1
 
 //enum[u8] Vec2 {
 //    Help = 0

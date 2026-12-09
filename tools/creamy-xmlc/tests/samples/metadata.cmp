@@ -1,7 +1,6 @@
 #name    "metadata"
 #version "0.0.1"
 #access  "Private"
-#schema  1
 
 // heap_ref: true
 struct String {

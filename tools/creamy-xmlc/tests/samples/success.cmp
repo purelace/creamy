@@ -1,7 +1,6 @@
 #name    "test"
 #version "0.0.1"
 #access  "Public"
-#schema  1
 
 flags TypeOptions {
     Serialize,
