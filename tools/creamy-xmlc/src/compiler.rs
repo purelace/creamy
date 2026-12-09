@@ -18,9 +18,9 @@ use self::template::message_header;
 use crate::{
     Diagnostics,
     ast::{
-        AttributeListNode, ComplexType, DefineValueNode, DirectiveNode, EnumNode, FieldNode,
-        FlagsNode, IdentifierNode, MessageNode, MessageNodeType, Node, NumberNode, OptionNode,
-        Parsed, StructNode, SyntaxTree, SyntaxTreeBuilder, TypeRefNode, VariantNode,
+        ComplexType, DefineValueNode, DirectiveNode, EnumNode, FieldNode, FlagsNode,
+        IdentifierNode, MessageNode, MessageNodeType, Node, NumberNode, OptionNode, Parsed,
+        StructNode, SyntaxTree, SyntaxTreeBuilder, TypeRefNode, VariantNode,
     },
     error::{ProtocolErrorExt, SemanticError, SyntaxError},
     symbols::{
@@ -593,21 +593,6 @@ fn resolve_fields(
     }
 }
 
-fn collect_struct_metadata(
-    _context: &mut Context,
-    heap_ref: bool,
-    _attributes: &[AttributeListNode],
-) -> StructMetadata {
-    let mut metadata = StructMetadata::default();
-    //let attributes = resolve_attribute_list(context, attributes);
-
-    metadata.heap_ref = heap_ref;
-    metadata.builtin = false;
-    //metadata.builtin = attributes.builtin;
-
-    metadata
-}
-
 fn collect_docs(lines: &[Span], context: &Context) -> Box<[String]> {
     lines
         .iter()
@@ -626,7 +611,10 @@ fn resolve_struct(context: &mut Context, node: &StructNode) {
         .or_recover(&mut context.diag);
 
     let ident = resolve_ident(context, ident);
-    let metadata = collect_struct_metadata(context, list.heap_ref, &node.attributes);
+    let metadata = StructMetadata {
+        builtin: false,
+        heap_ref: list.heap_ref,
+    };
     let s = StructSymbol {
         full_span: node.full_span,
         keyword_span: node.keyword_span,

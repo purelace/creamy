@@ -167,26 +167,6 @@ pub struct NamedAttributeParameterNode<'src> {
     pub value: AttributeParameterValueNode<'src>,
 }
 
-#[allow(unused)]
-#[derive(Debug)]
-pub enum AttributeParameterListNode<'src> {
-    Unnamed(AttributeParameterValueNode<'src>),
-    Named(Vec<NamedAttributeParameterNode<'src>>),
-}
-
-#[allow(unused)]
-#[derive(Debug)]
-pub struct AttributeNode<'src> {
-    pub span: Span,
-    pub ident: IdentifierNode<'src>,
-    pub parameters: Option<AttributeParameterListNode<'src>>,
-}
-
-#[derive(Debug, Default)]
-pub struct AttributeListNode<'src> {
-    pub inner: Vec<AttributeNode<'src>>,
-}
-
 #[derive(Debug)]
 pub struct StaticArrayNode<'src> {
     pub span: Span,
@@ -241,7 +221,6 @@ pub struct StructNode<'src> {
     pub full_span: Span,
     pub keyword_span: Span,
     pub docs: Vec<Span>,
-    pub attributes: Vec<AttributeListNode<'src>>,
     pub ident: Parsed<IdentifierNode<'src>>,
     pub fields: Vec<FieldNode<'src>>,
 }
@@ -264,7 +243,6 @@ pub struct EnumNode<'src> {
     pub full_span: Span,
     pub keyword_span: Span,
     pub docs: Vec<Span>,
-    pub attributes: Vec<AttributeListNode<'src>>,
     pub modifier: ModifierNode<'src>,
     pub ident: Parsed<IdentifierNode<'src>>,
     pub variants: Vec<VariantNode<'src>>,
@@ -282,7 +260,6 @@ pub struct FlagsNode<'src> {
     pub full_span: Span,
     pub keyword_span: Span,
     pub docs: Vec<Span>,
-    pub attributes: Vec<AttributeListNode<'src>>,
     pub ident: Parsed<IdentifierNode<'src>>,
     pub options: Vec<OptionNode<'src>>,
 }
@@ -299,7 +276,6 @@ pub struct MessageNode<'src> {
     pub full_span: Span,
     pub keyword_span: Span,
     pub docs: Vec<Span>,
-    pub attributes: Vec<AttributeListNode<'src>>,
     pub ident: Parsed<IdentifierNode<'src>>,
     pub fields: Vec<FieldNode<'src>>,
     pub return_type: Option<Parsed<IdentifierNode<'src>>>,
@@ -379,7 +355,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
 
     pub fn run(mut self, diag: &mut Diagnostics) -> SyntaxTree<'src> {
         let mut tree = SyntaxTree::default();
-        let mut attributes: Vec<AttributeListNode<'src>> = Vec::new();
 
         while let Some(token) = self.tokenizer.next() {
             match token {
@@ -392,43 +367,25 @@ impl<'src> SyntaxTreeBuilder<'src> {
                 Token::Ident(span) => {
                     let docs = self.tokenizer.take_docs();
                     match self.slice_for(span) {
-                        "flags" => tree.flags.push(self.consume_flags(
-                            span,
-                            docs,
-                            core::mem::take(&mut attributes),
-                            diag,
-                        )),
-                        "enum" => tree.enums.push(self.consume_enum(
-                            span,
-                            docs,
-                            core::mem::take(&mut attributes),
-                            diag,
-                        )),
-                        "struct" => tree.complex.push(self.consume_struct(
-                            span,
-                            docs,
-                            core::mem::take(&mut attributes),
-                            diag,
-                        )),
+                        "flags" => tree.flags.push(self.consume_flags(span, docs, diag)),
+                        "enum" => tree.enums.push(self.consume_enum(span, docs, diag)),
+                        "struct" => tree.complex.push(self.consume_struct(span, docs, diag)),
                         "inc" => tree.complex.push(self.consume_message(
                             span,
                             MessageNodeType::Inc,
                             docs,
-                            core::mem::take(&mut attributes),
                             diag,
                         )),
                         "out" => tree.complex.push(self.consume_message(
                             span,
                             MessageNodeType::Out,
                             docs,
-                            core::mem::take(&mut attributes),
                             diag,
                         )),
                         "dup" => tree.complex.push(self.consume_message(
                             span,
                             MessageNodeType::Dup,
                             docs,
-                            core::mem::take(&mut attributes),
                             diag,
                         )),
                         other => {
@@ -609,7 +566,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
         &mut self,
         keyword_span: Span,
         docs: Vec<Span>,
-        attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
     ) -> FlagsNode<'src> {
         let ident = self.consume_ident_or_skip_until(any!(LBrace));
@@ -622,7 +578,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
             full_span: Span::extend(keyword_span, rbrace_span),
             keyword_span,
             docs,
-            attributes,
             ident,
             options,
         }
@@ -713,7 +668,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
         &mut self,
         keyword_span: Span,
         docs: Vec<Span>,
-        attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
     ) -> EnumNode<'src> {
         let modifier = self.consume_modifier(diag);
@@ -727,7 +681,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
             full_span: Span::extend(keyword_span, rbrace_span),
             keyword_span,
             docs,
-            attributes,
             modifier,
             ident,
             variants,
@@ -921,7 +874,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
         &mut self,
         keyword_span: Span,
         docs: Vec<Span>,
-        attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
     ) -> ComplexType<'src> {
         let ident = self.consume_ident_or_skip_until(any!(LBrace));
@@ -934,7 +886,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
             full_span: Span::extend(keyword_span, rbrace_span),
             keyword_span,
             docs,
-            attributes,
             ident,
             fields,
         })
@@ -945,7 +896,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
         keyword_span: Span,
         kind: MessageNodeType,
         docs: Vec<Span>,
-        attributes: Vec<AttributeListNode<'src>>,
         diag: &mut Diagnostics,
     ) -> ComplexType<'src> {
         let ident = self.consume_ident_or_skip_until(any!(LBrace, Hyphen));
@@ -977,7 +927,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
             full_span: Span::extend(keyword_span, rbrace_span),
             keyword_span,
             docs,
-            attributes,
             ident,
             fields,
             return_type,
