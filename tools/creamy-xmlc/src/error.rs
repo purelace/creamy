@@ -5,11 +5,12 @@ use crate::Diagnostics;
 
 fn format_list(list: &[&str]) -> String {
     match list {
-        [] => "nothing".to_string(),
         [item] => format!("`{item}`"),
         [a, b] => format!("`{a}` or `{b}`"),
         _ => {
-            let (last, elements) = list.split_last().unwrap();
+            let Some((last, elements)) = list.split_last() else {
+                return String::new();
+            };
             let joined = elements
                 .iter()
                 .map(|s| format!("`{s}`"))
