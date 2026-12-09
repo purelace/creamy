@@ -165,7 +165,7 @@ pub enum SemanticError {
     TooManyMessages,
 
     #[error("item with name `{name}` already exist")]
-    NameDefinedMultipleTimes {
+    ItemDefinedMultipleTimes {
         name: String,
         #[label("Here")]
         span: SourceSpan,

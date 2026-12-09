@@ -96,7 +96,7 @@ impl Scope {
         if self.inner.insert(id) {
             true
         } else {
-            diag.report_err(SemanticError::NameDefinedMultipleTimes {
+            diag.report_err(SemanticError::ItemDefinedMultipleTimes {
                 name: ident.value.to_string(),
                 span: ident.span.into(),
             })
@@ -331,7 +331,7 @@ fn resolve_variants(
                 if !scope.insert(ident_id) {
                     context
                         .diag
-                        .report_err::<()>(SemanticError::NameDefinedMultipleTimes {
+                        .report_err::<()>(SemanticError::ItemDefinedMultipleTimes {
                             name: ident.value.to_string(),
                             span: ident.span.into(),
                         });
