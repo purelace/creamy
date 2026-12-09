@@ -1,5 +1,3 @@
-use std::num::ParseIntError;
-
 use miette::{Diagnostic, SourceSpan};
 use thiserror::Error;
 
@@ -37,29 +35,6 @@ pub enum SyntaxError {
     #[diagnostic(code(syntax::invalid_access))]
     #[diagnostic(help("allowed values: Public, Private"))]
     InvalidAccess {
-        #[label("Here")]
-        span: SourceSpan,
-    },
-
-    #[error("[P007] Invalid direction value")]
-    #[diagnostic(code(syntax::invalid_direction))]
-    #[diagnostic(help("allowed values: Incoming, Outgoing, Duplex"))]
-    InvalidDirection {
-        #[label("Here")]
-        span: SourceSpan,
-    },
-
-    #[error("[P009] Int parse error: {error}")]
-    #[diagnostic(code(syntax::int_error))]
-    IntParse {
-        #[label("Here")]
-        span: SourceSpan,
-        error: ParseIntError,
-    },
-
-    #[error("[P012] Not a number")]
-    #[diagnostic(code(syntax::nan))]
-    NotANumber {
         #[label("Here")]
         span: SourceSpan,
     },
@@ -184,8 +159,6 @@ pub enum SemanticError {
 
     //#[error("[P210] {0}: Message reference is not allowed.")]
     //MessageReference(String),
-
-    // --- Protocol Limits ---
     #[error("too many messages in protocol")]
     #[diagnostic(code(ast::too_many_messages))]
     #[diagnostic(help("max 256"))]
@@ -193,13 +166,6 @@ pub enum SemanticError {
 
     #[error("item with name `{name}` already exist")]
     NameDefinedMultipleTimes {
-        name: String,
-        #[label("Here")]
-        span: SourceSpan,
-    },
-
-    #[error("unknown attribute `{name}`")]
-    UnknownAttribute {
         name: String,
         #[label("Here")]
         span: SourceSpan,

@@ -26,22 +26,18 @@ pub fn zeroize_span(err: &mut ProtocolError) {
         ProtocolError::SyntaxError(syntax) => match syntax {
             SyntaxError::InvalidVersionFormat { span }
             | SyntaxError::InvalidAccess { span }
-            | SyntaxError::InvalidDirection { span }
-            | SyntaxError::IntParse { span, .. }
             | SyntaxError::UnknownKeyword { span, .. }
             | SyntaxError::UnexpectedToken { span, .. }
             | SyntaxError::UnexpectedTokenWithList { span, .. }
             | SyntaxError::UnexpectedTrailingTokens { span }
             | SyntaxError::MissingDelimiter { span, .. }
-            | SyntaxError::UnexpectedEOF { span }
-            | SyntaxError::NotANumber { span } => *span = zero_span(),
+            | SyntaxError::UnexpectedEOF { span } => *span = zero_span(),
         },
         ProtocolError::SemanticError(e) => match e {
             SemanticError::InvalidEnumUnderlyingType { span }
             | SemanticError::CannotResolveFieldTypeNotFound { span, .. }
             | SemanticError::ZeroSize { span, .. }
             | SemanticError::EnumVariantValueOutOfRange { span, .. }
-            | SemanticError::UnknownAttribute { span, .. }
             | SemanticError::NameDefinedMultipleTimes { span, .. } => *span = zero_span(),
             SemanticError::TooManyMessages => {}
         },
