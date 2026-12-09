@@ -10,10 +10,10 @@ use crate::{Path, SymbolIterator, utils::AbsolutePath};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EnrichedFieldType {
-    Type { name: Path },
-    StaticArray { kind: Path, len: u64 },
+    Type { name: Path, id: TypeId },
+    StaticArray { kind: Path, len: u64, id: TypeId },
     Special(SpecialType),
-    HeapArray { kind: Path },
+    HeapArray { kind: Path, id: TypeId },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,13 +47,16 @@ impl<I: Iterator<Item = FieldSymbol> + Clone> FieldList<'_, I> {
         match kind {
             FieldType::Type(s) => EnrichedFieldType::Type {
                 name: self.get_path(s.id),
+                id: s.id,
             },
             FieldType::StaticArray(s) => EnrichedFieldType::StaticArray {
                 kind: self.get_path(s.kind),
                 len: s.len.value(),
+                id: s.kind,
             },
             FieldType::HeapArray(s) => EnrichedFieldType::HeapArray {
                 kind: self.get_path(s.kind),
+                id: s.kind,
             },
             FieldType::Special(s) => EnrichedFieldType::Special(s),
         }

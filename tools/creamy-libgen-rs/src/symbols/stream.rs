@@ -1,6 +1,5 @@
 mod content;
 
-pub use content::build_sum;
 use creamy_libgen::{
     SymbolIterator,
     proxy::{EnrichedFieldSymbol, EnrichedMessageSymbol, MessageType},

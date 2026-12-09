@@ -7,7 +7,7 @@ use creamy_libgen::{
     prelude::*,
     proxy::{EnrichedMessageSymbol, EnrichedStructSymbol, Flag, MessageType},
 };
-use creamy_xmlc::symbols::{FieldMetadata, Number};
+use creamy_xmlc::symbols::{FieldMetadata, Number, T_U8_ID, T_U16_ID, T_U64_ID};
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
 
@@ -28,8 +28,9 @@ where
     assert_eq!(symbol.protocol, 2);
     assert_eq!(symbol.kind, 1);
     assert_eq!(symbol.dispatch_value, 2u32 << 16 | 1u32);
+    let fields = symbol.fields.collect::<Vec<_>>();
     assert_eq!(
-        symbol.fields.collect::<Vec<_>>(),
+        fields,
         [
             header_field("dst", EnrichedFieldType::Special(SpecialType::SubscriberId)),
             header_field(
@@ -41,13 +42,20 @@ where
                 "kind",
                 EnrichedFieldType::Type {
                     name: Path::from_global("u8"),
+                    id: T_U8_ID,
                 }
             ),
             EnrichedFieldSymbol {
                 docs: Box::new([]),
                 name: "permissions",
                 kind: EnrichedFieldType::Type {
-                    name: Path::from_absolute(AbsolutePath::from_iter(["system", "Permissions"]))
+                    name: Path::from_absolute(AbsolutePath::from_iter(["system", "Permissions"])),
+                    id: {
+                        match fields[4].kind {
+                            EnrichedFieldType::Type { id, .. } => id,
+                            _ => unreachable!(),
+                        }
+                    }
                 },
                 metadata: FieldMetadata::default(),
             },
@@ -57,6 +65,7 @@ where
                 kind: EnrichedFieldType::StaticArray {
                     kind: Path::from_global("u8"),
                     len: 1,
+                    id: T_U8_ID,
                 },
                 metadata: FieldMetadata {
                     padding: true,
@@ -68,6 +77,7 @@ where
                 name: "class",
                 kind: EnrichedFieldType::Type {
                     name: Path::from_global("u16"),
+                    id: T_U16_ID,
                 },
                 metadata: FieldMetadata::default(),
             },
@@ -77,6 +87,7 @@ where
                 kind: EnrichedFieldType::StaticArray {
                     kind: Path::from_global("u8"),
                     len: 24,
+                    id: T_U8_ID,
                 },
                 metadata: FieldMetadata {
                     padding: true,
@@ -99,14 +110,21 @@ where
     assert_eq!(symbol.protocol, 2);
     assert_eq!(symbol.kind, 0);
     assert_eq!(symbol.dispatch_value, 2u32 << 16);
+    let fields = symbol.fields.collect::<Vec<_>>();
     assert_eq!(
-        symbol.fields.collect::<Vec<_>>(),
+        fields,
         [
             EnrichedFieldSymbol {
                 docs: Box::new([]),
                 name: "level",
                 kind: EnrichedFieldType::Type {
                     name: Path::from_absolute(AbsolutePath::from_iter(["system", "Level"])),
+                    id: {
+                        match fields[0].kind {
+                            EnrichedFieldType::Type { id, .. } => id,
+                            _ => unreachable!(),
+                        }
+                    }
                 },
                 metadata: FieldMetadata::default(),
             },
@@ -115,7 +133,8 @@ where
                 name: "__padding0",
                 kind: EnrichedFieldType::StaticArray {
                     kind: Path::from_global("u8"),
-                    len: 7
+                    len: 7,
+                    id: T_U8_ID
                 },
                 metadata: FieldMetadata {
                     padding: true,
@@ -126,7 +145,13 @@ where
                 docs: Box::new([]),
                 name: "content",
                 kind: EnrichedFieldType::Type {
-                    name: Path::from_absolute(AbsolutePath::from_iter(["system", "String"]))
+                    name: Path::from_absolute(AbsolutePath::from_iter(["system", "String"])),
+                    id: {
+                        match fields[2].kind {
+                            EnrichedFieldType::Type { id, .. } => id,
+                            _ => unreachable!(),
+                        }
+                    }
                 },
                 metadata: FieldMetadata {
                     padding: false,
@@ -218,7 +243,8 @@ impl<'s> CodeGenerator<'s> for Mock {
                     docs: Box::new([]),
                     name: "value",
                     kind: EnrichedFieldType::Type {
-                        name: Path::from_global("u64")
+                        name: Path::from_global("u64"),
+                        id: T_U64_ID,
                     },
                     metadata: FieldMetadata::default(),
                 }]
@@ -233,7 +259,8 @@ impl<'s> CodeGenerator<'s> for Mock {
                     docs: Box::new([]),
                     name: "inner",
                     kind: EnrichedFieldType::HeapArray {
-                        kind: Path::from_global("u8")
+                        kind: Path::from_global("u8"),
+                        id: T_U8_ID
                     },
                     metadata: FieldMetadata {
                         padding: false,

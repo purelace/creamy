@@ -11,7 +11,7 @@ pub mod prelude {
     pub use creamy_phf::PerfectHashTable;
     pub use creamy_xmlc::{
         Api,
-        symbols::{FieldMetadata, PrimitiveRepr, SpecialType, StreamMetadata},
+        symbols::{FieldMetadata, PrimitiveRepr, SpecialType, StreamMetadata, is_builtin_type},
     };
 
     pub use crate::{
