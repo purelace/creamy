@@ -92,7 +92,7 @@ syn = { version = "3.0.10", features = ["full"] }
 proc-macro2 = "1.0.107"
 
 [workspace.dependencies.serde]
-version = "1.0.229"
+version = "1.0.230"
 default-features = false
 features = ["derive"]
 
