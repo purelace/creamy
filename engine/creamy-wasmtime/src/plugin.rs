@@ -15,6 +15,27 @@ pub struct WasmPlugin {
     pub(crate) instance: Instance,
 }
 
+impl WasmPlugin {
+    fn read_from_global<T, F>(&mut self, symbol: &str, parser: F) -> Option<T>
+    where
+        F: FnOnce(&[u8], usize) -> Option<T>,
+    {
+        let offset = self
+            .instance
+            .get_global(&mut self.store, symbol)?
+            .get(&mut self.store)
+            .i32()?
+            .cast_unsigned() as usize;
+
+        let memory = self.instance.get_memory(&mut self.store, "memory")?;
+        parser(memory.data(&self.store), offset)
+    }
+
+    fn read_hash(&mut self, symbol: &str) -> Option<[u8; 32]> {
+        self.read_from_global(symbol, |data, o| data.get(o..o + 32)?.try_into().ok())
+    }
+}
+
 impl ApiScanner for WasmPlugin {
     fn scan_manifest(&mut self, manifest_symbol: &str) -> Option<&[u8]> {
         let offset = self
@@ -36,84 +57,25 @@ impl ApiScanner for WasmPlugin {
         extension_symbol: &str,
         experimental_symbol: &str,
     ) -> ProtocolApi {
-        let name = self
-            .instance
-            .get_global(&mut self.store, name_symbol)
-            .and_then(|g| g.get(&mut self.store).i32())
-            .and_then(|o| {
-                let memory = self.instance.get_memory(&mut self.store, "memory")?;
-                let memory_data = memory.data(&self.store);
-                let o = o.cast_unsigned() as usize;
-                let length: [u8; 4] = memory_data[o..o + 4]
-                    .try_into()
-                    .expect("slice with incorrect length");
-                let length = u32::from_le_bytes(length);
-                let name = &memory_data[o + 4..o + 4 + length as usize];
-                let string = String::from_utf8_lossy(name).to_string();
-                Some(string)
-            });
+        let name = self.read_from_global(name_symbol, |data, o| {
+            let len_bytes: [u8; 4] = data.get(o..o + 4)?.try_into().ok()?;
+            let len = u32::from_le_bytes(len_bytes) as usize;
+            let bytes = data.get(o + 4..o + 4 + len)?;
+            Some(String::from_utf8_lossy(bytes).into_owned())
+        });
 
-        let contract = self
-            .instance
-            .get_global(&mut self.store, contract_symbol)
-            .and_then(|g| g.get(&mut self.store).i32())
-            .and_then(|o| {
-                let memory = self.instance.get_memory(&mut self.store, "memory")?;
-                let memory_data = memory.data(&self.store);
-                let o = o.cast_unsigned() as usize;
-                let access = Access::from_byte(memory_data[o])?;
-                let provide = memory_data[o + 1] == 1;
-                Some((access, provide))
-            });
-
-        let stable = self
-            .instance
-            .get_global(&mut self.store, stable_symbol)
-            .and_then(|g| g.get(&mut self.store).i32())
-            .and_then(|o| {
-                let memory = self.instance.get_memory(&mut self.store, "memory")?;
-                let memory_data = memory.data(&self.store);
-                let o = o.cast_unsigned() as usize;
-                let hash: [u8; 32] = memory_data[o..o + 32]
-                    .try_into()
-                    .expect("slice with incorrect length");
-                Some(hash)
-            });
-
-        let extension = self
-            .instance
-            .get_global(&mut self.store, extension_symbol)
-            .and_then(|g| g.get(&mut self.store).i32())
-            .and_then(|o| {
-                let memory = self.instance.get_memory(&mut self.store, "memory")?;
-                let memory_data = memory.data(&self.store);
-                let o = o.cast_unsigned() as usize;
-                let hash: [u8; 32] = memory_data[o..o + 32]
-                    .try_into()
-                    .expect("slice with incorrect length");
-                Some(hash)
-            });
-
-        let experimental = self
-            .instance
-            .get_global(&mut self.store, experimental_symbol)
-            .and_then(|g| g.get(&mut self.store).i32())
-            .and_then(|o| {
-                let memory = self.instance.get_memory(&mut self.store, "memory")?;
-                let memory_data = memory.data(&self.store);
-                let o = o.cast_unsigned() as usize;
-                let hash: [u8; 32] = memory_data[o..o + 32]
-                    .try_into()
-                    .expect("slice with incorrect length");
-                Some(hash)
-            });
+        let contract = self.read_from_global(contract_symbol, |data, o| {
+            let access = Access::from_byte(*data.get(o)?)?;
+            let provide = *data.get(o + 1)? == 1;
+            Some((access, provide))
+        });
 
         ProtocolApi {
             name,
             contract,
-            stable,
-            extension,
-            experimental,
+            stable: self.read_hash(stable_symbol),
+            extension: self.read_hash(extension_symbol),
+            experimental: self.read_hash(experimental_symbol),
         }
     }
 }
