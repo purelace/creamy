@@ -101,7 +101,7 @@ fn resolve_version(diag: &mut Diagnostics, root: &DirectiveNode) -> DirectiveSym
 fn resolve_access(diag: &mut Diagnostics, root: &DirectiveNode) -> DirectiveSymbol<Access> {
     match &root.value {
         Parsed::Ok(DefineValueNode::String(node)) => DirectiveSymbol {
-            value: Access::from_str(node.value).unwrap(),
+            value: Access::resolve(node.value, node.span).or_recover(diag),
             value_span: node.span,
             full_span: root.span,
         },

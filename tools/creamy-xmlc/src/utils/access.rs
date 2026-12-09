@@ -1,8 +1,11 @@
 #![cfg_attr(coverage_nightly, coverage(off))]
 
-use core::{fmt::Display, str::FromStr};
+use core::fmt::Display;
 
-use crate::error::Fallback;
+use crate::{
+    Span,
+    error::{Fallback, SemanticError},
+};
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Access {
@@ -22,16 +25,12 @@ impl Access {
             Access::Private => 1,
         }
     }
-}
 
-impl FromStr for Access {
-    type Err = ();
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
+    pub(crate) fn resolve(s: &str, span: Span) -> Result<Self, SemanticError> {
         match s {
             "Public" => Ok(Access::Public),
             "Private" => Ok(Access::Private),
-            _ => Err(()),
+            _ => Err(SemanticError::InvalidAccess { span: span.into() }),
         }
     }
 }

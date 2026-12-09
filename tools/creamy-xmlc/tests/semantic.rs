@@ -114,6 +114,14 @@ fn semantic_invalid_version_format() {
     );
 }
 
+#[test]
+fn semantic_invalid_access() {
+    assert_diag!(
+        "samples/semantic_errors/invalid_access.cmp",
+        SemanticError::InvalidAccess [],
+    );
+}
+
 /*
 #[test]
 fn missing_reference_in_struct() {
