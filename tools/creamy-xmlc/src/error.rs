@@ -23,14 +23,6 @@ fn format_list(list: &[&str]) -> String {
 #[derive(Debug, Error, Diagnostic, Clone, PartialEq, Eq)]
 #[diagnostic(severity(Error))]
 pub enum SyntaxError {
-    #[error("[P003] Invalid version format")]
-    #[diagnostic(code(syntax::invalid_version_format))]
-    #[diagnostic(help("allowed syntax: MAJOR.MINOR.PATCH"))]
-    InvalidVersionFormat {
-        #[label("Here")]
-        span: SourceSpan,
-    },
-
     #[error("[P006] Invalid access value")]
     #[diagnostic(code(syntax::invalid_access))]
     #[diagnostic(help("allowed values: Public, Private"))]
@@ -119,6 +111,14 @@ impl Fallback for bool {
 #[derive(Debug, Error, Clone, PartialEq, Eq, Diagnostic)]
 #[diagnostic(severity(Error))]
 pub enum SemanticError {
+    #[error("invalid version format")]
+    #[diagnostic(code(semantic::invalid_version_format))]
+    #[diagnostic(help("allowed syntax: MAJOR.MINOR.PATCH"))]
+    InvalidVersionFormat {
+        #[label("Here")]
+        span: SourceSpan,
+    },
+
     #[error("zero sized {kind} is not allowed")]
     #[diagnostic(code(semantic::zero_size))]
     ZeroSize {

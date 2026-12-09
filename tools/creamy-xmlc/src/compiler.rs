@@ -736,7 +736,7 @@ fn resolve_complex_types(tree: &SyntaxTree, context: &mut Context) {
 
 fn parse_version(diag: &mut Diagnostics, value: &str, span: Span) -> Version {
     Version::from_str(value)
-        .map_err(|_| SyntaxError::InvalidVersionFormat { span: span.into() })
+        .map_err(|_| SemanticError::InvalidVersionFormat { span: span.into() })
         .or_recover(diag)
 }
 

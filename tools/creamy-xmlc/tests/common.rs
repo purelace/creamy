@@ -24,8 +24,7 @@ pub const fn zero_span() -> SourceSpan {
 pub fn zeroize_span(err: &mut ProtocolError) {
     match err {
         ProtocolError::SyntaxError(syntax) => match syntax {
-            SyntaxError::InvalidVersionFormat { span }
-            | SyntaxError::InvalidAccess { span }
+            SyntaxError::InvalidAccess { span }
             | SyntaxError::UnknownKeyword { span, .. }
             | SyntaxError::UnexpectedToken { span, .. }
             | SyntaxError::UnexpectedTokenWithList { span, .. }
@@ -34,7 +33,8 @@ pub fn zeroize_span(err: &mut ProtocolError) {
             | SyntaxError::UnexpectedEOF { span } => *span = zero_span(),
         },
         ProtocolError::SemanticError(e) => match e {
-            SemanticError::InvalidEnumUnderlyingType { span }
+            SemanticError::InvalidVersionFormat { span }
+            | SemanticError::InvalidEnumUnderlyingType { span }
             | SemanticError::CannotResolveFieldTypeNotFound { span, .. }
             | SemanticError::ZeroSize { span, .. }
             | SemanticError::EnumVariantValueOutOfRange { span, .. }
