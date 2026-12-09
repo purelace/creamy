@@ -1,5 +1,4 @@
 mod template;
-mod utils;
 
 use std::{
     collections::{HashMap, HashSet},
