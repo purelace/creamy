@@ -136,7 +136,7 @@ impl InnerLoader {
 
             drop(permit);
 
-            Some(state_write.data.to_vec().into_boxed_slice())
+            Some(state_write.data.clone().into_boxed_slice())
 
             // TODO: wasm parser
             //log::info!(
