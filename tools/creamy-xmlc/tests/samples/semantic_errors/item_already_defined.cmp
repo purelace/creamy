@@ -1,0 +1,11 @@
+#name    "item_already_defined"
+#name    "foo"
+
+#version "0.0.1"
+#version "1.0.0"
+
+#access  "Public"
+#access  "Private"
+
+#schema  1
+#schema  0

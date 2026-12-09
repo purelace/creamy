@@ -1,5 +1,3 @@
-//#![deny(clippy::todo)]
-
 use std::iter::Peekable;
 
 use crate::{
@@ -148,6 +146,7 @@ impl Node for DefineValueNode<'_> {
 
 #[derive(Debug)]
 pub struct DirectiveNode<'src> {
+    pub span: Span,
     pub ident: Parsed<IdentifierNode<'src>>,
     pub value: Parsed<DefineValueNode<'src>>,
 }
@@ -476,9 +475,12 @@ impl<'src> SyntaxTreeBuilder<'src> {
     }
 
     fn parse_directive_node(&mut self) -> DirectiveNode<'src> {
+        let ident = self.consume_ident_or_skip_until(any!(String, Number));
+        let value = self.consume_define_value_node();
         DirectiveNode {
-            ident: self.consume_ident_or_skip_until(any!(String, Number)),
-            value: self.consume_define_value_node(),
+            span: Span::extend(ident.span(), value.span()),
+            ident,
+            value,
         }
     }
 

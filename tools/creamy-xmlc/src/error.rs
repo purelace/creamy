@@ -170,4 +170,20 @@ pub enum SemanticError {
         #[label("Here")]
         span: SourceSpan,
     },
+
+    #[error("invalid directive value, expected `{expected}`")]
+    InvalidDirectiveValue {
+        expected: &'static str,
+        #[label("Here")]
+        span: SourceSpan,
+    },
+
+    #[error("missing `{name}` directive")]
+    MissingDirective { name: &'static str },
+
+    #[error("unknown directive")]
+    UnknownDirective {
+        #[label("Here")]
+        span: SourceSpan,
+    },
 }

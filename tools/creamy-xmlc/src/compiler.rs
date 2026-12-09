@@ -1,9 +1,9 @@
+mod directives;
 mod template;
 
 use std::{
     collections::{HashMap, HashSet},
     num::ParseIntError,
-    str::FromStr,
 };
 
 use creamy_binary::BinaryWriter;
@@ -13,13 +13,16 @@ use petgraph::{
 };
 use semver::Version;
 
-use self::template::message_header;
+use self::{
+    directives::{DirectiveSymbol, resolve_directive_list},
+    template::message_header,
+};
 use crate::{
     Diagnostics,
     ast::{
-        ComplexType, DefineValueNode, DirectiveNode, EnumNode, FieldNode, FlagsNode,
-        IdentifierNode, MessageNode, MessageNodeType, Node, NumberNode, OptionNode, Parsed,
-        StructNode, SyntaxTree, SyntaxTreeBuilder, TypeRefNode, VariantNode,
+        ComplexType, EnumNode, FieldNode, FlagsNode, IdentifierNode, MessageNode, MessageNodeType,
+        Node, NumberNode, OptionNode, Parsed, StructNode, SyntaxTree, SyntaxTreeBuilder,
+        TypeRefNode, VariantNode,
     },
     error::{ProtocolErrorExt, SemanticError, SyntaxError},
     symbols::{
@@ -38,38 +41,38 @@ use crate::{
     },
 };
 
+#[macro_export]
 macro_rules! get_inner_or {
-    ($node: expr, $context: expr, $behavior: expr, $expected: expr) => {
+    ($node: expr, $diag: expr, $behavior: expr, $expected: expr) => {
         match $node {
             Parsed::Ok(node) => node,
             &Parsed::Broken(span) => {
-                $context
-                    .diag
-                    .report_err::<()>(SyntaxError::UnexpectedToken {
-                        expected: $expected,
-                        span: span.into(),
-                    });
+                $diag.report_err::<()>(SyntaxError::UnexpectedToken {
+                    expected: $expected,
+                    span: span.into(),
+                });
                 $behavior
             }
         }
     };
 }
 
+#[macro_export]
 macro_rules! get_ident_or {
-    ($node: expr, $context: expr, $behavior: expr) => {
-        get_inner_or!($node, $context, $behavior, "identifier")
+    ($node: expr, $diag: expr, $behavior: expr) => {
+        $crate::get_inner_or!($node, $diag, $behavior, "identifier")
     };
 }
 
 macro_rules! get_number_or {
-    ($node: expr, $context: expr, $behavior: expr) => {
-        get_inner_or!($node, $context, $behavior, "number")
+    ($node: expr, $diag: expr, $behavior: expr) => {
+        get_inner_or!($node, $diag, $behavior, "number")
     };
 }
 
 macro_rules! get_type_or {
-    ($node: expr, $context: expr, $behavior: expr) => {
-        get_inner_or!($node, $context, $behavior, "type")
+    ($node: expr, $diag: expr, $behavior: expr) => {
+        get_inner_or!($node, $diag, $behavior, "type")
     };
 }
 
@@ -186,19 +189,19 @@ fn build_dependency_graph<'src>(
     let mut graph = DiGraph::<&str, ()>::new();
 
     for (i, node) in tree.complex.iter().enumerate() {
-        let ident = get_ident_or!(node.ident(), context, continue);
+        let ident = get_ident_or!(node.ident(), context.diag, continue);
         let index = graph.add_node(ident.value);
         map.insert(ident.value, index);
         transform.insert(index, i);
     }
 
     for root in &tree.complex {
-        let root_ident = get_ident_or!(root.ident(), context, continue);
+        let root_ident = get_ident_or!(root.ident(), context.diag, continue);
 
         for node in root.fields() {
-            let kind = get_type_or!(&node.kind, context, continue);
+            let kind = get_type_or!(&node.kind, context.diag, continue);
             let kind_ident = kind.ident();
-            let ident = get_ident_or!(&kind_ident, context, continue);
+            let ident = get_ident_or!(&kind_ident, context.diag, continue);
             let id = ident.value.intern(&mut context.pool);
             if context.table.contains_name(id) {
                 break;
@@ -236,7 +239,7 @@ fn resolve_option_list(context: &mut Context, nodes: &[OptionNode<'_>]) -> Box<[
 
     let mut options = Vec::with_capacity(nodes.len());
     for root in nodes {
-        let ident = get_ident_or!(&root.ident, context, continue);
+        let ident = get_ident_or!(&root.ident, context.diag, continue);
         if context.contains_name_in_scope(ident) {
             continue;
         }
@@ -272,7 +275,7 @@ fn get_flags_type_metadata(diag: &mut Diagnostics, span: Span, options_count: us
 
 fn resolve_flags(context: &mut Context, nodes: &[FlagsNode<'_>]) {
     for root in nodes {
-        let ident = get_ident_or!(&root.ident, context, continue);
+        let ident = get_ident_or!(&root.ident, context.diag, continue);
         if context.contains_name_in_scope(ident) {
             continue;
         }
@@ -322,8 +325,8 @@ fn resolve_variants(
             ident,
             value,
         } = root;
-        let ident = get_ident_or!(ident, context, continue);
-        let value = get_number_or!(value, context, continue);
+        let ident = get_ident_or!(ident, context.diag, continue);
+        let value = get_number_or!(value, context.diag, continue);
 
         match to_number(value, repr) {
             Ok(value) => {
@@ -373,7 +376,7 @@ fn recovery_repr(variants: usize) -> PrimitiveRepr {
 
 fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
     for root in nodes {
-        let ident = get_ident_or!(&root.ident, context, continue);
+        let ident = get_ident_or!(&root.ident, context.diag, continue);
         if context.contains_name_in_scope(ident) {
             continue;
         }
@@ -418,7 +421,7 @@ fn resolve_enums(context: &mut Context, nodes: &[EnumNode<'_>]) {
 
 fn resolve_field(context: &mut Context, node: &FieldNode) -> Option<FieldSymbol> {
     let mut heap_ref = false;
-    let ident = get_ident_or!(&node.ident, context, return None);
+    let ident = get_ident_or!(&node.ident, context.diag, return None);
     let ident = resolve_ident(context, ident);
     let kind = match &node.kind {
         Parsed::Ok(node) => {
@@ -600,7 +603,7 @@ fn collect_docs(lines: &[Span], context: &Context) -> Box<[String]> {
 }
 
 fn resolve_struct(context: &mut Context, node: &StructNode) {
-    let ident = get_ident_or!(&node.ident, context, return);
+    let ident = get_ident_or!(&node.ident, context.diag, return);
     let list = resolve_fields(None, context, &[], &node.fields);
     let meta = get_meta(None, &list.inner)
         .ok_or(SemanticError::ZeroSize {
@@ -679,7 +682,7 @@ fn collect_stream_metadata(
 }
 
 fn resolve_message(context: &mut Context, node: &MessageNode) {
-    let ident = get_ident_or!(&node.ident, context, return);
+    let ident = get_ident_or!(&node.ident, context.diag, return);
     //let attributes = resolve_attribute_list(context, &node.attributes);
     let header = message_header(context);
     let list = resolve_fields(Some(32), context, &header, &node.fields);
@@ -734,88 +737,6 @@ fn resolve_complex_types(tree: &SyntaxTree, context: &mut Context) {
     }
 }
 
-fn parse_version(diag: &mut Diagnostics, value: &str, span: Span) -> Version {
-    Version::from_str(value)
-        .map_err(|_| SemanticError::InvalidVersionFormat { span: span.into() })
-        .or_recover(diag)
-}
-
-struct Directives {
-    name: String,
-    version: Version,
-    access: Access,
-    schema: u32,
-}
-
-fn resolve_directive_list(context: &mut Context, nodes: &[DirectiveNode]) -> Directives {
-    let mut name = None;
-    let mut version = None;
-    let mut access = None;
-    let mut schema = None;
-
-    for root in nodes {
-        let ident = get_ident_or!(&root.ident, context, continue);
-        match ident.value {
-            "name" if name.is_none() => match &root.value {
-                Parsed::Ok(DefineValueNode::String(n)) => {
-                    name = Some(n.value.to_string());
-                }
-                Parsed::Ok(DefineValueNode::Number(_)) => {
-                    todo!("unexpected expression")
-                }
-                Parsed::Broken(_) => todo!(),
-            },
-            "name" if name.is_some() => {
-                todo!("attribute defined multiple times");
-            }
-            "version" if version.is_none() => match &root.value {
-                Parsed::Ok(DefineValueNode::String(n)) => {
-                    version = Some(parse_version(&mut context.diag, n.value, n.span));
-                }
-                Parsed::Ok(DefineValueNode::Number(_)) => {
-                    todo!("unexpected expression")
-                }
-                Parsed::Broken(_) => todo!(),
-            },
-            "version" if version.is_some() => {
-                todo!("attribute defined multiple times");
-            }
-            "access" if access.is_none() => match &root.value {
-                Parsed::Ok(DefineValueNode::String(n)) => {
-                    access = Some(Access::from_str(n.value).unwrap());
-                }
-                Parsed::Ok(DefineValueNode::Number(_)) => {
-                    todo!("unexpected expression")
-                }
-                Parsed::Broken(_) => todo!(),
-            },
-            "access" if access.is_some() => {
-                todo!("attribute defined multiple times");
-            }
-            "schema" if schema.is_none() => match &root.value {
-                Parsed::Ok(DefineValueNode::String(_)) => {
-                    todo!("unexpected expression")
-                }
-                Parsed::Ok(DefineValueNode::Number(n)) => {
-                    schema = Some(n.value.parse::<u32>().unwrap());
-                }
-                Parsed::Broken(_) => todo!(),
-            },
-            "schema" if schema.is_some() => {
-                todo!("attribute defined multiple times");
-            }
-            _ => todo!("unknown define node"),
-        }
-    }
-
-    Directives {
-        name: name.unwrap(),
-        version: version.unwrap(),
-        access: access.unwrap(),
-        schema: schema.unwrap(),
-    }
-}
-
 pub struct Api {
     pub stable: [u8; 32],
     pub extension: [u8; 32],
@@ -829,10 +750,10 @@ pub struct CompilationResult {
 
 #[derive(Debug)]
 pub struct SemanticModel {
-    name: String,
-    version: Version,
-    access: Access,
-    schema: u32,
+    name: DirectiveSymbol<String>,
+    version: DirectiveSymbol<Version>,
+    access: DirectiveSymbol<Access>,
+    schema: DirectiveSymbol<u32>,
     table: FinishedSymbolTable,
     stable: Vec<MessageSymbol>,
     extension: Vec<MessageSymbol>,
@@ -847,7 +768,7 @@ impl SemanticModel {
         let tree: SyntaxTree = SyntaxTreeBuilder::new(source).run(&mut diag);
 
         let mut context = Context::new(source, tree.type_count() as u16, diag);
-        let directives = resolve_directive_list(&mut context, &tree.directives);
+        let directives = resolve_directive_list(&mut context.diag, &tree.directives);
         resolve_flags(&mut context, &tree.flags);
         resolve_enums(&mut context, &tree.enums);
         resolve_complex_types(&tree, &mut context);
@@ -894,22 +815,22 @@ impl SemanticModel {
 
     #[must_use]
     pub const fn name(&self) -> &str {
-        self.name.as_str()
+        self.name.value.as_str()
     }
 
     #[must_use]
     pub const fn version(&self) -> &Version {
-        &self.version
+        &self.version.value
     }
 
     #[must_use]
     pub const fn access(&self) -> Access {
-        self.access
+        self.access.value
     }
 
     #[must_use]
     pub const fn schema(&self) -> u32 {
-        self.schema
+        self.schema.value
     }
 
     #[must_use]

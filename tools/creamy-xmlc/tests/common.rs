@@ -38,8 +38,10 @@ pub fn zeroize_span(err: &mut ProtocolError) {
             | SemanticError::CannotResolveFieldTypeNotFound { span, .. }
             | SemanticError::ZeroSize { span, .. }
             | SemanticError::EnumVariantValueOutOfRange { span, .. }
-            | SemanticError::ItemDefinedMultipleTimes { span, .. } => *span = zero_span(),
-            SemanticError::TooManyMessages => {}
+            | SemanticError::ItemDefinedMultipleTimes { span, .. }
+            | SemanticError::InvalidDirectiveValue { span, .. }
+            | SemanticError::UnknownDirective { span } => *span = zero_span(),
+            SemanticError::MissingDirective { .. } | SemanticError::TooManyMessages => {}
         },
     }
 }
