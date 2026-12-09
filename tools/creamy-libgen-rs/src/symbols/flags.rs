@@ -69,14 +69,16 @@ fn generate_iterator_impl(target: &str, repr: &str, max_iterations: usize) -> To
             fn next(&mut self) -> Option<Self::Item> {
                 const MAX_ITERATIONS: $repr = $max_iterations;
 
-                let mask = 1 << self.index;
-                self.index += 1;
+                while self.index <= MAX_ITERATIONS {
+                    let mask = 1 << self.index;
+                    self.index += 1;
 
-                if self.index >= MAX_ITERATIONS || self.flags.0 & mask == 0 {
-                    return None;
+                    if self.flags.0 & mask != 0 {
+                        return Some($target(mask));
+                    }
                 }
 
-                Some($target(mask))
+                None
             }
         }
     }
