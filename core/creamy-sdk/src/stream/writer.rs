@@ -60,6 +60,12 @@ impl<W: StreamMessage> StreamWriter<W> {
         assert!(self.buffer.send(&message));
     }
 
+    /// # Errors
+    ///
+    /// This function will return an error if
+    /// - Message too big
+    /// - The underlying writer fails to write data.
+    /// - Can't write the specified type.
     pub fn send(&mut self, content: &W) -> Result<(), WriterError> {
         let Some(size) = content.size_in_bytes() else {
             return Err(WriterError::TooBigMessageSize);
