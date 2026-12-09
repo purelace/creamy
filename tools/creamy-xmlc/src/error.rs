@@ -23,14 +23,6 @@ fn format_list(list: &[&str]) -> String {
 #[derive(Debug, Error, Diagnostic, Clone, PartialEq, Eq)]
 #[diagnostic(severity(Error))]
 pub enum SyntaxError {
-    #[error("invalid access value")]
-    #[diagnostic(code(syntax::invalid_access))]
-    #[diagnostic(help("allowed values: Public, Private"))]
-    InvalidAccess {
-        #[label("Here")]
-        span: SourceSpan,
-    },
-
     #[error("expected `{expected}`")]
     UnexpectedToken {
         expected: &'static str,
@@ -115,6 +107,14 @@ pub enum SemanticError {
     #[diagnostic(code(semantic::invalid_version_format))]
     #[diagnostic(help("allowed syntax: MAJOR.MINOR.PATCH"))]
     InvalidVersionFormat {
+        #[label("Here")]
+        span: SourceSpan,
+    },
+
+    #[error("invalid access value")]
+    #[diagnostic(code(semantic::invalid_access))]
+    #[diagnostic(help("allowed values: Public, Private"))]
+    InvalidAccess {
         #[label("Here")]
         span: SourceSpan,
     },
