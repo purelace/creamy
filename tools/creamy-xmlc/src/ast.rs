@@ -278,7 +278,6 @@ pub struct MessageNode<'src> {
     pub docs: Vec<Span>,
     pub ident: Parsed<IdentifierNode<'src>>,
     pub fields: Vec<FieldNode<'src>>,
-    pub return_type: Option<Parsed<IdentifierNode<'src>>>,
     pub kind: MessageNodeType,
 }
 
@@ -899,25 +898,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
         diag: &mut Diagnostics,
     ) -> ComplexType<'src> {
         let ident = self.consume_ident_or_skip_until(any!(LBrace, Hyphen));
-        let return_type = match self.tokenizer.peek() {
-            Some(Token::Hyphen(_)) => {
-                self.tokenizer.next();
-                match self.tokenizer.next() {
-                    Some(Token::RAngle(_)) => Some(self.consume_ident_or_skip_until(any!(LBrace))),
-                    Some(other) => todo!("other: {other:#?}"),
-                    None => {
-                        self.report_eof(diag);
-                        None
-                    }
-                }
-            }
-            Some(Token::LBrace(_)) => None,
-            Some(other) => todo!("other: {other:#?}"),
-            None => {
-                self.report_eof(diag);
-                None
-            }
-        };
         let lbrace_span = self.try_consume_lbrace(diag);
         let fields = self.consume_field_list(diag);
         let rbrace_span =
@@ -929,7 +909,6 @@ impl<'src> SyntaxTreeBuilder<'src> {
             docs,
             ident,
             fields,
-            return_type,
             kind,
         })
     }

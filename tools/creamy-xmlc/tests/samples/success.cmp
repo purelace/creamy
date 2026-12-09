@@ -27,7 +27,7 @@ struct PlayerList {
 
 
 // Comment
-inc GetPlayerList -> PlayerList {
+inc GetPlayerList {
     count:    u32,
     checksum: u32
 }
