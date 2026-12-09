@@ -10,23 +10,33 @@ use creamy_sdk::{
 use crate::get_outgoing;
 
 const SYSTEM: SubscriberId = SubscriberId::new_u8(1).unwrap();
-const ID: StreamId = StreamId::try_new(0).unwrap();
+const ZERO: StreamId = StreamId::try_new(0).unwrap();
 
+static mut ID_GENERATOR: StreamId = StreamId::try_new(0).unwrap();
+
+// TODO: fix allocations
+#[doc(hidden)]
 pub fn send_log(string: Arguments, log_type: LogType) {
-    // TODO: fix allocations
-    // TODO: implement dynamic stream id
-    let mut stream = creamy_sdk::stream::StreamWriter::<Log>::new(get_outgoing(), SYSTEM, ID);
+    let current = unsafe {
+        let current = ID_GENERATOR;
+        ID_GENERATOR = StreamId::try_new(current.value() + 1).unwrap_or(ZERO);
+        current
+    };
+
+    let mut stream = creamy_sdk::stream::StreamWriter::<Log>::new(get_outgoing(), SYSTEM, current);
     let result = if let Some(string) = string.as_str() {
         Array::try_from(string.as_bytes())
     } else {
         Array::try_from(string.to_string().as_bytes())
     };
 
-    match result {
-        Ok(data) => {
-            stream.send(&Log::new(log_type, data)).unwrap();
-        }
-        Err(_) => todo!(),
+    // Unreachable in wasm32 (>4 GiB limit);
+    if let Ok(data) = result {
+        // We ignore any result because if the overflow handler is set to
+        // - Panic:  'sender.send' panics internally.
+        // - Cache:  the message is queued and delivered later.
+        // - Ignore: dropping logs on overflow is the explicitly requested behavior.
+        let _ = stream.send(&Log::new(log_type, data));
     }
 }
 
