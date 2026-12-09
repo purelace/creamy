@@ -23,7 +23,7 @@ fn format_list(list: &[&str]) -> String {
 #[derive(Debug, Error, Diagnostic, Clone, PartialEq, Eq)]
 #[diagnostic(severity(Error))]
 pub enum SyntaxError {
-    #[error("[P006] Invalid access value")]
+    #[error("invalid access value")]
     #[diagnostic(code(syntax::invalid_access))]
     #[diagnostic(help("allowed values: Public, Private"))]
     InvalidAccess {
@@ -31,7 +31,7 @@ pub enum SyntaxError {
         span: SourceSpan,
     },
 
-    #[error("Syntax Error: expected '{expected}'")]
+    #[error("expected `{expected}`")]
     UnexpectedToken {
         expected: &'static str,
         #[label("Here")]
@@ -51,7 +51,7 @@ pub enum SyntaxError {
         span: SourceSpan,
     },
 
-    #[error("Syntax Error: unknown keyword '{actual}'")]
+    #[error("unknown keyword `{actual}`")]
     UnknownKeyword {
         actual: String,
 
@@ -146,7 +146,7 @@ pub enum SemanticError {
         span: SourceSpan,
     },
 
-    #[error("cannot resolve type {from}: required type '{kind}' not found.")]
+    #[error("cannot resolve type: required type `{kind}` not found.")]
     CannotResolveFieldTypeNotFound {
         from: String,
         kind: String,
