@@ -13,7 +13,7 @@ use crate::{
 #[test]
 fn ast_errors() {
     assert_diag!(
-        "samples/ast_errors.cmp",
+        "samples/errors/ast.cmp",
         SyntaxError::UnknownKeyword [ actual: "class" ],
         SyntaxError::UnexpectedToken [ expected: "=" ],
         SyntaxError::UnexpectedTokenWithList [ list: &[",", "}"] as &[&str] ],

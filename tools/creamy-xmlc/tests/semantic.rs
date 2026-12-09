@@ -8,7 +8,7 @@ use crate::common::compile;
 #[test]
 fn semantic_errors_zero_sized_types() {
     assert_diag!(
-        "samples/semantic_errors/zero_sized_types.cmp",
+        "samples/errors/semantic/zero_sized_types.cmp",
         SemanticError::ZeroSize [ kind: "flags" ],
         SemanticError::ZeroSize [ kind: "enums" ],
         SemanticError::ZeroSize [ kind: "structs" ],
@@ -18,7 +18,7 @@ fn semantic_errors_zero_sized_types() {
 #[test]
 fn semantic_errors_enums() {
     assert_diag!(
-        "samples/semantic_errors/enum.cmp",
+        "samples/errors/semantic/enum.cmp",
         SemanticError::InvalidEnumUnderlyingType [],
         SemanticError::EnumVariantValueOutOfRange [
             value: "-1",
@@ -31,7 +31,7 @@ fn semantic_errors_enums() {
 #[test]
 fn semantic_type_not_found() {
     assert_diag!(
-        "samples/semantic_errors/type_not_found.cmp",
+        "samples/errors/semantic/type_not_found.cmp",
         SemanticError::CannotResolveFieldTypeNotFound [
             from: "Player",
             kind: "Vec2",
@@ -42,7 +42,7 @@ fn semantic_type_not_found() {
 #[test]
 fn semantic_invalid_directive_values() {
     assert_diag!(
-        "samples/semantic_errors/invalid_directive_values.cmp",
+        "samples/errors/semantic/directives/invalid_directive_values.cmp",
         SemanticError::InvalidDirectiveValue [ expected: "string" ],
         SemanticError::InvalidDirectiveValue [ expected: "string" ],
         SemanticError::InvalidDirectiveValue [ expected: "string" ],
@@ -52,7 +52,7 @@ fn semantic_invalid_directive_values() {
 #[test]
 fn semantic_broken_directives() {
     assert_diag!(
-        "samples/semantic_errors/broken_directives.cmp",
+        "samples/errors/semantic/directives/broken_directives.cmp",
         SyntaxError::UnexpectedToken [ expected: "string" ],
         SyntaxError::UnexpectedToken [ expected: "string" ],
         SyntaxError::UnexpectedToken [ expected: "string" ],
@@ -63,7 +63,7 @@ fn semantic_broken_directives() {
 #[test]
 fn semantic_item_already_defined() {
     assert_diag!(
-        "samples/semantic_errors/item_already_defined.cmp",
+        "samples/errors/semantic/directives/item_already_defined.cmp",
         SemanticError::ItemDefinedMultipleTimes [ name: "name" ],
         SemanticError::ItemDefinedMultipleTimes [ name: "version" ],
         SemanticError::ItemDefinedMultipleTimes [ name: "access" ],
@@ -72,11 +72,11 @@ fn semantic_item_already_defined() {
 
 #[test]
 fn semantic_missing_directives() {
-    const SAMPLE: &str = include_str!("samples/semantic_errors/missing_directives.cmp");
+    const SAMPLE: &str = include_str!("samples/errors/semantic/directives/missing_directives.cmp");
     const SAMPLE_PATH: &str = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/tests/",
-        "samples/semantic_errors/missing_directives.cmp"
+        "samples/errors/semantic/directives/missing_directives.cmp"
     );
     let errors = compile(SAMPLE).unwrap_err();
     let mut o = errors.clone();
@@ -95,7 +95,7 @@ fn semantic_missing_directives() {
 #[test]
 fn semantic_unknown_directives() {
     assert_diag!(
-        "samples/semantic_errors/unknown_directives.cmp",
+        "samples/errors/semantic/directives/unknown_directives.cmp",
         SemanticError::UnknownDirective [],
         SemanticError::UnknownDirective [],
         SemanticError::UnknownDirective [],
@@ -105,7 +105,7 @@ fn semantic_unknown_directives() {
 #[test]
 fn semantic_invalid_version_format() {
     assert_diag!(
-        "samples/semantic_errors/invalid_version_format.cmp",
+        "samples/errors/semantic/directives/invalid_version_format.cmp",
         SemanticError::InvalidVersionFormat [],
     );
 }
@@ -113,7 +113,7 @@ fn semantic_invalid_version_format() {
 #[test]
 fn semantic_invalid_access() {
     assert_diag!(
-        "samples/semantic_errors/invalid_access.cmp",
+        "samples/errors/semantic/directives/invalid_access.cmp",
         SemanticError::InvalidAccess [],
     );
 }
