@@ -8,7 +8,7 @@ use std::{
 
 use creamy_binary::BinaryWriter;
 use petgraph::{
-    algo::toposort,
+    algo::tarjan_scc,
     graph::{DiGraph, NodeIndex},
 };
 use semver::Version;
@@ -183,14 +183,14 @@ impl<'a> Context<'a> {
 fn build_dependency_graph<'src>(
     context: &mut Context,
     tree: &'src SyntaxTree<'src>,
-) -> (HashMap<NodeIndex, usize>, DiGraph<&'src str, ()>) {
+) -> (HashMap<NodeIndex, usize>, DiGraph<IdentifierNode<'src>, ()>) {
     let mut map = HashMap::new();
     let mut transform = HashMap::new();
-    let mut graph = DiGraph::<&str, ()>::new();
+    let mut graph = DiGraph::<IdentifierNode, ()>::new();
 
     for (i, node) in tree.complex.iter().enumerate() {
         let ident = get_ident_or!(node.ident(), context.diag, continue);
-        let index = graph.add_node(ident.value);
+        let index = graph.add_node(ident.clone());
         map.insert(ident.value, index);
         transform.insert(index, i);
     }
@@ -719,21 +719,48 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
 
 fn resolve_complex_types(tree: &SyntaxTree, context: &mut Context) {
     let (transform, graph) = build_dependency_graph(context, tree);
-    match toposort(&graph, None) {
-        Ok(order) => {
-            for ty in order
-                .into_iter()
-                .rev()
-                .map(|i| transform.get(&i).unwrap())
-                .map(|i| &tree.complex[*i])
-            {
-                match ty {
-                    ComplexType::Struct(n) => resolve_struct(context, n),
-                    ComplexType::Message(n) => resolve_message(context, n),
-                }
+    let sccs = tarjan_scc(&graph);
+
+    let mut cycles = Vec::new();
+    let mut sorted = Vec::with_capacity(graph.node_count());
+
+    for scc in sccs {
+        let has_cycle = scc.len() > 1 || (scc.len() == 1 && graph.contains_edge(scc[0], scc[0]));
+
+        if has_cycle {
+            cycles.push(scc);
+        } else {
+            sorted.push(scc[0]);
+        }
+    }
+
+    if cycles.is_empty() {
+        for ty in sorted
+            .into_iter()
+            .map(|i| transform.get(&i).unwrap())
+            .map(|i| &tree.complex[*i])
+        {
+            match ty {
+                ComplexType::Struct(node) => resolve_struct(context, node),
+                ComplexType::Message(node) => resolve_message(context, node),
             }
         }
-        Err(_) => todo!(),
+    } else {
+        for element in cycles
+            .into_iter()
+            .flatten()
+            .map(|i| transform.get(&i).unwrap())
+            .map(|i| &tree.complex[*i])
+        {
+            let Parsed::Ok(node) = element.ident() else {
+                continue;
+            };
+
+            context.diag.report_err::<()>(SemanticError::RecursiveType {
+                target: node.value.to_string(),
+                span: element.head_span().into(),
+            });
+        }
     }
 }
 

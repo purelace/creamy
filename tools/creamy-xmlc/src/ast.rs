@@ -287,6 +287,13 @@ pub enum ComplexType<'src> {
 }
 
 impl ComplexType<'_> {
+    pub fn head_span(&self) -> Span {
+        match self {
+            ComplexType::Struct(node) => Span::extend(node.keyword_span, node.ident.span()),
+            ComplexType::Message(node) => Span::extend(node.keyword_span, node.ident.span()),
+        }
+    }
+
     pub const fn ident(&self) -> &Parsed<IdentifierNode<'_>> {
         match self {
             ComplexType::Struct(n) => &n.ident,

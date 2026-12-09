@@ -154,11 +154,6 @@ pub enum SemanticError {
         span: SourceSpan,
     },
 
-    //#[error("[P209] {0}: Self reference is not allowed.")]
-    //SelfReference(String),
-
-    //#[error("[P210] {0}: Message reference is not allowed.")]
-    //MessageReference(String),
     #[error("too many messages in protocol")]
     #[diagnostic(code(ast::too_many_messages))]
     #[diagnostic(help("max 256"))]
@@ -183,6 +178,14 @@ pub enum SemanticError {
 
     #[error("unknown directive")]
     UnknownDirective {
+        #[label("Here")]
+        span: SourceSpan,
+    },
+
+    #[error("recursive type {target} has infinite size")]
+    #[help("recursive without indirection")]
+    RecursiveType {
+        target: String,
         #[label("Here")]
         span: SourceSpan,
     },

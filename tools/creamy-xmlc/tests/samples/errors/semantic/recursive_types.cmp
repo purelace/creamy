@@ -1,0 +1,15 @@
+#name    "recursive_types"
+#version "0.0.1"
+#access  "Public"
+
+struct Data {
+    value: Value,
+}
+
+struct Value {
+    value: Value1,
+}
+
+struct Value1 {
+    value: Data,
+}

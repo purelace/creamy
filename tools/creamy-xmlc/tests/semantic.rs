@@ -118,6 +118,16 @@ fn semantic_invalid_access() {
     );
 }
 
+#[test]
+fn semantic_recursive_types() {
+    assert_diag!(
+        "samples/errors/semantic/recursive_types.cmp",
+        SemanticError::RecursiveType [ target: "Value1" ],
+        SemanticError::RecursiveType [ target: "Value" ],
+        SemanticError::RecursiveType [ target: "Data" ],
+    );
+}
+
 /*
 #[test]
 fn missing_reference_in_struct() {
