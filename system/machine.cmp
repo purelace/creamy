@@ -3,25 +3,44 @@
 #access  "Private"
 #schema  1
 
-message[I] Test {}
+machine CommandHandler(key: T) {
+    initiator: provider;
+    initial state: WaitCommand;
 
-machine shell(key: i32) {
-    globals {
-        Test
+    messages {
+        out HandleCommand { ... }
+        out Exit { ... }
+        out Continue { ... }
+
+        enum[u8] ResponseType {
+            Error,
+            Success,
+        }
+
+        inc Response {
+            kind: ResponseType,
+        }
     }
 
-    locals {
-        []
+    patterns {
+        Error: Response {
+            kind: ResponseType::Error,
+        }
 
-        for [];
+        Success: Response {
+            kind: ResponseType::Success,
+        }
     }
 
-    init start;
-
-    state start {
-        Test -> loop;
+    state WaitCommand {
+        HandleCommand => {
+            $Error @Error,
+            $Success @WaitCommand,
+        }
     }
 
-    state loop {
+    state Error {
+        Exit => Reponse @[drop],
+        Continue => Response @WaitCommand,
     }
 }
