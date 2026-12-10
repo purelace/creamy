@@ -13,7 +13,6 @@ mod registry;
 mod scanner;
 mod system;
 mod unused;
-mod utils;
 
 pub use unused::Unused;
 
