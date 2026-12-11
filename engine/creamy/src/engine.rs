@@ -209,7 +209,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         &mut self,
         manifest: Package,
         custom: impl FnOnce(IncBuf<MM>, OutBuf<MM>) -> PluginState<P>,
-    ) -> Result<Option<ValidationContext>, Error> {
+    ) -> Result<ValidationContext, Error> {
         let mut api = None;
 
         let id = self.bus.add_subscriber(|inc, out| {
@@ -224,16 +224,16 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             }
         })?;
 
-        Ok(Some(ValidationContext {
+        Ok(ValidationContext {
             id,
             api: api.expect("unreachable!"),
-        }))
+        })
     }
 
     fn create_validation_context(
         &mut self,
         mut module: R::Module,
-    ) -> Result<Option<ValidationContext>, Error> {
+    ) -> Result<ValidationContext, Error> {
         let inc_ptr = module.incoming_ptr();
         let out_ptr = module.outgoing_ptr();
 
@@ -251,7 +251,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             },
         )?;
 
-        Ok(Some(ValidationContext { id, api }))
+        Ok(ValidationContext { id, api })
     }
 
     #[allow(clippy::needless_pass_by_value)]
@@ -423,12 +423,10 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
 
     fn handle_ready_plugin(
         &mut self,
-        context: Result<Option<ValidationContext>, Error>,
+        context: Result<ValidationContext, Error>,
     ) -> Option<SubscriberId> {
         match context {
-            Ok(result) => {
-                let mut context = result?;
-
+            Ok(mut context) => {
                 if let Err(e) = self.validate_plugin(&mut context) {
                     self.remove_validation_context(context);
                     self.errors.push(e);
