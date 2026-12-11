@@ -156,12 +156,9 @@ checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
 
 [[package]]
 name = "as-guard"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "91d30d33fdcc8439f8a8b5b70c52718d0e494df4f75fa6ae77c5d4d967bcc9b8"
-dependencies = [
- "cfg-if",
-]
+checksum = "aeeb369a949bb83df3c66fb2b944c735fdab77ba81073978062a8d76762f53d7"
 
 [[package]]
 name = "assert_cmd"
@@ -1669,9 +1666,9 @@ checksum = "ae293c039020f9ec10710af98d29ce6aa2051486638b49c9a6409f3b4a9e98ad"
 
 [[package]]
 name = "idmint"
-version = "0.2.2"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e5ee8c804a0a35a5c50244b729c0ce5d12392d9d36dedb3c84c5780f672a083c"
+checksum = "bfcf99240b9e4173a694eef4d75fae26a1b17315b40fbab0d9bc85877519dc59"
 dependencies = [
  "as-guard",
 ]

@@ -17,7 +17,7 @@ log.workspace = true
 rustc-hash = { version = "2.1.4", default-features = false}
 hashbrown = "0.17.2"
 heapless = "0.9.4"
-idmint = "0.2.2"
+idmint.workspace = true
 
 [build-dependencies]
 creamy-libgen-rs.workspace = true

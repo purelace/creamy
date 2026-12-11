@@ -71,13 +71,13 @@ downcast-rs = { version = "2.0.2", default-features = false }
 semver = { version = "1.0.28", default-features = false, features = ["serde"] }
 smol_str = { version = "0.3.7", default-features = false }
 strum = { version = "0.28.0", default-features = false, features = ["derive"] }
-as-guard = "0.1.0"
+as-guard = "0.2.0"
+idmint = { version = "0.3.0", features = ["stack"] }
 tracing = { version = "0.1.44", default-features = false, features = ["attributes"] }
 log = "0.4.35"
 
 
 anyhow = "1.0.105"
-idmint = { version = "0.2.2", features = ["stack"] }
 static_assertions = "1.1.0"
 criterion = { version = "0.8.2", features = ["html_reports"] }
 bitflags = "2.13.2"

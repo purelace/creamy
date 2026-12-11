@@ -46,12 +46,9 @@ checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
 
 [[package]]
 name = "as-guard"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "91d30d33fdcc8439f8a8b5b70c52718d0e494df4f75fa6ae77c5d4d967bcc9b8"
-dependencies = [
- "cfg-if",
-]
+checksum = "aeeb369a949bb83df3c66fb2b944c735fdab77ba81073978062a8d76762f53d7"
 
 [[package]]
 name = "backtrace"
