@@ -17,7 +17,7 @@ pub enum PluginError {
     ProtocolIsBusy { protocol: Box<str> },
 
     #[error("{0}")]
-    Binary(#[from] creamy_binary::ReadError<core::convert::Infallible>),
+    Binary(#[from] creamy_binary::ReadError<!>),
 }
 
 #[derive(Debug, thiserror::Error)]
