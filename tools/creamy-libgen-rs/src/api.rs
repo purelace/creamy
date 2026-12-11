@@ -14,17 +14,16 @@ fn generate_api_symbols(data: LinkSections) -> Tokens {
 
     let section = data.protocol.link_section;
 
-    if let Some(manifest_section) = data.manifest {
-        let manifest = manifest_section.symbol_name;
-        let bytes = bytes_to_token(&manifest_section.bytes);
-        let len = manifest_section.bytes.len();
-        tokens.push(quote! {
-            #[used]
-            #[unsafe(no_mangle)]
-            #[unsafe(link_section = $(quoted(section)))]
-            static $manifest: [u8; $len] = $bytes;
-        });
-    }
+    let manifest_section = &data.manifest;
+    let manifest = manifest_section.symbol_name;
+    let bytes = bytes_to_token(&manifest_section.bytes);
+    let len = manifest_section.bytes.len();
+    tokens.push(quote! {
+        #[used]
+        #[unsafe(no_mangle)]
+        #[unsafe(link_section = $(quoted(section)))]
+        static $manifest: [u8; $len] = $bytes;
+    });
 
     for ProtocolEntry {
         name,

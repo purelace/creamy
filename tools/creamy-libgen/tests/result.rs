@@ -320,7 +320,7 @@ fn setup_env(file: &str) -> Result<(TempDir, Codegen), Box<dyn core::error::Erro
     let mut library =
         ProtocolLibrary::new(&std::fs::read_to_string(directory.join("manifest.toml"))?);
     library.load_all(&protocols)?;
-    Ok((root, Codegen::new(library, Target::Host)))
+    Ok((root, Codegen::new(library, Target::Plugin)))
 }
 
 #[test]

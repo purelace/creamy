@@ -51,8 +51,6 @@ use self::{
 #[derive(Clone, Copy)]
 pub enum Target {
     Plugin,
-    //TODO: remove
-    Host,
     #[doc(hidden)]
     Sdk,
     #[doc(hidden)]
@@ -205,10 +203,7 @@ impl Codegen {
 
         match self.target {
             Target::Plugin => {
-                Self::generate_link_section(manifest, true, inner, generator);
-            }
-            Target::Host => {
-                Self::generate_link_section(manifest, false, inner, generator);
+                Self::generate_link_section(manifest, inner, generator);
             }
             Target::Engine | Target::Sdk => {}
         }
@@ -286,11 +281,10 @@ impl Codegen {
 
     fn generate_link_section<'s, G: CodeGenerator<'s>>(
         manifest: &Manifest,
-        generate_manifest_api: bool,
         models: &HashMap<String, SemanticModel>,
         generator: &mut G,
     ) {
-        generator.generate_link_section(LinkSections::new(manifest, generate_manifest_api, models));
+        generator.generate_link_section(LinkSections::new(manifest, models));
     }
 
     fn generate_types<'s, G: CodeGenerator<'s>>(

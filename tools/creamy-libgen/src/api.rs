@@ -106,22 +106,14 @@ impl ProtocolData {
 }
 
 pub struct LinkSections {
-    pub manifest: Option<ManifestData>,
+    pub manifest: ManifestData,
     pub protocol: ProtocolData,
 }
 
 impl LinkSections {
-    pub(crate) fn new(
-        manifest: &Manifest,
-        generate_manifest_api: bool,
-        models: &HashMap<String, SemanticModel>,
-    ) -> Self {
+    pub(crate) fn new(manifest: &Manifest, models: &HashMap<String, SemanticModel>) -> Self {
         Self {
-            manifest: if generate_manifest_api {
-                Some(ManifestData::new(manifest))
-            } else {
-                None
-            },
+            manifest: ManifestData::new(manifest),
             protocol: ProtocolData::new(manifest, models),
         }
     }
