@@ -34,7 +34,7 @@ pub struct PluginApi {
     pub protocol: CheckedProtocolApi,
 }
 
-fn scan_apis(scanner: &mut impl ApiScanner) -> Vec<PluginApi> {
+fn scan_apis<S: ApiScanner>(module: &mut S::Module, scanner: &mut S) -> Vec<PluginApi> {
     // __CREAMY_API_NAME255 = 20
     // __CREAMY_API_CONTRACT255 = 24
     // __CREAMY_API_STABLE_HASH255 = 27
@@ -63,7 +63,7 @@ fn scan_apis(scanner: &mut impl ApiScanner) -> Vec<PluginApi> {
         let _ = write!(&mut extension, "__CREAMY_API_EXTENSION_HASH{count}");
         let _ = write!(&mut experimental, "__CREAMY_API_EXPERIMENTAL_HASH{count}");
 
-        let api = scanner.scan_api(&name, &contract, &stable, &extension, &experimental);
+        let api = scanner.scan_api(module, &name, &contract, &stable, &extension, &experimental);
         let Some(name) = api.name else {
             break;
         };
@@ -101,12 +101,12 @@ pub struct Api {
 }
 
 impl Api {
-    pub fn scan(scanner: &mut impl ApiScanner) -> Self {
+    pub fn scan<S: ApiScanner>(module: &mut S::Module, scanner: &mut S) -> Self {
         Self {
             manifest: scanner
-                .scan_manifest("__CREAMY_API_MANIFEST")
+                .scan_manifest(module, "__CREAMY_API_MANIFEST")
                 .and_then(scan_package),
-            list: scan_apis(scanner),
+            list: scan_apis(module, scanner),
         }
     }
 }

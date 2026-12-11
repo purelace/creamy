@@ -28,10 +28,16 @@ pub struct ProtocolApi {
     pub experimental: Option<[u8; 32]>,
 }
 
-pub trait ApiScanner {
-    fn scan_manifest(&mut self, manifest_symbol: &str) -> Option<&[u8]>;
+pub trait ApiScanner: Default {
+    type Module;
+    fn scan_manifest<'a>(
+        &mut self,
+        module: &'a mut Self::Module,
+        manifest_symbol: &str,
+    ) -> Option<&'a [u8]>;
     fn scan_api(
         &mut self,
+        module: &mut Self::Module,
         name_symbol: &str,
         contract_symbol: &str,
         stable_symbol: &str,
@@ -41,12 +47,18 @@ pub trait ApiScanner {
 }
 
 impl<T: ApiScanner> ApiScanner for alloc::boxed::Box<T> {
-    fn scan_manifest(&mut self, manifest_symbol: &str) -> Option<&[u8]> {
-        self.as_mut().scan_manifest(manifest_symbol)
+    type Module = T::Module;
+    fn scan_manifest<'a>(
+        &mut self,
+        module: &'a mut Self::Module,
+        manifest_symbol: &str,
+    ) -> Option<&'a [u8]> {
+        self.as_mut().scan_manifest(module, manifest_symbol)
     }
 
     fn scan_api(
         &mut self,
+        module: &mut Self::Module,
         name_symbol: &str,
         contract_symbol: &str,
         stable_symbol: &str,
@@ -54,6 +66,7 @@ impl<T: ApiScanner> ApiScanner for alloc::boxed::Box<T> {
         experimental_symbol: &str,
     ) -> ProtocolApi {
         self.as_mut().scan_api(
+            module,
             name_symbol,
             contract_symbol,
             stable_symbol,

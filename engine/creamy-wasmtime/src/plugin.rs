@@ -36,35 +36,43 @@ impl WasmPlugin {
     }
 }
 
-impl ApiScanner for WasmPlugin {
-    fn scan_manifest(&mut self, manifest_symbol: &str) -> Option<&[u8]> {
-        let offset = self
+#[derive(Default)]
+pub struct MemoryScanner;
+impl ApiScanner for MemoryScanner {
+    type Module = WasmPlugin;
+    fn scan_manifest<'a>(
+        &mut self,
+        module: &'a mut WasmPlugin,
+        manifest_symbol: &str,
+    ) -> Option<&'a [u8]> {
+        let offset = module
             .instance
-            .get_global(&mut self.store, manifest_symbol)?
-            .get(&mut self.store)
+            .get_global(&mut module.store, manifest_symbol)?
+            .get(&mut module.store)
             .i32()?;
 
-        let memory = self.instance.get_memory(&mut self.store, "memory")?;
-        let memory_data = memory.data(&self.store);
+        let memory = module.instance.get_memory(&mut module.store, "memory")?;
+        let memory_data = memory.data(&module.store);
         Some(&memory_data[offset.cast_unsigned() as usize..])
     }
 
     fn scan_api(
         &mut self,
+        module: &mut WasmPlugin,
         name_symbol: &str,
         contract_symbol: &str,
         stable_symbol: &str,
         extension_symbol: &str,
         experimental_symbol: &str,
     ) -> ProtocolApi {
-        let name = self.read_from_global(name_symbol, |data, o| {
+        let name = module.read_from_global(name_symbol, |data, o| {
             let len_bytes: [u8; 4] = data.get(o..o + 4)?.try_into().ok()?;
             let len = u32::from_le_bytes(len_bytes) as usize;
             let bytes = data.get(o + 4..o + 4 + len)?;
             Some(String::from_utf8_lossy(bytes).into_owned())
         });
 
-        let contract = self.read_from_global(contract_symbol, |data, o| {
+        let contract = module.read_from_global(contract_symbol, |data, o| {
             let access = Access::from_byte(*data.get(o)?)?;
             let provide = *data.get(o + 1)? == 1;
             Some((access, provide))
@@ -73,14 +81,15 @@ impl ApiScanner for WasmPlugin {
         ProtocolApi {
             name,
             contract,
-            stable: self.read_hash(stable_symbol),
-            extension: self.read_hash(extension_symbol),
-            experimental: self.read_hash(experimental_symbol),
+            stable: module.read_hash(stable_symbol),
+            extension: module.read_hash(extension_symbol),
+            experimental: module.read_hash(experimental_symbol),
         }
     }
 }
 
 impl<const M: usize> Module<M> for WasmPlugin {
+    type ApiScanner = MemoryScanner;
     fn incoming_ptr(&self) -> NonNull<u8> {
         self.incoming_ptr
     }

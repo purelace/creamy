@@ -19,7 +19,8 @@ pub mod manifest {
 
 pub const PACKAGE_FILE_EXTENSION: &str = "cmy";
 
-pub trait Module<const M: usize>: ApiScanner + Subscriber {
+pub trait Module<const M: usize>: Subscriber {
+    type ApiScanner: ApiScanner<Module = Self>;
     fn incoming_ptr(&self) -> NonNull<u8>;
     fn outgoing_ptr(&self) -> NonNull<u8>;
 }

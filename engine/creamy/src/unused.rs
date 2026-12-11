@@ -1,6 +1,5 @@
 #![cfg_attr(coverage_nightly, coverage(off))]
 
-use creamy_engine_core::scanner::{ApiScanner, ProtocolApi};
 use creamy_sdk::{
     Sender,
     api::{DispatchDelegate, Ignore},
@@ -27,21 +26,5 @@ impl creamy_sdk::api::Plugin for Unused {
 
     fn sender(&mut self) -> &mut Sender<Self::OnOverflow> {
         &mut self.0
-    }
-}
-
-impl ApiScanner for Unused {
-    fn scan_manifest(&mut self, _: &str) -> Option<&[u8]> {
-        None
-    }
-
-    fn scan_api(&mut self, _: &str, _: &str, _: &str, _: &str, _: &str) -> ProtocolApi {
-        ProtocolApi {
-            name: None,
-            contract: None,
-            stable: None,
-            extension: None,
-            experimental: None,
-        }
     }
 }
