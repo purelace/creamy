@@ -299,7 +299,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         global_id
     }
 
-    fn consume_model(
+    fn consume_protocol(
         &mut self,
         plugin_id: SubscriberId,
         protocol_id: ProtocolId,
@@ -348,7 +348,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             let global_id = if api.provide {
                 self.provide_protocol(id, api.id, api.protocol)
             } else {
-                self.consume_model(id, api.id, api.protocol)
+                self.consume_protocol(id, api.id, api.protocol)
             };
 
             data.protocols.push(Protocol {
