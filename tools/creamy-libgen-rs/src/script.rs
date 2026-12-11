@@ -1,31 +1,119 @@
 use std::{ffi::OsStr, path::PathBuf, process::Command};
 
-use creamy_libgen::{Codegen, ProtocolLibrary};
+use creamy_libgen::{Codegen, ProtocolLibrary /*Target*/};
 
-use crate::{Args, RustGen};
+use crate::{RustGen, args::Args};
+
+#[derive(Default)]
+pub enum ApiOutput {
+    #[default]
+    StaticSymbols,
+    ApiScanner {
+        engine_core_path: &'static str,
+    },
+}
+
+#[derive(Default)]
+pub enum RootDirectory {
+    #[default]
+    Creamy,
+    Custom {
+        path: PathBuf,
+    },
+}
+
+impl RootDirectory {
+    fn get_directory(&self) -> PathBuf {
+        match self {
+            RootDirectory::Creamy => {
+                PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join(".creamy")
+            }
+            RootDirectory::Custom { path } => path.clone(),
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Derives {
+    pub eq: bool,
+    pub ord: bool,
+    pub hash: bool,
+}
+
+pub enum Target {
+    Plugin {
+        output: ApiOutput,
+    },
+    #[doc(hidden)]
+    Sdk,
+    #[doc(hidden)]
+    Engine,
+}
+
+fn to_lib_target(target: &Target) -> creamy_libgen::Target {
+    match target {
+        Target::Plugin { .. } => creamy_libgen::Target::Plugin,
+        Target::Sdk => creamy_libgen::Target::Sdk,
+        Target::Engine => creamy_libgen::Target::Engine,
+    }
+}
+
+pub struct GeneratorSettings {
+    pub file_name: Option<String>,
+    pub module_name: Option<String>,
+    pub root_directory: RootDirectory,
+
+    pub target: Target,
+    pub sdk_path: &'static str,
+    pub derive: Derives,
+}
 
 pub fn generate_code(
-    project_root: impl AsRef<std::path::Path>,
-    file_name: Option<&str>,
+    settings: GeneratorSettings,
     outdir: impl AsRef<std::path::Path>,
-    args: Args,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let directory = project_root.as_ref().join(".creamy");
+    let directory = settings.root_directory.get_directory().canonicalize()?;
     let protocols = directory.join("definitions");
-
-    let working_dir = std::env::current_dir()?;
-    let protocols: PathBuf = working_dir.join(protocols);
 
     let mut library =
         ProtocolLibrary::new(&std::fs::read_to_string(directory.join("manifest.toml"))?);
     library.load_all(&protocols)?;
 
     let mut outdir = outdir.as_ref().to_owned();
-    outdir.push(file_name.unwrap_or_else(|| library.manifest().name()));
+    outdir.push(
+        settings
+            .file_name
+            .unwrap_or_else(|| library.manifest().name().to_string()),
+    );
     outdir.set_extension("rs");
 
-    let mut codegen = Codegen::new(library, args.target);
-    let mut rs_gen = RustGen::new(args, std::fs::File::create(&outdir)?);
+    let mut codegen = Codegen::new(library, to_lib_target(&settings.target));
+    let mut rs_gen = RustGen::new(
+        Args {
+            eq: settings.derive.eq,
+            ord: settings.derive.ord,
+            hash: settings.derive.hash,
+            creamy_sdk_path: settings.sdk_path,
+            engine_core_path: match settings.target {
+                Target::Plugin {
+                    output: ApiOutput::ApiScanner { engine_core_path },
+                } => engine_core_path,
+                Target::Plugin {
+                    output: ApiOutput::StaticSymbols,
+                }
+                | Target::Sdk
+                | Target::Engine => "",
+            },
+            module_name: settings
+                .module_name
+                .unwrap_or_else(|| String::from("generated")),
+        },
+        match settings.target {
+            Target::Plugin { output } => output,
+            Target::Sdk | Target::Engine => ApiOutput::StaticSymbols,
+        },
+        std::fs::File::create(&outdir)?,
+    );
     codegen.run(&mut rs_gen)?;
 
     let _ = Command::new("rustfmt").arg(outdir).status();

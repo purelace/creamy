@@ -61,7 +61,7 @@ fn format_fields<'a>(
 
             let t = match f.kind {
                 EnrichedFieldType::Type { name, id } => {
-                    let path = path_to_string(&name);
+                    let path = path_to_string(&args.module_name, &name);
                     size.push(if is_builtin_type(id) {
                         format!("Some(size_of::<{path}>())")
                     } else {
@@ -70,7 +70,7 @@ fn format_fields<'a>(
                     path
                 }
                 EnrichedFieldType::StaticArray { kind, len, id } => {
-                    let path = path_to_string(&kind);
+                    let path = path_to_string(&args.module_name, &kind);
                     let array = format!("[{path}; {len}]");
                     size.push(if is_builtin_type(id) {
                         format!("Some(size_of::<{path}>())")
@@ -85,7 +85,7 @@ fn format_fields<'a>(
                         "self.{}.size_in_bytes().map(|v| v as usize)",
                         f.name
                     ));
-                    format!("{array}<{}>", path_to_string(&kind))
+                    format!("{array}<{}>", path_to_string(&args.module_name, &kind))
                 }
                 EnrichedFieldType::Special(_) => unreachable!(),
             };

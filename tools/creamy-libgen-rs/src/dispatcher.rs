@@ -32,7 +32,7 @@ where
             fn on_$(postfix)_protocol_disabled(&mut self) {}
         });
 
-        let path = &path_to_string(&path);
+        let path = &path_to_string(&args.module_name, &path);
         enable_match_branches.push(quote! {
             $path => {
                 handler.on_$(postfix)_protocol_enabled();
@@ -64,7 +64,7 @@ where
             );
 
             let path = Path::Absolute { components };
-            let path = &path_to_string(&path);
+            let path = &path_to_string(&args.module_name, &path);
 
             let typed_pool = &format!("{pool}<{path}>");
             fields.push(quote!(pool$index: $typed_pool,));
@@ -102,7 +102,7 @@ where
 
             index += 1;
         } else {
-            let kind = &path_to_string(&path);
+            let kind = &path_to_string(&args.module_name, &path);
             trait_functions.push(quote! {
                 fn handle_$postfix(&mut self, message: $kind);
             });
@@ -114,7 +114,7 @@ where
 
             let s = components.last_mut().unwrap();
             s.insert_str(0, "__Raw");
-            let out = path_to_string(&out);
+            let out = path_to_string(&args.module_name, &out);
 
             match_branches.push(quote! {
                 $kind::DISPATCH_VALUE => {

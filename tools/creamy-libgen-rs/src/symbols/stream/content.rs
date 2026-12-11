@@ -27,12 +27,12 @@ where
             }
 
             let kind = match f.kind {
-                EnrichedFieldType::Type { name, id: _ } => path_to_string(&name),
+                EnrichedFieldType::Type { name, id: _ } => path_to_string(&args.module_name, &name),
                 EnrichedFieldType::StaticArray { kind, len, id: _ } => {
-                    format!("[{}; {len}]", path_to_string(&kind))
+                    format!("[{}; {len}]", path_to_string(&args.module_name, &kind))
                 }
                 EnrichedFieldType::HeapArray { kind, id: _ } => {
-                    format!("{array}<{}>", path_to_string(&kind))
+                    format!("{array}<{}>", path_to_string(&args.module_name, &kind))
                 }
                 EnrichedFieldType::Special(_) => unreachable!(),
             };

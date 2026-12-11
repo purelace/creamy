@@ -50,12 +50,13 @@ use self::{
 
 #[derive(Clone, Copy)]
 pub enum Target {
-    #[doc(hidden)]
-    Engine,
     Plugin,
+    //TODO: remove
     Host,
     #[doc(hidden)]
     Sdk,
+    #[doc(hidden)]
+    Engine,
 }
 
 pub type GenResult = anyhow::Result<()>;
@@ -185,8 +186,6 @@ impl Codegen {
 
         let ProtocolLibrary { manifest, inner } = &mut self.library;
 
-        generator.start_protocol("generated", None);
-
         Self::generate_protocols(
             manifest,
             inner,
@@ -216,7 +215,6 @@ impl Codegen {
 
         generator.end_protocol();
 
-        generator.end_protocol();
         generator.flush()?;
 
         Ok(())

@@ -1,0 +1,20 @@
+#name "math"
+#version "1.0.0"
+#access "Public"
+
+enum[u8] Operator {
+    Add = 0,
+    Sub = 1,
+    Mul = 2,
+    Div = 3,
+}
+
+inc Execute {
+    operand_a: u64,
+    operand_b: u64,
+    operator: Operator
+}
+
+out ExecutionResult {
+    result: u64,
+}

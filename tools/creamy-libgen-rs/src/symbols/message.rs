@@ -22,9 +22,9 @@ where
 
             let n = f.name;
             let kind = &match f.kind {
-                EnrichedFieldType::Type { name, id: _ } => path_to_string(&name),
+                EnrichedFieldType::Type { name, id: _ } => path_to_string(&args.module_name, &name),
                 EnrichedFieldType::StaticArray { kind, len, id: _ } => {
-                    format!("[{}; {len}]", path_to_string(&kind))
+                    format!("[{}; {len}]", path_to_string(&args.module_name, &kind))
                 }
                 EnrichedFieldType::Special(s) => match s {
                     SpecialType::SubscriberId => args.subscriber_id_path(),
@@ -152,9 +152,9 @@ pub fn generate_basic_field_list<'s>(
     fields
         .map(|f| {
             let t = match f.kind {
-                EnrichedFieldType::Type { name, id: _ } => path_to_string(&name),
+                EnrichedFieldType::Type { name, id: _ } => path_to_string(&args.module_name, &name),
                 EnrichedFieldType::StaticArray { kind, len, id: _ } => {
-                    format!("[{}; {len}]", path_to_string(&kind))
+                    format!("[{}; {len}]", path_to_string(&args.module_name, &kind))
                 }
                 EnrichedFieldType::Special(s) => match s {
                     SpecialType::SubscriberId => args.subscriber_id_path(),

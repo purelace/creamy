@@ -1,6 +1,18 @@
+use creamy_libgen_rs::script::{Derives, GeneratorSettings, RootDirectory, Target, generate_code};
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let Some(outdir) = std::env::var_os("OUT_DIR") else {
         return Ok(());
     };
-    creamy_libgen_rs::script::generate_code("./", None, &outdir, creamy_libgen_rs::Args::sdk())
+    generate_code(
+        GeneratorSettings {
+            file_name: None,
+            root_directory: RootDirectory::Creamy,
+            module_name: None,
+            target: Target::Sdk,
+            sdk_path: "crate",
+            derive: Derives::default(),
+        },
+        outdir,
+    )
 }

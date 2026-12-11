@@ -6,6 +6,7 @@ pub mod libgen {
     pub use creamy_libgen::prelude::*;
 }
 
+mod api;
 mod args;
 mod derive;
 mod dispatcher;
@@ -14,13 +15,13 @@ mod symbols;
 
 use std::{fmt::Display, io::Write as IoWrite};
 
-pub use args::Args;
 use creamy_libgen::{
     prelude::*,
     proxy::{EnrichedMessageSymbol, EnrichedStructSymbol, Flag, MessageType},
 };
-use genco::{lang::rust::Tokens, quote, tokens::quoted};
-pub use libgen::Target;
+use genco::{lang::rust::Tokens, quote};
+
+use self::{args::Args, script::ApiOutput};
 
 enum Access {
     Pub,
@@ -58,15 +59,22 @@ pub struct RustGen<W: IoWrite> {
     args: Args,
     modules: Vec<Module>,
     writer: W,
+    output: ApiOutput,
 }
 
 impl<W: IoWrite> RustGen<W> {
-    pub fn new(args: Args, mut writer: W) -> Self {
+    pub fn new(args: Args, api_output: ApiOutput, mut writer: W) -> Self {
         let _ = writer.write("#[allow(unused)]\n".as_bytes());
+        let module = Module {
+            access: Access::Crate,
+            name: args.module_name.clone(),
+            tokens: vec![],
+        };
         Self {
             args,
-            modules: vec![],
+            modules: vec![module],
             writer,
+            output: api_output,
         }
     }
 
@@ -150,61 +158,7 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
 
     //FIX: hide symbols from the user
     fn generate_link_section(&mut self, data: LinkSections) {
-        let section = data.protocol.link_section;
-
-        if let Some(manifest_section) = data.manifest {
-            let manifest = manifest_section.symbol_name;
-            let bytes = bytes_to_token(&manifest_section.bytes);
-            let len = manifest_section.bytes.len();
-            self.push_tokens(quote! {
-                #[used]
-                #[unsafe(no_mangle)]
-                #[unsafe(link_section = $(quoted(section)))]
-                static $manifest: [u8; $len] = $bytes;
-            });
-        }
-
-        for ProtocolEntry {
-            name,
-            contract,
-            link_section,
-        } in data.protocol.entries
-        {
-            let name_bytes = bytes_to_token(&name.bytes);
-            let name_len = name.bytes.len();
-            let name = name.symbol_name;
-
-            let bytes = bytes_to_token(&contract.bytes);
-            let contract_len = contract.bytes.len();
-            let contract = &contract.symbol_name;
-            self.push_tokens(quote! {
-                #[used]
-                #[unsafe(no_mangle)]
-                #[unsafe(link_section = $(quoted(section)))]
-                pub static $contract: [u8; $contract_len] = $bytes;
-
-                #[used]
-                #[unsafe(no_mangle)]
-                #[unsafe(link_section = $(quoted(section)))]
-                pub static $name: [u8; $name_len] = $name_bytes;
-            });
-
-            for LinkSectionEntry {
-                symbol_name,
-                api_name: _,
-                hash,
-            } in link_section
-            {
-                let symbol_name = &symbol_name;
-                let hash = bytes_to_token(&hash);
-                self.push_tokens(quote! {
-                    #[used]
-                    #[unsafe(no_mangle)]
-                    #[unsafe(link_section = $(quoted(section)))]
-                    pub static $symbol_name: [u8; 32] = $hash;
-                });
-            }
-        }
+        self.push_tokens(api::generate_api(&self.args, &self.output, data));
     }
 
     fn flush(&mut self) -> GenResult {
@@ -220,17 +174,11 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
     }
 }
 
-fn bytes_to_token(hash: &[u8]) -> Tokens {
-    quote! {
-        [$(for b in hash join (, ) => $(format!("0x{b:02x}")))]
-    }
-}
-
-fn path_to_string(path: &Path) -> String {
+fn path_to_string(module_name: &str, path: &Path) -> String {
     match path {
         Path::Global { name } => name.clone(),
         Path::Absolute { components } => {
-            format!("crate::generated::{}", components.join("::"))
+            format!("crate::{module_name}::{}", components.join("::"))
         }
     }
 }
