@@ -21,3 +21,6 @@ idmint = "0.2.2"
 
 [build-dependencies]
 creamy-libgen-rs.workspace = true
+
+[dev-dependencies]
+tracing-subscriber.workspace = true

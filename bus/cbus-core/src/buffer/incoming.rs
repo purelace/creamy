@@ -69,6 +69,12 @@ impl<const M: usize> IncBuf<M> {
     }
 
     #[must_use]
+    pub const fn get_ptr(&self) -> NonNull<UntypedMessage> {
+        //TODO: fix
+        self.buf.get_count_ptr().cast()
+    }
+
+    #[must_use]
     #[doc(hidden)]
     pub const fn as_ref_buf(&self) -> RefBuf<'_, M> {
         self.buf.as_ref_buf()

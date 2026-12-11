@@ -1,0 +1,24 @@
+#name "math"
+#version "1.0.0"
+#access "Public"
+
+enum[u8] Operation {
+    Add = 0,
+    Sub = 1,
+    Mul = 2,
+    Div = 3,
+}
+
+out Execute {
+    operand_a: u64,
+    operand_b: u64,
+    operator: Operation,
+}
+
+inc ExecutionResult {
+    result: u64,
+}
+
+inc SelectOperation {
+    operation: Operation,
+}

@@ -1,16 +1,235 @@
-use creamy::{Unused, define_engine};
-use creamy_engine_core::{
-    Module, Runtime,
-    bus::core::Subscriber,
-    scanner::{ApiScanner, ProtocolApi},
-};
-use creamy_sdk::{
-    Sender,
-    api::{Panic, Plugin},
-    state::PluginState,
-};
+use core::num::NonZeroU8;
 
-include!(concat!(env!("OUT_DIR"), "/math_test.rs"));
+use creamy::define_engine;
+use creamy_engine_core::{
+    Runtime,
+    manifest::{Package, Version},
+};
+use creamy_sdk::{SubscriberId, state::PluginState};
+use tracing_subscriber::filter::LevelFilter;
+
+use self::{executor::math::Operation, plugin::Executor, provider::Calculator};
+
+include!(concat!(env!("OUT_DIR"), "/math_provider.rs"));
+include!(concat!(env!("OUT_DIR"), "/math_plugin.rs"));
+
+mod plugin {
+
+    use creamy_engine_core::{Module, bus::core::Subscriber};
+    use creamy_sdk::{
+        Sender,
+        api::{Panic, Plugin},
+        state::PluginState,
+    };
+
+    use crate::{
+        IncBuf, OutBuf,
+        executor::{
+            dispatcher::{Dispatcher, MessageHandler},
+            math::{Execute, ExecutionResult, Operation, SelectOperation},
+            metadata::Scanner,
+        },
+    };
+
+    impl core::fmt::Display for Operation {
+        fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+            let value = match self {
+                Operation::Add => "+",
+                Operation::Sub => "-",
+                Operation::Mul => "*",
+                Operation::Div => "/",
+            };
+
+            write!(f, "{value}")
+        }
+    }
+
+    pub struct Operator {
+        sender: Sender<Panic>,
+        operation: Operation,
+    }
+
+    impl Plugin for Operator {
+        type CustomData = Operation;
+        type Delegate = Dispatcher<Self>;
+        type OnOverflow = Panic;
+
+        fn init(sender: Sender<Self::OnOverflow>, operation: Self::CustomData) -> Option<Self> {
+            log::info!("Operator `{operation}` initialized");
+            Some(Self { sender, operation })
+        }
+
+        fn sender(&mut self) -> &mut Sender<Self::OnOverflow> {
+            &mut self.sender
+        }
+    }
+
+    impl MessageHandler for Operator {
+        fn on_math_protocol_enabled(&mut self) {
+            log::info!("Math protocol enabled");
+            self.sender.send(SelectOperation {
+                operation: self.operation,
+            });
+        }
+
+        fn handle_execute(&mut self, message: Execute) {
+            let result = match message.operator {
+                Operation::Add => message.operand_a + message.operand_b,
+                Operation::Sub => message.operand_a - message.operand_b,
+                Operation::Mul => message.operand_a * message.operand_b,
+                Operation::Div => message.operand_a / message.operand_b,
+            };
+
+            self.sender.send(ExecutionResult { result });
+        }
+    }
+
+    pub struct Executor {
+        inc: IncBuf,
+        out: OutBuf,
+        state: PluginState<Operator>,
+    }
+
+    impl Executor {
+        pub fn new(operation: Operation) -> Self {
+            let inc = IncBuf::new();
+            let out = OutBuf::default();
+
+            Self {
+                inc: inc.clone(),
+                out: out.clone(),
+                state: PluginState::new(inc.as_dyn_buf(), out.as_dyn_buf(), operation).unwrap(),
+            }
+        }
+    }
+
+    impl<const M: usize> Module<M> for Executor {
+        type ApiScanner = Scanner<Self>;
+        fn incoming_ptr(&self) -> core::ptr::NonNull<u8> {
+            self.inc.get_ptr().cast()
+        }
+
+        fn outgoing_ptr(&self) -> core::ptr::NonNull<u8> {
+            self.out.get_ptr().cast()
+        }
+    }
+
+    impl Subscriber for Executor {
+        fn notify(&mut self) {
+            self.state.notify();
+        }
+    }
+}
+
+mod provider {
+    use std::collections::HashMap;
+
+    use creamy_sdk::{
+        Sender, SubscriberId,
+        api::{Panic, Plugin},
+        message::Metadata,
+    };
+
+    use crate::calculator::{
+        dispatcher::{Dispatcher, MessageHandler},
+        math::{Execute, ExecutionResult, Operation, SelectOperation},
+    };
+
+    pub struct Calculator {
+        sender: Sender<Panic>,
+        metadata: Metadata,
+        map: HashMap<Operation, SubscriberId>,
+        pub result: Option<u64>,
+    }
+
+    impl Calculator {
+        fn get(&self, operation: Operation) -> SubscriberId {
+            *self.map.get(&operation).expect("Executor not inititalized")
+        }
+
+        pub fn add(&mut self, a: u64, b: u64) {
+            let id = self.get(Operation::Add);
+            self.sender.send_to(
+                Execute {
+                    operand_a: a,
+                    operand_b: b,
+                    operator: Operation::Add,
+                },
+                &[id],
+            );
+        }
+
+        pub fn subtract(&mut self, a: u64, b: u64) {
+            let id = self.get(Operation::Sub);
+            self.sender.send_to(
+                Execute {
+                    operand_a: a,
+                    operand_b: b,
+                    operator: Operation::Sub,
+                },
+                &[id],
+            );
+        }
+
+        pub fn multiply(&mut self, a: u64, b: u64) {
+            let id = self.get(Operation::Mul);
+            self.sender.send_to(
+                Execute {
+                    operand_a: a,
+                    operand_b: b,
+                    operator: Operation::Mul,
+                },
+                &[id],
+            );
+        }
+
+        pub fn divide(&mut self, a: u64, b: u64) {
+            let id = self.get(Operation::Div);
+            self.sender.send_to(
+                Execute {
+                    operand_a: a,
+                    operand_b: b,
+                    operator: Operation::Div,
+                },
+                &[id],
+            );
+        }
+    }
+
+    impl Plugin for Calculator {
+        type CustomData = ();
+        type Delegate = Dispatcher<Self>;
+        type OnOverflow = Panic;
+
+        fn init(sender: Sender<Self::OnOverflow>, (): Self::CustomData) -> Option<Self> {
+            Some(Calculator {
+                sender,
+                metadata: Metadata::DEFAULT,
+                map: HashMap::with_capacity(4),
+                result: None,
+            })
+        }
+
+        fn sender(&mut self) -> &mut Sender<Self::OnOverflow> {
+            &mut self.sender
+        }
+    }
+
+    impl MessageHandler for Calculator {
+        fn store_metadata(&mut self, metadata: Metadata) {
+            self.metadata = metadata;
+        }
+
+        fn handle_execution_result(&mut self, message: ExecutionResult) {
+            self.result = Some(message.result);
+            println!("Result: {}", message.result);
+        }
+
+        fn handle_select_operation(&mut self, message: SelectOperation) {
+            self.map.insert(message.operation, self.metadata.src);
+        }
+    }
+}
 
 define_engine! {
     max_messages: 1024,
@@ -18,95 +237,101 @@ define_engine! {
     max_subscribers: 32,
 }
 
-struct Operator {
-    sender: Sender<Panic>,
+#[derive(Default)]
+struct Solver {
+    queue: Vec<Executor>,
 }
 
-impl Plugin for Operator {
-    type CustomData = ();
-    type Delegate;
-    type OnOverflow = Panic;
-
-    fn init(sender: Sender<Self::OnOverflow>, (): Self::CustomData) -> Option<Self> {
-        Some(Self { sender })
-    }
-
-    fn sender(&mut self) -> &mut Sender<Self::OnOverflow> {
-        &mut self.sender
-    }
-}
-
-struct Executor {
-    inc: IncBuf,
-    out: OutBuf,
-    state: PluginState<Operation>,
-}
-
-impl Executor {
-    fn new() -> Self {
-        let inc = IncBuf::new();
-        let out = OutBuf::default();
-
-        Self {
-            inc: inc.clone(),
-            out: out.clone(),
-            state: PluginState::new(inc.as_dyn_buf(), out.as_dyn_buf(), ()).unwrap(),
-        }
-    }
-}
-
-impl<const M: usize> Module<M> for Executor {
-    fn incoming_ptr(&self) -> core::ptr::NonNull<u8> {
-        self.inc.get_ptr().cast()
-    }
-
-    fn outgoing_ptr(&self) -> core::ptr::NonNull<u8> {
-        self.out.get_ptr().cast()
-    }
-}
-
-impl Subscriber for Executor {
-    fn notify(&mut self) {
-        self.state.notify();
-    }
-}
-
-impl ApiScanner for Executor {
-    fn scan_manifest(&mut self, _: &str) -> Option<&[u8]> {
-        None
-    }
-
-    fn scan_api(
-        &mut self,
-        _name_symbol: &str,
-        _contract_symbol: &str,
-        _stable_symbol: &str,
-        _extension_symbol: &str,
-        _experimental_symbol: &str,
-    ) -> creamy_engine_core::scanner::ProtocolApi {
-        ProtocolApi {
-            name: None,
-            contract: None,
-            stable: None,
-            extension: None,
-            experimental: None,
-        }
-    }
-}
-
-struct Calculator;
-impl<const M: usize> Runtime<M> for Calculator {
+impl<const M: usize> Runtime<M> for Solver {
     type Error = !;
     type Module = Executor;
 
     fn tick(&mut self) {}
 
     fn pop_ready_plugin(&mut self) -> Result<Option<Self::Module>, Self::Error> {
-        Ok(None)
+        Ok(self.queue.pop())
+    }
+}
+
+type Engine = PluginEngine<Solver, Calculator>;
+const ROUNDTRIP: NonZeroU8 = NonZeroU8::new(2).unwrap();
+
+fn init_logs() {
+    let _ = tracing_subscriber::fmt()
+        .with_target(false)
+        .with_max_level(LevelFilter::DEBUG)
+        .try_init();
+}
+
+fn init_calculator(engine: &mut Engine) -> SubscriberId {
+    engine
+        .register_host_plugin::<calculator::metadata::Scanner<Calculator>>(
+            Package::new(
+                "org.purelace.calculator",
+                "calculator",
+                Version::new(1, 0, 0),
+                "Test",
+                "https://github.com/purelace/creamy",
+                vec![],
+            ),
+            |inc, out| PluginState::new(inc.as_dyn_buf(), out.as_dyn_buf(), ()).unwrap(),
+        )
+        .unwrap()
+}
+
+fn init_executor(engine: &mut Engine, operation: Operation) {
+    engine.runtime_mut().queue.push(Executor::new(operation));
+}
+
+fn get_calc_mut(engine: &mut Engine, id: SubscriberId) -> &mut Calculator {
+    engine
+        .get_plugin_mut(id)
+        .unwrap()
+        .inner_mut()
+        .as_custom_mut()
+}
+
+fn tick(engine: &mut Engine) {
+    engine.tick(ROUNDTRIP);
+    if !engine.errors().is_empty() {
+        for error in engine.errors().drain(..) {
+            eprintln!("{error}");
+        }
+        panic!();
     }
 }
 
 #[test]
-fn test() {
-    let mut engine = PluginEngine::<Calculator, Unused>::new(Calculator);
+fn init_in_one_frame_and_execute() {
+    init_logs();
+    let mut engine = Engine::new(Solver::default());
+
+    let calc_id = init_calculator(&mut engine);
+    init_executor(&mut engine, Operation::Div);
+
+    tick(&mut engine);
+
+    get_calc_mut(&mut engine, calc_id).divide(100, 10);
+    tick(&mut engine);
+
+    let calc = get_calc_mut(&mut engine, calc_id);
+    assert_eq!(calc.result, Some(10));
+}
+
+#[test]
+fn init_in_multiple_frames_and_execute() {
+    init_logs();
+    let mut engine = Engine::new(Solver::default());
+
+    let calc_id = init_calculator(&mut engine);
+    tick(&mut engine);
+
+    init_executor(&mut engine, Operation::Div);
+    tick(&mut engine);
+
+    get_calc_mut(&mut engine, calc_id).divide(100, 10);
+    tick(&mut engine);
+
+    let calc = get_calc_mut(&mut engine, calc_id);
+    assert_eq!(calc.result, Some(10));
 }

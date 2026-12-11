@@ -1,10 +1,10 @@
 [package]
-id = "org.creamy.math"
-name = "math"
+id = "org.purelace.math"
+name = "executor"
 version = "1.0.0"
 description = "Test package"
 repository = "https://github.com/purelace/creamy"
 authors = [ "selrisu <myirisuchan@gmail.com>" ]
 
 [protocols]
-math = { version = "1.0.0", provide = true  }
+math = { version = "1.0.0", provide = false  }
