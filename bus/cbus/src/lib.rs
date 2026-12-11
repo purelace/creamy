@@ -24,7 +24,7 @@ pub mod core {
     pub use cbus_core::*;
 }
 
-pub use bus::MessageBus;
+pub use bus::{AllocatedId, MessageBus};
 pub use driver::{BusDriver, DataIterator};
 pub use error::BusError;
 pub use lookup::SubscriberLookupData;

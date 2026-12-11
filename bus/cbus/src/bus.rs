@@ -17,6 +17,22 @@ use crate::{
     sys::{MessagePool, SubscriberRange},
 };
 
+#[repr(transparent)]
+#[derive(PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct AllocatedId(SubscriberId);
+impl core::fmt::Debug for AllocatedId {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_tuple("AllocatedId").field(&self.0.as_u8()).finish()
+    }
+}
+
+impl AllocatedId {
+    #[must_use]
+    pub const fn get(&self) -> SubscriberId {
+        self.0
+    }
+}
+
 #[derive(Debug)]
 pub(crate) struct SubscriberData<S: Subscriber, const M: usize> {
     incoming: IncBuf<M>,
@@ -120,6 +136,63 @@ where
         Ok(unsafe { SubscriberId::new_unchecked(id) })
     }
 
+    /// Reserves a [`SubscriberId`].
+    /// You should pass this ID to [`Self::insert_subscriber`] and [`Self::insert_subscriber_with`],
+    /// or deallocate it using [`Self::dealloc_id`].
+    ///
+    /// Note: [`AllocatedId`] does not return the underlying [`SubscriberId`] to the ID pool when dropped.
+    ///
+    /// # Errors
+    ///
+    /// This function will return an error if pool exhausted.
+    ///
+    /// #Examples
+    ///
+    /// ```
+    /// # include!("../docs/doc.rs");
+    /// fn main() {
+    ///     let mut bus = MessageBus::<Driver, Sub>::new(Driver);
+    ///
+    ///     let allocated_id = bus.alloc_id().unwrap();
+    ///     let id0 = bus.add_subscriber(Sub::new).unwrap();
+    ///     let id1 = bus.insert_subscriber(allocated_id, Sub::new);
+    ///
+    ///     assert_eq!(id0.as_u8(), 2);
+    ///     assert_eq!(id1.as_u8(), 1);
+    /// }
+    /// ```
+    pub fn alloc_id(&mut self) -> Result<AllocatedId, BusError> {
+        Ok(AllocatedId(self.new_id()?))
+    }
+
+    /// Recycles a [`SubscriberId`] previously allocated by [`Self::alloc_id`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # include!("../docs/doc.rs");
+    /// fn main() {
+    ///     let mut bus = MessageBus::<Driver, Sub>::new(Driver);
+    ///
+    ///     let allocated_id = bus.alloc_id().unwrap();
+    ///
+    ///     let id0 = bus.add_subscriber(Sub::new).unwrap();
+    ///     let id1 = bus.add_subscriber(Sub::new).unwrap();
+    ///
+    ///     bus.dealloc_id(allocated_id);
+    ///
+    ///     let id2 = bus.add_subscriber(Sub::new).unwrap();
+    ///
+    ///     assert_eq!(id0.as_u8(), 2);
+    ///     assert_eq!(id1.as_u8(), 3);
+    ///     assert_eq!(id2.as_u8(), 1);
+    /// }
+    /// ```
+    #[allow(clippy::needless_pass_by_value)]
+    pub fn dealloc_id(&mut self, id: AllocatedId) {
+        self.mint.recycle(id.0.as_u8());
+    }
+
     fn add_subscriber_unchecked(
         &mut self,
         id: SubscriberId,
@@ -133,6 +206,68 @@ where
         data.sub = Some(sub);
 
         self.driver.on_subscribe(id);
+    }
+
+    /// Adds a new subscriber with an allocated id and specified buffers.
+    ///
+    /// # Examples
+    /// ```
+    /// # include!("../docs/doc.rs");
+    /// fn main() {
+    ///     let mut bus = MessageBus::<Driver, Sub>::new(Driver);
+    ///     let allocated_id = bus.alloc_id().unwrap();
+    ///
+    ///     let inc = IncBuf::new();
+    ///     let out = OutBuf::default();
+    ///     let id = bus.insert_subscriber_with(
+    ///         inc.clone(),
+    ///         out.clone(),
+    ///         allocated_id,
+    ///         Sub::new(inc, out)
+    ///     );
+    ///
+    ///     assert_eq!(id.as_u8(), 1);
+    /// }
+    /// ```
+    #[allow(clippy::needless_pass_by_value)]
+    pub fn insert_subscriber_with<R: Into<S>>(
+        &mut self,
+        inc: IncBuf<MM>,
+        out: OutBuf<MM>,
+        id: AllocatedId,
+        sub: R,
+    ) -> SubscriberId {
+        self.add_subscriber_unchecked(id.0, inc, out, sub.into());
+        id.0
+    }
+
+    /// Adds a new subscriber with an allocated id
+    ///
+    /// # Examples
+    /// ```
+    /// # include!("../docs/doc.rs");
+    /// fn main() {
+    ///     let mut bus = MessageBus::<Driver, Sub>::new(Driver);
+    ///     let allocated_id = bus.alloc_id().unwrap();
+    ///
+    ///     let id = bus.insert_subscriber(allocated_id, Sub::new);
+    ///
+    ///     assert_eq!(id.as_u8(), 1);
+    /// }
+    /// ```
+    #[allow(clippy::needless_pass_by_value)]
+    pub fn insert_subscriber<R: Into<S>>(
+        &mut self,
+        id: AllocatedId,
+        sub: impl FnOnce(IncBuf<MM>, OutBuf<MM>) -> R,
+    ) -> SubscriberId {
+        let inc = IncBuf::default();
+        let out = OutBuf::default();
+
+        let sub = sub(inc.clone(), out.clone()).into();
+
+        self.add_subscriber_unchecked(id.0, inc, out, sub);
+        id.0
     }
 
     /// Adds a new subscriber with specified buffers
