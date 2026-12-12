@@ -23,7 +23,7 @@ use crate::{
 pub struct System<const MS: usize> {
     // TODO: Maybe don't using it?
     out: DynOutBuf,
-    names: Box<[Option<SmolStr>; MS]>,
+    names: Box<[SmolStr; MS]>,
     plugins: u8,
     sender: Sender<Panic>,
     metadata: Metadata,
@@ -35,8 +35,8 @@ impl<const MS: usize> Plugin for System<MS> {
     type OnOverflow = Panic;
 
     fn init(sender: Sender<Self::OnOverflow>, out: Self::CustomData) -> Option<Self> {
-        let mut buffer: Box<[Option<SmolStr>; MS]> = unsafe { Box::new_zeroed().assume_init() };
-        buffer.fill(None);
+        let mut buffer: Box<[SmolStr; MS]> = unsafe { Box::new_zeroed().assume_init() };
+        buffer.fill(SmolStr::default());
 
         Some(Self {
             out,
@@ -55,20 +55,18 @@ impl<const MS: usize> Plugin for System<MS> {
 impl<const MS: usize> System<MS> {
     const ARRAY_OFFSET: usize = 2;
 
-    pub fn get_plugin_name(&self, id: SubscriberId) -> Option<&str> {
-        self.names[id.as_usize() - Self::ARRAY_OFFSET]
-            .as_ref()
-            .map(SmolStr::as_str)
+    pub fn get_plugin_name(&self, id: SubscriberId) -> &str {
+        self.names[id.as_usize() - Self::ARRAY_OFFSET].as_str()
     }
 
     pub fn add_plugin_name(&mut self, id: SubscriberId, name: impl Into<SmolStr>) {
         // Subtract 2 because 0 is invalid and we omit the system plugin itself.
-        self.names[id.as_usize() - Self::ARRAY_OFFSET] = Some(name.into());
+        self.names[id.as_usize() - Self::ARRAY_OFFSET] = name.into();
         self.plugins += 1;
     }
 
     pub fn remove_plugin_name(&mut self, id: SubscriberId) {
-        self.names[id.as_usize() - Self::ARRAY_OFFSET] = None;
+        self.names[id.as_usize() - Self::ARRAY_OFFSET] = SmolStr::default();
         self.plugins -= 1;
     }
 
@@ -131,9 +129,7 @@ impl<const MS: usize> MessageHandler for System<MS> {
 
     fn handle_log(&mut self, message: Log) {
         let content = str::from_utf8(message.content.as_slice()).unwrap();
-        let target = self.names[self.metadata.src.as_usize() - Self::ARRAY_OFFSET]
-            .as_ref()
-            .unwrap();
+        let target = &self.names[self.metadata.src.as_usize() - Self::ARRAY_OFFSET];
 
         match message.kind {
             LogType::Debug => log::debug!(target: target, "{content}"),

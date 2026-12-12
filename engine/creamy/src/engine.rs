@@ -228,7 +228,6 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
                 provider: self
                     .get_system()
                     .get_plugin_name(owner.provider_id())
-                    .unwrap_or("unnamed")
                     .into(),
             });
         }
