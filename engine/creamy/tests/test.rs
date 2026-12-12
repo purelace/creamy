@@ -15,7 +15,7 @@ include!(concat!(env!("OUT_DIR"), "/math_plugin.rs"));
 
 mod plugin {
 
-    use creamy_engine_core::{Module, bus::core::Subscriber};
+    use creamy_engine_core::Module;
     use creamy_sdk::{
         Sender,
         api::{Panic, Plugin},
@@ -112,9 +112,7 @@ mod plugin {
         fn outgoing_ptr(&self) -> core::ptr::NonNull<u8> {
             self.out.get_ptr().cast()
         }
-    }
 
-    impl Subscriber for Executor {
         fn notify(&mut self) {
             self.state.notify();
         }

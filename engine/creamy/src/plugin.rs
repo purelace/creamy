@@ -1,4 +1,4 @@
-use creamy_engine_core::{Runtime, bus::core::Subscriber, manifest::Package};
+use creamy_engine_core::{Module, Runtime, bus::core::Subscriber, manifest::Package};
 use creamy_sdk::{api::Plugin, state::PluginState};
 
 use crate::system::System;
