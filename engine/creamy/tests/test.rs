@@ -372,3 +372,27 @@ fn init_reverse_in_multiple_frames_and_execute() {
     let calc = get_calc_mut(&mut engine, calc_id);
     assert_eq!(calc.result, Some(1337));
 }
+
+#[test]
+fn init_multiple_reverse_and_execute() {
+    init_logs();
+    let mut engine = Engine::new(Solver::default());
+
+    init_executor(&mut engine, Operation::Add);
+    init_executor(&mut engine, Operation::Sub);
+    init_executor(&mut engine, Operation::Div);
+    init_executor(&mut engine, Operation::Mul);
+    let calc_id = init_calculator(&mut engine);
+
+    // One plugin/tick
+    tick(&mut engine); // 2
+    tick(&mut engine); // 4
+    tick(&mut engine); // 5
+    tick(&mut engine); // run
+
+    get_calc_mut(&mut engine, calc_id).add(1000, 337);
+    tick(&mut engine);
+
+    let calc = get_calc_mut(&mut engine, calc_id);
+    assert_eq!(calc.result, Some(1337));
+}
