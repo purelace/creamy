@@ -13,8 +13,8 @@ use crate::{
     generated::{
         dispatcher::{Dispatcher, MessageHandler},
         system::{
-            ConsumerAppeared, ConsumerDisappeared, LogType, ProtocolDeclared, ProtocolUndeclared,
-            log::Log,
+            ConsumerAppeared, ConsumerDisappeared, Log, LogType, ProtocolDeclared,
+            ProtocolUndeclared,
         },
     },
     registry::Owner,

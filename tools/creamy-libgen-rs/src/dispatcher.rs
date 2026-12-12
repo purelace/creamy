@@ -55,15 +55,6 @@ where
 
         if is_stream {
             let pool = &args.stream_pool_path();
-            let Path::Absolute { mut components } = path.clone() else {
-                unreachable!();
-            };
-            components.insert(
-                components.len() - 1,
-                components[components.len() - 1].to_snake_case(),
-            );
-
-            let path = Path::Absolute { components };
             let path = &path_to_string(&args.module_name, &path);
 
             let typed_pool = &format!("{pool}<{path}>");

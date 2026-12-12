@@ -4,7 +4,7 @@ use core::fmt::Arguments;
 use cbus_core::SubscriberId;
 use creamy_sdk::{
     stream::{Array, StreamId},
-    system::{LogType, log::Log},
+    system::{Log, LogType},
 };
 
 use crate::get_outgoing;
