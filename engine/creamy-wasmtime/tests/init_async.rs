@@ -30,14 +30,9 @@ async fn load_plugin() -> anyhow::Result<()> {
 
     let mut engine = init_engine().await?;
     let mut loaded = false;
-    let mut buffer = Vec::new();
 
     loop {
         engine.tick(ROUNDTRIP);
-        engine
-            .runtime_mut()
-            .loader_mut()
-            .get_in_progress(&mut buffer);
         if engine.loaded_plugins() == 2 {
             break;
         }
