@@ -72,9 +72,11 @@ impl<const MS: usize> System<MS> {
 
     pub fn send_protocol_declared(&mut self, owner: Owner, consumer: SubscriberId) {
         log::debug!(
-            "Protocol '{}' declared for `{consumer}`",
-            owner.protocol_id()
+            "Protocol `{}` declared for `{}@{consumer}`",
+            owner.protocol_id(),
+            self.get_plugin_name(consumer),
         );
+
         assert!(
             self.out.send(
                 &ProtocolDeclared::PREPARED
@@ -98,7 +100,11 @@ impl<const MS: usize> System<MS> {
     }
 
     pub fn send_consumer_appeared(&mut self, owner: Owner, consumer: SubscriberId) {
-        log::debug!("Consumer '{consumer}' appeared");
+        log::debug!(
+            "Consumer '{}@{consumer}' appeared",
+            self.get_plugin_name(consumer)
+        );
+
         assert!(
             self.out.send(
                 &ConsumerAppeared::PREPARED
@@ -110,7 +116,10 @@ impl<const MS: usize> System<MS> {
     }
 
     pub fn send_consumer_disappeared(&mut self, owner: Owner, consumer: SubscriberId) {
-        log::debug!("Consumer '{consumer}' disappeared");
+        log::debug!(
+            "Consumer `{}@{consumer}` disappeared",
+            self.get_plugin_name(consumer)
+        );
         assert!(
             self.out.send(
                 &ConsumerDisappeared::PREPARED
