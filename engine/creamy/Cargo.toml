@@ -24,3 +24,7 @@ creamy-libgen-rs.workspace = true
 
 [dev-dependencies]
 tracing-subscriber.workspace = true
+
+[[test]]
+name = "load"
+path = "tests/load/load.rs"

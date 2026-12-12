@@ -388,9 +388,9 @@ fn init_multiple_reverse_and_execute() {
     tick(&mut engine); // 5
     tick(&mut engine); // run
 
-    get_calc_mut(&mut engine, calc_id).add(1000, 337);
+    get_calc_mut(&mut engine, calc_id).subtract(1, 1);
     tick(&mut engine);
 
     let calc = get_calc_mut(&mut engine, calc_id);
-    assert_eq!(calc.result, Some(1337));
+    assert_eq!(calc.result, Some(0));
 }
