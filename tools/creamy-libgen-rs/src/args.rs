@@ -92,4 +92,12 @@ impl Args {
     pub(crate) fn access_path(&self) -> String {
         format!("{}::scanner::Access", self.engine_core_path)
     }
+
+    pub(crate) fn package_path(&self) -> String {
+        format!("{}::manifest::Package", self.engine_core_path)
+    }
+
+    pub(crate) fn version_path(&self) -> String {
+        format!("{}::manifest::Version", self.engine_core_path)
+    }
 }

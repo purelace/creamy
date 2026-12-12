@@ -13,14 +13,14 @@ use hashbrown::HashMap;
 pub use semver::Version;
 use serde::{Deserialize, Serialize};
 
-#[derive(BinRead, BinWrite, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(BinRead, BinWrite, Debug, PartialEq, Eq, Serialize, Deserialize, Clone)]
 pub struct Package {
-    id: String,
-    name: String,
-    version: Version,
-    description: String,
-    repository: String,
-    authors: Vec<String>,
+    pub id: String,
+    pub name: String,
+    pub version: Version,
+    pub description: String,
+    pub repository: String,
+    pub authors: Vec<String>,
 }
 
 impl Package {

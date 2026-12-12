@@ -48,7 +48,7 @@ where
     R: Runtime<MM>,
     P: Plugin,
 {
-    pub(crate) manifest: Option<Package>,
+    pub(crate) manifest: Package,
     pub(crate) kind: PluginType<R, P, MM, MS>,
 }
 
@@ -57,8 +57,8 @@ where
     R: Runtime<MM>,
     P: Plugin,
 {
-    pub const fn manifest(&self) -> Option<&Package> {
-        self.manifest.as_ref()
+    pub const fn manifest(&self) -> &Package {
+        &self.manifest
     }
 
     pub const fn inner(&self) -> &PluginType<R, P, MM, MS> {

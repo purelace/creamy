@@ -13,7 +13,6 @@ pub enum PluginError {
     },
     #[error("Protocol '{protocol}' is busy")]
     ProtocolIsBusy { protocol: Box<str> },
-
     #[error("{0}")]
     Binary(#[from] creamy_binary::ReadError<!>),
 }

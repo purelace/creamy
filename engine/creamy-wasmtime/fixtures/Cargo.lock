@@ -207,6 +207,7 @@ dependencies = [
 name = "creamy-libgen-rs"
 version = "0.1.0"
 dependencies = [
+ "creamy-binary",
  "creamy-libgen",
  "genco",
  "heck",

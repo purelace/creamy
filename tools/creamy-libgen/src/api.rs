@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
-use creamy_binary::BinaryWriter;
-use creamy_manifest::Manifest;
+use creamy_manifest::{Manifest, Package};
 use creamy_xmlc::SemanticModel;
 
 pub struct LinkSectionEntry {
@@ -28,22 +27,14 @@ pub struct ProtocolEntry {
 
 pub struct ManifestData {
     pub symbol_name: &'static str,
-    pub bytes: Box<[u8]>,
+    pub package: Package,
 }
 
 impl ManifestData {
     fn new(manifest: &Manifest) -> Self {
-        let mut buffer = Vec::new();
-        manifest.package().write_ne(&mut buffer).unwrap();
-        let length = (buffer.len() as u32).to_le_bytes();
-        buffer.insert(0, length[3]);
-        buffer.insert(0, length[2]);
-        buffer.insert(0, length[1]);
-        buffer.insert(0, length[0]);
-
         Self {
             symbol_name: "__CREAMY_API_MANIFEST",
-            bytes: buffer.into_boxed_slice(),
+            package: manifest.package().clone(),
         }
     }
 }

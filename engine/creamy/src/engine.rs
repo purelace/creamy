@@ -10,7 +10,7 @@ use creamy_engine_core::{
             buffer::{IncBuf, OutBuf},
         },
     },
-    manifest::Package,
+    manifest::{Package, Version},
     scanner::ApiScanner,
 };
 use creamy_sdk::{ProtocolId, api::Plugin, state::PluginState};
@@ -49,11 +49,8 @@ where
     R: Runtime<MM>,
     P: Plugin,
 {
-    Module(R::Module),
-    Plugin {
-        package: Package,
-        data: P::CustomData,
-    },
+    Module { module: R::Module },
+    Plugin { data: P::CustomData },
 }
 
 struct ValidationContext<R, P, const MM: usize, const MS: usize>
@@ -63,7 +60,8 @@ where
 {
     module: ModuleType<R, P, MM, MS>,
     id: AllocatedId,
-    api: Api,
+    package: Package,
+    list: Vec<PluginApi>,
 }
 
 struct Protocol {
@@ -132,7 +130,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
                 inc.clone(),
                 out.clone(),
                 PluginData {
-                    manifest: None,
+                    manifest: Package::new("", "", Version::new(0, 0, 0), "", "", alloc::vec![]),
                     kind: PluginType::System(
                         PluginState::new(inc.as_dyn_buf(), out.as_dyn_buf(), out.as_dyn_buf())
                             .unwrap(),
@@ -322,7 +320,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         &mut self,
         context: ValidationContext<R, P, MM, MS>,
     ) -> Result<SubscriberId, PluginError> {
-        let data = match self.resolve_dependencies(context.api.list, context.id.get()) {
+        let data = match self.resolve_dependencies(context.list, context.id.get()) {
             Ok(data) => data,
             Err(error) => {
                 self.bus.dealloc_id(context.id);
@@ -330,45 +328,42 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             }
         };
 
+        let id = context.id.get();
+
+        //self.bus.update_lookup_table(id);
+        self.provide_system_protocol(id);
+        self.bus.update_lookup_table(SYSTEM_PLUGIN);
+        self.data[id.as_usize()] = data;
+        self.get_system_mut()
+            .add_plugin_name(id, context.package.name());
+        self.get_system_mut()
+            .send_protocol_declared(SYSTEM_OWNER, id);
+
         let id = match context.module {
-            ModuleType::Plugin { package, data } => {
+            ModuleType::Plugin { data } => {
                 self.bus
                     .insert_subscriber(context.id, |inc, out| PluginData {
-                        manifest: Some(package),
+                        manifest: context.package,
                         kind: PluginType::Custom(
                             PluginState::new(inc.as_dyn_buf(), out.as_dyn_buf(), data).unwrap(),
                         ),
                     })
             }
-            ModuleType::Module(p) => {
-                let inc = unsafe { IncBuf::<MM>::from_ptr(p.incoming_ptr(), false) };
-                let out = unsafe { OutBuf::<MM>::from_ptr(p.outgoing_ptr(), false) };
+            ModuleType::Module { module } => {
+                let inc = unsafe { IncBuf::<MM>::from_ptr(module.incoming_ptr(), false) };
+                let out = unsafe { OutBuf::<MM>::from_ptr(module.outgoing_ptr(), false) };
                 self.bus.insert_subscriber_with(
                     inc,
                     out,
                     context.id,
                     PluginData {
-                        manifest: None, // TODO: Fix
-                        kind: PluginType::Module(p),
+                        manifest: context.package,
+                        kind: PluginType::Module(module),
                     },
                 )
             }
         };
 
-        self.provide_system_protocol(id);
-        self.bus.update_lookup_table(id);
-        self.bus.update_lookup_table(SYSTEM_PLUGIN);
-        self.data[id.as_usize()] = data;
-        self.get_system_mut().add_plugin_name(
-            id,
-            context
-                .api
-                .manifest
-                .as_ref()
-                .map_or("unnamed", |m| m.name()),
-        );
-        self.get_system_mut()
-            .send_protocol_declared(SYSTEM_OWNER, id);
         Ok(id)
     }
 
@@ -428,13 +423,22 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             return;
         };
         let mut scanner = <R::Module as Module<MM>>::ApiScanner::default();
-        let api = Api::scan(&mut module, &mut scanner);
+        let api = match Api::scan(&mut module, &mut scanner) {
+            Ok(api) => api,
+            Err(error) => {
+                self.bus.dealloc_id(id);
+                log::error!("{error}");
+                return;
+            }
+        };
 
         let context = ValidationContext {
-            module: ModuleType::Module(module),
+            module: ModuleType::Module { module },
             id,
-            api,
+            package: api.manifest,
+            list: api.list,
         };
+
         if let Err(error) = self.register_plugin(context) {
             self.errors.push(error);
         }
@@ -446,15 +450,20 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         data: P::CustomData,
     ) -> Option<SubscriberId> {
         let id = self.allocate_id()?;
-        let api = Api::scan(&mut (), &mut S::default());
+        let api = match Api::scan(&mut (), &mut S::default()) {
+            Ok(api) => api,
+            Err(error) => {
+                self.bus.dealloc_id(id);
+                log::error!("{error}");
+                return None;
+            }
+        };
 
         let context = ValidationContext {
-            module: ModuleType::Plugin {
-                package: manifest,
-                data,
-            },
+            module: ModuleType::Plugin { data },
             id,
-            api,
+            package: manifest,
+            list: api.list,
         };
 
         match self.register_plugin(context) {

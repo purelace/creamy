@@ -1,23 +1,11 @@
 use alloc::{string::String, vec::Vec};
 use core::fmt::Write;
 
-use creamy_binary::BinaryReader;
 use creamy_engine_core::{
     manifest::Package,
     scanner::{Access, ApiScanner},
 };
 use creamy_sdk::ProtocolId;
-
-fn scan_package(pointer: &[u8]) -> Option<Package> {
-    let mut length_bytes = [0u8; 4];
-    length_bytes[0] = pointer[0];
-    length_bytes[1] = pointer[1];
-    length_bytes[2] = pointer[2];
-    length_bytes[3] = pointer[3];
-    let length = u32::from_le_bytes(length_bytes) as usize;
-    let mut data = &pointer[4..length + 4];
-    Package::read_ne(&mut data).ok()
-}
 
 #[derive(Debug, Hash, PartialEq, Eq)]
 pub struct CheckedProtocolApi {
@@ -34,7 +22,10 @@ pub struct PluginApi {
     pub protocol: CheckedProtocolApi,
 }
 
-fn scan_apis<S: ApiScanner>(module: &mut S::Module, scanner: &mut S) -> Vec<PluginApi> {
+fn scan_apis<S: ApiScanner>(
+    module: &mut S::Module,
+    scanner: &mut S,
+) -> Result<Vec<PluginApi>, S::Error> {
     // __CREAMY_API_NAME255 = 20
     // __CREAMY_API_CONTRACT255 = 24
     // __CREAMY_API_STABLE_HASH255 = 27
@@ -63,7 +54,7 @@ fn scan_apis<S: ApiScanner>(module: &mut S::Module, scanner: &mut S) -> Vec<Plug
         let _ = write!(&mut extension, "__CREAMY_API_EXTENSION_HASH{count}");
         let _ = write!(&mut experimental, "__CREAMY_API_EXPERIMENTAL_HASH{count}");
 
-        let api = scanner.scan_api(module, &name, &contract, &stable, &extension, &experimental);
+        let api = scanner.scan_api(module, &name, &contract, &stable, &extension, &experimental)?;
         let Some(name) = api.name else {
             break;
         };
@@ -92,21 +83,19 @@ fn scan_apis<S: ApiScanner>(module: &mut S::Module, scanner: &mut S) -> Vec<Plug
         count += 1;
     }
 
-    inner
+    Ok(inner)
 }
 
 pub struct Api {
-    pub manifest: Option<Package>,
+    pub manifest: Package,
     pub list: Vec<PluginApi>,
 }
 
 impl Api {
-    pub fn scan<S: ApiScanner>(module: &mut S::Module, scanner: &mut S) -> Self {
-        Self {
-            manifest: scanner
-                .scan_manifest(module, "__CREAMY_API_MANIFEST")
-                .and_then(scan_package),
-            list: scan_apis(module, scanner),
-        }
+    pub fn scan<S: ApiScanner>(module: &mut S::Module, scanner: &mut S) -> Result<Self, S::Error> {
+        Ok(Self {
+            manifest: scanner.scan_manifest(module, "__CREAMY_API_MANIFEST")?,
+            list: scan_apis(module, scanner)?,
+        })
     }
 }

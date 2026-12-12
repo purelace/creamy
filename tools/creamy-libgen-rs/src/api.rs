@@ -1,4 +1,8 @@
-use creamy_libgen::prelude::{LinkSectionEntry, LinkSections, ProtocolEntry};
+use creamy_binary::BinaryWriter;
+use creamy_libgen::{
+    manifest::Package,
+    prelude::{LinkSectionEntry, LinkSections, ProtocolEntry},
+};
 use genco::{lang::rust::Tokens, quote, tokens::quoted};
 
 use crate::{args::Args, script::ApiOutput};
@@ -9,6 +13,17 @@ fn bytes_to_token(hash: &[u8]) -> Tokens {
     }
 }
 
+fn package_to_bytes(package: &Package) -> (Tokens, usize) {
+    let mut buffer = Vec::new();
+    package.write_le(&mut buffer).unwrap();
+    let length = (buffer.len() as u32).to_le_bytes();
+    buffer.insert(0, length[3]);
+    buffer.insert(0, length[2]);
+    buffer.insert(0, length[1]);
+    buffer.insert(0, length[0]);
+    (bytes_to_token(&buffer), buffer.len())
+}
+
 fn generate_api_symbols(data: LinkSections) -> Tokens {
     let mut tokens = vec![];
 
@@ -16,8 +31,7 @@ fn generate_api_symbols(data: LinkSections) -> Tokens {
 
     let manifest_section = &data.manifest;
     let manifest = manifest_section.symbol_name;
-    let bytes = bytes_to_token(&manifest_section.bytes);
-    let len = manifest_section.bytes.len();
+    let (bytes, len) = package_to_bytes(&manifest_section.package);
     tokens.push(quote! {
         #[used]
         #[unsafe(no_mangle)]
@@ -74,10 +88,23 @@ fn generate_api_scanner(args: &Args, data: &LinkSections) -> Tokens {
     let trait_path = args.api_scanner_trait_path();
     let protocol_api_path = &args.protocol_api_path();
     let access_path = &args.access_path();
+    let package_path = &args.package_path();
+    let version_path = &args.version_path();
 
     let mut name_branches = vec![];
     let mut contract_branches = vec![];
     let mut stable_branches = vec![];
+
+    let Package {
+        id,
+        name,
+        version,
+        description,
+        repository,
+        authors,
+    } = &data.manifest.package;
+
+    let version = version.to_string();
 
     for (
         index,
@@ -107,6 +134,7 @@ fn generate_api_scanner(args: &Args, data: &LinkSections) -> Tokens {
     quote! {
         extern crate alloc;
         use alloc::string::String;
+        use alloc::str::FromStr;
 
         fn get_name(symbol: &str) -> Option<String> {
             match symbol {
@@ -137,9 +165,18 @@ fn generate_api_scanner(args: &Args, data: &LinkSections) -> Tokens {
         }
 
         impl<P> $trait_path for Scanner<P> {
+            type Error = !;
             type Module = P;
-            fn scan_manifest<'a>(&mut self, _: &'a mut Self::Module, _: &str) -> Option<&'a [u8]> {
-                None
+
+            fn scan_manifest(&mut self, _: &mut Self::Module, _: &str) -> Result<$package_path, Self::Error> {
+                Ok($package_path {
+                    id:   String::from($(quoted(id))),
+                    name: String::from($(quoted(name))),
+                    version: $version_path::from_str($(quoted(version))).unwrap(),
+                    description: String::from($(quoted(description))),
+                    repository:  String::from($(quoted(repository))),
+                    authors:     alloc::vec![String::from($(quoted(authors)))]
+                })
             }
 
             fn scan_api(
@@ -150,14 +187,14 @@ fn generate_api_scanner(args: &Args, data: &LinkSections) -> Tokens {
                 stable_symbol: &str,
                 _extension_symbol: &str,
                 _experimental_symbol: &str,
-            ) -> $protocol_api_path {
-                $protocol_api_path {
+            ) -> Result<$protocol_api_path, Self::Error> {
+                Ok($protocol_api_path {
                     name: get_name(name_symbol),
                     contract: get_contract(contract_symbol),
                     stable: get_stable(stable_symbol),
                     extension: None,
                     experimental: None,
-                }
+                })
             }
         }
     }

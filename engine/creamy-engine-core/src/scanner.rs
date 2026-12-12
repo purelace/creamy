@@ -1,5 +1,7 @@
 use alloc::string::String;
 
+use creamy_manifest::Package;
+
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub enum Access {
     /// Single provider - many consumers
@@ -29,12 +31,34 @@ pub struct ProtocolApi {
 }
 
 pub trait ApiScanner: Default {
+    type Error: core::error::Error;
+
+    /// The underlying module representation inspected by this scanner
     type Module;
-    fn scan_manifest<'a>(
+
+    /// Scans the given module for a package manifest associated with `manifest_symbol`.
+    ///
+    /// # Errors
+    ///
+    /// Implementors should return `Err(Self::Error)` if the manifest cannot be located,
+    /// read, or parsed into a valid [`Package`].
+    ///
+    /// When an error is returned, the engine logs the failure, aborts the scanning process,
+    /// and halts initialization.
+    fn scan_manifest(
         &mut self,
-        module: &'a mut Self::Module,
+        module: &mut Self::Module,
         manifest_symbol: &str,
-    ) -> Option<&'a [u8]>;
+    ) -> Result<Package, Self::Error>;
+
+    /// Scans the given module and extracts protocol API definitions using the provided symbol names.
+    ///
+    /// # Errors
+    ///
+    /// Implementors should return `Err(Self::Error)` if the fatal error occurs.
+    ///
+    /// When an error is returned, the engine logs the failure, aborts the scanning process,
+    /// and halts initialization.
     fn scan_api(
         &mut self,
         module: &mut Self::Module,
@@ -43,16 +67,18 @@ pub trait ApiScanner: Default {
         stable_symbol: &str,
         extension_symbol: &str,
         experimental_symbol: &str,
-    ) -> ProtocolApi;
+    ) -> Result<ProtocolApi, Self::Error>;
 }
 
 impl<T: ApiScanner> ApiScanner for alloc::boxed::Box<T> {
+    type Error = T::Error;
     type Module = T::Module;
-    fn scan_manifest<'a>(
+
+    fn scan_manifest(
         &mut self,
-        module: &'a mut Self::Module,
+        module: &mut Self::Module,
         manifest_symbol: &str,
-    ) -> Option<&'a [u8]> {
+    ) -> Result<Package, Self::Error> {
         self.as_mut().scan_manifest(module, manifest_symbol)
     }
 
@@ -64,7 +90,7 @@ impl<T: ApiScanner> ApiScanner for alloc::boxed::Box<T> {
         stable_symbol: &str,
         extension_symbol: &str,
         experimental_symbol: &str,
-    ) -> ProtocolApi {
+    ) -> Result<ProtocolApi, Self::Error> {
         self.as_mut().scan_api(
             module,
             name_symbol,
