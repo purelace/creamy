@@ -239,11 +239,6 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             consumer: owner.provider_id(),
         });
 
-        //log::debug!(
-        //    "Set id {protocol_id} for `{}` protocol",
-        //    context.protocol().name
-        //);
-
         Ok(global_id)
     }
 
@@ -290,11 +285,27 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         }
     }
 
+    fn send_system_messages(
+        &mut self,
+        command: Vec<Command>,
+        id: SubscriberId,
+        plugin_name: impl Into<smol_str::SmolStr>,
+    ) {
+        self.get_system_mut().add_plugin_name(id, plugin_name);
+        self.provide_system_protocol(id);
+        self.apply_queue(command);
+
+        //self.bus.update_lookup_table(id);
+        self.bus.update_lookup_table(SYSTEM_PLUGIN);
+        self.get_system_mut()
+            .send_protocol_declared(SYSTEM_OWNER, id);
+    }
+
     fn resolve_dependencies(
         &mut self,
         list: Vec<PluginApi>,
         id: SubscriberId,
-    ) -> Result<PluginProtocolList, PluginError> {
+    ) -> Result<(PluginProtocolList, Vec<Command>), PluginError> {
         let mut queue = Vec::with_capacity(8);
         let mut data = PluginProtocolList::default();
 
@@ -311,16 +322,14 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             });
         }
 
-        self.apply_queue(queue);
-
-        Ok(data)
+        Ok((data, queue))
     }
 
     fn register_plugin(
         &mut self,
         context: ValidationContext<R, P, MM, MS>,
     ) -> Result<SubscriberId, PluginError> {
-        let data = match self.resolve_dependencies(context.list, context.id.get()) {
+        let (data, queue) = match self.resolve_dependencies(context.list, context.id.get()) {
             Ok(data) => data,
             Err(error) => {
                 self.bus.dealloc_id(context.id);
@@ -329,15 +338,8 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         };
 
         let id = context.id.get();
-
-        //self.bus.update_lookup_table(id);
-        self.provide_system_protocol(id);
-        self.bus.update_lookup_table(SYSTEM_PLUGIN);
+        self.send_system_messages(queue, id, context.package.name());
         self.data[id.as_usize()] = data;
-        self.get_system_mut()
-            .add_plugin_name(id, context.package.name());
-        self.get_system_mut()
-            .send_protocol_declared(SYSTEM_OWNER, id);
 
         let id = match context.module {
             ModuleType::Plugin { data } => {
