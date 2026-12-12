@@ -2,8 +2,6 @@ use alloc::boxed::Box;
 
 #[derive(Debug, thiserror::Error)]
 pub enum PluginError {
-    #[error("Protocol model `{target}` not found")]
-    ProtocolModelNotFound { target: Box<str> },
     #[error("Protocol `{target}` has already been declared")]
     ProtocolDeclaredAlready { target: Box<str> },
     #[error("Provided `{target}` protocol differs ")]

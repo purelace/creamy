@@ -5,7 +5,7 @@ use creamy_engine_core::{
     Runtime,
     manifest::{Package, Version},
 };
-use creamy_sdk::{SubscriberId, state::PluginState};
+use creamy_sdk::SubscriberId;
 use tracing_subscriber::filter::LevelFilter;
 
 use self::{executor::math::Operation, plugin::Executor, provider::Calculator};
@@ -202,6 +202,7 @@ mod provider {
         type OnOverflow = Panic;
 
         fn init(sender: Sender<Self::OnOverflow>, (): Self::CustomData) -> Option<Self> {
+            log::info!("Calculator initialized");
             Some(Calculator {
                 sender,
                 metadata: Metadata::DEFAULT,
@@ -222,10 +223,11 @@ mod provider {
 
         fn handle_execution_result(&mut self, message: ExecutionResult) {
             self.result = Some(message.result);
-            println!("Result: {}", message.result);
+            log::warn!("Result: {}", message.result);
         }
 
         fn handle_select_operation(&mut self, message: SelectOperation) {
+            log::warn!("Operation `{:#?}` registered", message.operation);
             self.map.insert(message.operation, self.metadata.src);
         }
     }
@@ -265,7 +267,7 @@ fn init_logs() {
 
 fn init_calculator(engine: &mut Engine) -> SubscriberId {
     engine
-        .register_host_plugin::<calculator::metadata::Scanner<Calculator>>(
+        .register_host_plugin::<calculator::metadata::Scanner<()>>(
             Package::new(
                 "org.purelace.calculator",
                 "calculator",
@@ -274,7 +276,7 @@ fn init_calculator(engine: &mut Engine) -> SubscriberId {
                 "https://github.com/purelace/creamy",
                 vec![],
             ),
-            |inc, out| PluginState::new(inc.as_dyn_buf(), out.as_dyn_buf(), ()).unwrap(),
+            (),
         )
         .unwrap()
 }
@@ -334,4 +336,39 @@ fn init_in_multiple_frames_and_execute() {
 
     let calc = get_calc_mut(&mut engine, calc_id);
     assert_eq!(calc.result, Some(10));
+}
+
+#[test]
+fn init_reverse_in_one_frame_and_execute() {
+    init_logs();
+    let mut engine = Engine::new(Solver::default());
+
+    init_executor(&mut engine, Operation::Mul);
+    let calc_id = init_calculator(&mut engine);
+
+    tick(&mut engine);
+
+    get_calc_mut(&mut engine, calc_id).multiply(25, 4);
+    tick(&mut engine);
+
+    let calc = get_calc_mut(&mut engine, calc_id);
+    assert_eq!(calc.result, Some(100));
+}
+
+#[test]
+fn init_reverse_in_multiple_frames_and_execute() {
+    init_logs();
+    let mut engine = Engine::new(Solver::default());
+
+    init_executor(&mut engine, Operation::Add);
+    tick(&mut engine);
+
+    let calc_id = init_calculator(&mut engine);
+    tick(&mut engine);
+
+    get_calc_mut(&mut engine, calc_id).add(1000, 337);
+    tick(&mut engine);
+
+    let calc = get_calc_mut(&mut engine, calc_id);
+    assert_eq!(calc.result, Some(1337));
 }

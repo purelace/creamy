@@ -4,7 +4,7 @@ use core::num::NonZeroU8;
 use creamy_engine_core::{
     Module, Runtime,
     bus::{
-        MessageBus, SubscriberLookupData,
+        AllocatedId, MessageBus, SubscriberLookupData,
         core::{
             SubscriberId,
             buffer::{IncBuf, OutBuf},
@@ -27,6 +27,7 @@ use crate::{
 
 const SYSTEM_PLUGIN: SubscriberId = SubscriberId::new(NonZeroU8::new(1).unwrap());
 pub const SYSTEM_PROTOCOL: ProtocolId = ProtocolId::new_u8(1).unwrap();
+const SYSTEM_OWNER: Owner = Owner::new(SYSTEM_PLUGIN, SYSTEM_PROTOCOL);
 
 /*
  * Load a package
@@ -43,8 +44,25 @@ pub const SYSTEM_PROTOCOL: ProtocolId = ProtocolId::new_u8(1).unwrap();
  * Send system messages
  */
 
-struct ValidationContext {
-    id: SubscriberId,
+enum ModuleType<R, P, const MM: usize, const MS: usize>
+where
+    R: Runtime<MM>,
+    P: Plugin,
+{
+    Module(R::Module),
+    Plugin {
+        package: Package,
+        data: P::CustomData,
+    },
+}
+
+struct ValidationContext<R, P, const MM: usize, const MS: usize>
+where
+    R: Runtime<MM>,
+    P: Plugin,
+{
+    module: ModuleType<R, P, MM, MS>,
+    id: AllocatedId,
     api: Api,
 }
 
@@ -56,6 +74,21 @@ struct Protocol {
 #[derive(Default)]
 struct PluginProtocolList {
     protocols: Vec<Protocol>,
+}
+
+enum Command {
+    ProtocolDeclared {
+        owner: Owner,
+        consumer: SubscriberId,
+    },
+    ConsumerAppeared {
+        owner: Owner,
+        consumer: SubscriberId,
+    },
+    ProvideApi {
+        plugin: SubscriberId,
+        request: SubscriberLookupData,
+    },
 }
 
 pub struct PluginEngine<
@@ -159,197 +192,121 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         );
     }
 
-    fn is_possible_to_consume(&self, protocol: &CheckedProtocolApi) -> Result<(), PluginError> {
-        if let Some(context) = self.registry.find_protocol(protocol) {
-            if context.protocol() != protocol {
-                return Err(PluginError::DifferentProtocol {
-                    target: protocol.name.clone().into_boxed_str(),
-                });
-            }
-
-            if !context.can_add_consumer() {
-                return Err(PluginError::ProtocolIsBusy {
-                    protocol: protocol.name.clone().into_boxed_str(),
-                });
-            }
-
-            Ok(())
-        } else {
-            Err(PluginError::ProtocolModelNotFound {
-                target: protocol.name.clone().into_boxed_str(),
-            })
-        }
-    }
-
-    fn is_possible_to_provide(&self, protocol: &CheckedProtocolApi) -> Result<(), PluginError> {
-        if let Some(context) = self.registry.find_protocol(protocol) {
-            if context.protocol() != protocol {
-                return Err(PluginError::DifferentProtocol {
-                    target: protocol.name.clone().into_boxed_str(),
-                });
-            }
-
-            if let Some(owner) = context.try_get_owner() {
-                return Err(PluginError::ProtocolAlreadyProvided {
-                    protocol: protocol.name.clone().into_boxed_str(),
-                    provider: self
-                        .get_system()
-                        .get_plugin_name(owner.provider_id())
-                        .unwrap_or("Unreachable!")
-                        .into(),
-                });
-            }
-            Ok(())
-        } else {
-            Ok(())
-        }
-    }
-
-    fn create_host_validation_context<S: ApiScanner<Module = P>>(
-        &mut self,
-        manifest: Package,
-        custom: impl FnOnce(IncBuf<MM>, OutBuf<MM>) -> PluginState<P>,
-    ) -> Result<ValidationContext, Error> {
-        let mut api = None;
-
-        let id = self.bus.add_subscriber(|inc, out| {
-            let mut custom = custom(inc, out);
-            let mutable_custom: &mut P = &mut custom;
-            let mut scanner = S::default();
-
-            api = Some(Api::scan(mutable_custom, &mut scanner));
-            PluginData {
-                manifest: Some(manifest),
-                kind: PluginType::Custom(custom),
-            }
-        })?;
-
-        Ok(ValidationContext {
-            id,
-            api: api.expect("unreachable!"),
-        })
-    }
-
-    fn create_validation_context(
-        &mut self,
-        mut module: R::Module,
-    ) -> Result<ValidationContext, Error> {
-        let inc_ptr = module.incoming_ptr();
-        let out_ptr = module.outgoing_ptr();
-
-        let inc = unsafe { IncBuf::<MM>::from_ptr(inc_ptr, false) };
-        let out = unsafe { OutBuf::<MM>::from_ptr(out_ptr, false) };
-
-        let mut scanner = <R::Module as Module<MM>>::ApiScanner::default();
-        let api = Api::scan(&mut module, &mut scanner);
-        let id = self.bus.add_subscriber_with(
-            inc,
-            out,
-            PluginData {
-                manifest: None, //TODO manifest
-                kind: PluginType::Module(module),
+    fn push_consume_commands(
+        queue: &mut Vec<Command>,
+        consumer: SubscriberId,
+        local_protocol_id: ProtocolId,
+        owner: Owner,
+    ) {
+        queue.push(Command::ProvideApi {
+            plugin: consumer,
+            request: SubscriberLookupData {
+                consumer_protocol_id: local_protocol_id.as_u8(),
+                provider_protocol_id: owner.protocol_id().as_u8(),
+                provider_id: owner.provider_id(),
             },
-        )?;
+        });
 
-        Ok(ValidationContext { id, api })
-    }
-
-    #[allow(clippy::needless_pass_by_value)]
-    fn remove_validation_context(&mut self, context: ValidationContext) {
-        let _ = self.bus.remove_subscriber(context.id);
-    }
-
-    fn validate_plugin(&mut self, context: &mut ValidationContext) -> Result<(), PluginError> {
-        for api in &mut context.api.list {
-            if api.provide {
-                self.is_possible_to_provide(&api.protocol)?;
-            } else {
-                self.is_possible_to_consume(&api.protocol)?;
-            }
-        }
-
-        Ok(())
+        queue.push(Command::ProtocolDeclared { owner, consumer });
+        queue.push(Command::ConsumerAppeared { owner, consumer });
     }
 
     fn provide_protocol(
         &mut self,
+        queue: &mut Vec<Command>,
         provider: SubscriberId,
         protocol_id: ProtocolId,
         api: CheckedProtocolApi,
-    ) -> GlobalProtocolId {
-        let (global_id, context) = self.registry.get_or_declare_protocol(api);
-        context.set_protocol_owner(Owner::new(provider, protocol_id));
+    ) -> Result<GlobalProtocolId, PluginError> {
+        let (global_id, context) = self.registry.try_get_or_declare_protocol(api)?;
 
-        let mut to_send = alloc::vec![];
-        for (consumer, protocol_id) in context.consumer_list() {
-            to_send.push((provider, protocol_id, consumer));
-        }
-        to_send.push((provider, protocol_id, provider));
-
-        log::debug!(
-            "Set id {protocol_id} for `{}` protocol",
-            context.protocol().name
-        );
-
-        for (provider, protocol_id, consumer) in to_send {
-            self.get_system_mut()
-                .send_protocol_declared(provider, protocol_id, consumer);
+        let owner = Owner::new(provider, protocol_id);
+        if !context.try_set_owner(owner) {
+            let owner = context.get_owner();
+            return Err(PluginError::ProtocolAlreadyProvided {
+                protocol: context.protocol().name.clone().into_boxed_str(),
+                provider: self
+                    .get_system()
+                    .get_plugin_name(owner.provider_id())
+                    .unwrap_or("unnamed")
+                    .into(),
+            });
         }
 
-        global_id
+        for (consumer, local_protocol_id) in context.consumer_list() {
+            Self::push_consume_commands(queue, consumer, local_protocol_id, owner);
+        }
+
+        queue.push(Command::ProtocolDeclared {
+            owner,
+            consumer: owner.provider_id(),
+        });
+
+        //log::debug!(
+        //    "Set id {protocol_id} for `{}` protocol",
+        //    context.protocol().name
+        //);
+
+        Ok(global_id)
     }
 
     fn consume_protocol(
         &mut self,
+        queue: &mut Vec<Command>,
         plugin_id: SubscriberId,
         protocol_id: ProtocolId,
         api: CheckedProtocolApi,
-    ) -> GlobalProtocolId {
-        let (global_id, context) = self.registry.get_or_declare_protocol(api);
-        let mut to_send = alloc::vec![];
+    ) -> Result<GlobalProtocolId, PluginError> {
+        let (global_id, context) = self.registry.try_get_or_declare_protocol(api)?;
 
-        context.add_consumer(plugin_id, protocol_id);
+        if !context.try_add_consumer(plugin_id, protocol_id) {
+            return Err(PluginError::ProtocolIsBusy {
+                protocol: context.protocol().name.clone().into_boxed_str(),
+            });
+        }
+
         if let Some(owner) = context.try_get_owner() {
-            self.bus.get_driver_mut().provide_api(
-                plugin_id,
-                SubscriberLookupData {
-                    consumer_protocol_id: protocol_id.as_u8(),
-                    provider_protocol_id: owner.protocol_id().as_u8(),
-                    provider_id: owner.provider_id(),
-                },
-            );
-            to_send.push((owner, plugin_id));
-            log::debug!("Provide protocol ({protocol_id}) for subscriber ({plugin_id})");
+            Self::push_consume_commands(queue, plugin_id, protocol_id, owner);
         } else {
             log::debug!("Wait protocol provider");
         }
 
-        for (owner, consumer) in to_send {
-            self.get_system_mut().send_protocol_declared(
-                owner.provider_id(),
-                owner.protocol_id(),
-                consumer,
-            );
-
-            self.get_system_mut().send_consumer_appeared(
-                owner.provider_id(),
-                owner.protocol_id(),
-                consumer,
-            );
-        }
-
-        global_id
+        Ok(global_id)
     }
 
-    fn resolve_dependencies(&mut self, list: Vec<PluginApi>, id: SubscriberId) {
+    fn apply_queue(&mut self, mut command: Vec<Command>) {
+        for command in command.drain(..) {
+            match command {
+                Command::ProtocolDeclared { owner, consumer } => {
+                    self.get_system_mut()
+                        .send_protocol_declared(owner, consumer);
+                }
+                Command::ConsumerAppeared { owner, consumer } => {
+                    self.get_system_mut()
+                        .send_consumer_appeared(owner, consumer);
+                }
+                Command::ProvideApi { plugin, request } => {
+                    self.bus.get_driver_mut().provide_api(plugin, request);
+                    self.bus.update_lookup_table(plugin);
+                }
+            }
+        }
+    }
+
+    fn resolve_dependencies(
+        &mut self,
+        list: Vec<PluginApi>,
+        id: SubscriberId,
+    ) -> Result<PluginProtocolList, PluginError> {
+        let mut queue = Vec::with_capacity(8);
         let mut data = PluginProtocolList::default();
 
         for api in list {
             let global_id = if api.provide {
-                self.provide_protocol(id, api.id, api.protocol)
+                self.provide_protocol(&mut queue, id, api.id, api.protocol)
             } else {
-                self.consume_protocol(id, api.id, api.protocol)
-            };
+                self.consume_protocol(&mut queue, id, api.id, api.protocol)
+            }?;
 
             data.protocols.push(Protocol {
                 id: global_id,
@@ -357,16 +314,54 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             });
         }
 
+        self.apply_queue(queue);
+
+        Ok(data)
+    }
+
+    fn register_plugin(
+        &mut self,
+        context: ValidationContext<R, P, MM, MS>,
+    ) -> Result<SubscriberId, PluginError> {
+        let data = match self.resolve_dependencies(context.api.list, context.id.get()) {
+            Ok(data) => data,
+            Err(error) => {
+                self.bus.dealloc_id(context.id);
+                return Err(error);
+            }
+        };
+
+        let id = match context.module {
+            ModuleType::Plugin { package, data } => {
+                self.bus
+                    .insert_subscriber(context.id, |inc, out| PluginData {
+                        manifest: Some(package),
+                        kind: PluginType::Custom(
+                            PluginState::new(inc.as_dyn_buf(), out.as_dyn_buf(), data).unwrap(),
+                        ),
+                    })
+            }
+            ModuleType::Module(p) => {
+                let inc = unsafe { IncBuf::<MM>::from_ptr(p.incoming_ptr(), false) };
+                let out = unsafe { OutBuf::<MM>::from_ptr(p.outgoing_ptr(), false) };
+                self.bus.insert_subscriber_with(
+                    inc,
+                    out,
+                    context.id,
+                    PluginData {
+                        manifest: None, // TODO: Fix
+                        kind: PluginType::Module(p),
+                    },
+                )
+            }
+        };
+
         self.provide_system_protocol(id);
         self.bus.update_lookup_table(id);
         self.bus.update_lookup_table(SYSTEM_PLUGIN);
         self.data[id.as_usize()] = data;
-    }
-
-    fn register_plugin(&mut self, context: ValidationContext) {
-        self.resolve_dependencies(context.api.list, context.id);
         self.get_system_mut().add_plugin_name(
-            context.id,
+            id,
             context
                 .api
                 .manifest
@@ -374,7 +369,8 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
                 .map_or("unnamed", |m| m.name()),
         );
         self.get_system_mut()
-            .send_protocol_declared(SYSTEM_PLUGIN, SYSTEM_PROTOCOL, context.id);
+            .send_protocol_declared(SYSTEM_OWNER, id);
+        Ok(id)
     }
 
     pub fn unregister_plugin(&mut self, id: SubscriberId) -> Result<(), Error> {
@@ -402,17 +398,14 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         }
 
         for owner in to_send_disappeared {
-            self.get_system_mut().send_consumer_disappeared(
-                owner.provider_id(),
-                owner.protocol_id(),
-                id,
-            );
+            self.get_system_mut().send_consumer_disappeared(owner, id);
         }
 
         for context in to_send_undeclared {
-            for (consumer, protocol) in context.consumer_list() {
+            let owner = context.get_owner();
+            for (consumer, _) in context.consumer_list() {
                 self.get_system_mut()
-                    .send_protocol_undeclared(id, protocol, consumer);
+                    .send_protocol_undeclared(owner, consumer);
             }
         }
 
@@ -421,43 +414,63 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         Ok(())
     }
 
-    fn handle_ready_plugin(
-        &mut self,
-        context: Result<ValidationContext, Error>,
-    ) -> Option<SubscriberId> {
-        match context {
-            Ok(mut context) => {
-                if let Err(e) = self.validate_plugin(&mut context) {
-                    self.remove_validation_context(context);
-                    self.errors.push(e);
-                    None
-                } else {
-                    let id = context.id;
-                    self.register_plugin(context);
-                    Some(id)
-                }
-            }
-            Err(e) => {
-                log::error!("{e}");
+    fn allocate_id(&mut self) -> Option<AllocatedId> {
+        match self.bus.alloc_id().map_err(Error::Bus) {
+            Ok(id) => Some(id),
+            Err(error) => {
+                log::error!("{error}");
                 None
             }
         }
     }
 
-    pub fn register_host_plugin<S: ApiScanner<Module = P>>(
+    fn handle_ready_plugin(&mut self, mut module: R::Module) {
+        let Some(id) = self.allocate_id() else {
+            return;
+        };
+        let mut scanner = <R::Module as Module<MM>>::ApiScanner::default();
+        let api = Api::scan(&mut module, &mut scanner);
+
+        let context = ValidationContext {
+            module: ModuleType::Module(module),
+            id,
+            api,
+        };
+        if let Err(error) = self.register_plugin(context) {
+            self.errors.push(error);
+        }
+    }
+
+    pub fn register_host_plugin<S: ApiScanner<Module = ()>>(
         &mut self,
         manifest: Package,
-        custom: impl FnOnce(IncBuf<MM>, OutBuf<MM>) -> PluginState<P>,
+        data: P::CustomData,
     ) -> Option<SubscriberId> {
-        let context = self.create_host_validation_context::<S>(manifest, custom);
-        self.handle_ready_plugin(context)
+        let id = self.allocate_id()?;
+        let api = Api::scan(&mut (), &mut S::default());
+
+        let context = ValidationContext {
+            module: ModuleType::Plugin {
+                package: manifest,
+                data,
+            },
+            id,
+            api,
+        };
+
+        match self.register_plugin(context) {
+            Ok(id) => Some(id),
+            Err(error) => {
+                self.errors.push(error);
+                None
+            }
+        }
     }
 
     fn load_plugins(&mut self) {
         match self.runtime.pop_ready_plugin() {
             Ok(Some(module)) => {
-                let context = self.create_validation_context(module);
-                self.handle_ready_plugin(context);
+                self.handle_ready_plugin(module);
             }
             Ok(None) => {}
             Err(e) => log::error!("{e}"),

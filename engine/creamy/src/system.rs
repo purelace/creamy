@@ -2,19 +2,22 @@ use alloc::boxed::Box;
 
 use creamy_engine_core::bus::core::{SubscriberId, buffer::DynOutBuf};
 use creamy_sdk::{
-    ProtocolId, Sender,
+    Sender,
     api::{Panic, Plugin},
     message::Metadata,
     stream::ReaderError,
 };
 use smol_str::SmolStr;
 
-use crate::generated::{
-    dispatcher::{Dispatcher, MessageHandler},
-    system::{
-        ConsumerAppeared, ConsumerDisappeared, LogType, ProtocolDeclared, ProtocolUndeclared,
-        log::Log,
+use crate::{
+    generated::{
+        dispatcher::{Dispatcher, MessageHandler},
+        system::{
+            ConsumerAppeared, ConsumerDisappeared, LogType, ProtocolDeclared, ProtocolUndeclared,
+            log::Log,
+        },
     },
+    registry::Owner,
 };
 
 pub struct System<const MS: usize> {
@@ -69,69 +72,52 @@ impl<const MS: usize> System<MS> {
         self.plugins -= 1;
     }
 
-    pub fn send_protocol_declared(
-        &mut self,
-        provider: SubscriberId,
-        protocol_id: ProtocolId,
-        consumer: SubscriberId,
-    ) {
-        log::debug!("Protocol '{protocol_id}' declared for `{consumer}`");
+    pub fn send_protocol_declared(&mut self, owner: Owner, consumer: SubscriberId) {
+        log::debug!(
+            "Protocol '{}' declared for `{consumer}`",
+            owner.protocol_id()
+        );
         assert!(
             self.out.send(
                 &ProtocolDeclared::PREPARED
                     .with_dst(consumer)
-                    .with_provider(provider.as_u8())
-                    .with_protocol_id(protocol_id.as_u8())
+                    .with_provider(owner.provider_id().as_u8())
+                    .with_protocol_id(owner.protocol_id().as_u8())
             )
         );
     }
 
-    pub fn send_protocol_undeclared(
-        &mut self,
-        provider: SubscriberId,
-        protocol_id: ProtocolId,
-        consumer: SubscriberId,
-    ) {
-        log::debug!("Protocol '{protocol_id}' undeclared");
+    pub fn send_protocol_undeclared(&mut self, owner: Owner, consumer: SubscriberId) {
+        log::debug!("Protocol '{}' undeclared", owner.protocol_id());
         assert!(
             self.out.send(
                 &ProtocolUndeclared::PREPARED
                     .with_dst(consumer)
-                    .with_protocol_id(protocol_id.as_u8())
-                    .with_provider(provider.as_u8())
+                    .with_protocol_id(owner.protocol_id().as_u8())
+                    .with_provider(owner.provider_id().as_u8())
             )
         );
     }
 
-    pub fn send_consumer_appeared(
-        &mut self,
-        provider: SubscriberId,
-        protocol_id: ProtocolId,
-        consumer: SubscriberId,
-    ) {
+    pub fn send_consumer_appeared(&mut self, owner: Owner, consumer: SubscriberId) {
         log::debug!("Consumer '{consumer}' appeared");
         assert!(
             self.out.send(
                 &ConsumerAppeared::PREPARED
-                    .with_dst(provider)
-                    .with_protocol_id(protocol_id.as_u8())
+                    .with_dst(owner.provider_id())
+                    .with_protocol_id(owner.protocol_id().as_u8())
                     .with_consumer_id(consumer.as_u8())
             )
         );
     }
 
-    pub fn send_consumer_disappeared(
-        &mut self,
-        provider: SubscriberId,
-        protocol_id: ProtocolId,
-        consumer: SubscriberId,
-    ) {
+    pub fn send_consumer_disappeared(&mut self, owner: Owner, consumer: SubscriberId) {
         log::debug!("Consumer '{consumer}' disappeared");
         assert!(
             self.out.send(
                 &ConsumerDisappeared::PREPARED
-                    .with_dst(provider)
-                    .with_protocol_id(protocol_id.as_u8())
+                    .with_dst(owner.provider_id())
+                    .with_protocol_id(owner.protocol_id().as_u8())
                     .with_consumer_id(consumer.as_u8())
             )
         );

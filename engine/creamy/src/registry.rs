@@ -7,7 +7,9 @@ use hashbrown::HashMap;
 use idmint::StackMint;
 use rustc_hash::FxBuildHasher;
 
-use crate::{GlobalProtocolId, engine::SYSTEM_PROTOCOL, scanner::CheckedProtocolApi};
+use crate::{
+    GlobalProtocolId, engine::SYSTEM_PROTOCOL, error::PluginError, scanner::CheckedProtocolApi,
+};
 
 #[derive(Default, Clone)]
 struct Bitset256([u128; 2]);
@@ -218,7 +220,7 @@ impl Iterator for ConsumerList<'_> {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Owner {
+pub struct Owner {
     id: SubscriberId,
     protocol_id: ProtocolId,
 }
@@ -278,6 +280,28 @@ impl ProtocolContext {
         self.owner
     }
 
+    pub fn try_add_consumer(&mut self, consumer_id: SubscriberId, protocol_id: ProtocolId) -> bool {
+        match &mut self.access {
+            AccessPolicy::Public { consumers, ids } => {
+                consumers.set(consumer_id.as_u8());
+                ids[consumer_id.as_usize()] = protocol_id;
+                true
+            }
+            AccessPolicy::Private {
+                consumer,
+                protocol_id: gid,
+            } => {
+                if consumer.is_some() {
+                    return false;
+                }
+
+                *consumer = Some(consumer_id);
+                *gid = protocol_id;
+                true
+            }
+        }
+    }
+
     pub fn can_add_consumer(&self) -> bool {
         match &self.access {
             AccessPolicy::Public { .. } => true,
@@ -320,9 +344,12 @@ impl ProtocolContext {
         }
     }
 
-    pub(crate) fn set_protocol_owner(&mut self, owner: Owner) {
-        debug_assert!(self.owner.is_none());
+    pub(crate) fn try_set_owner(&mut self, owner: Owner) -> bool {
+        if self.owner.is_some() {
+            return false;
+        }
         self.owner = Some(owner);
+        true
     }
 
     pub const fn protocol(&self) -> &CheckedProtocolApi {
@@ -349,29 +376,29 @@ impl Default for ProtocolRegistry {
 }
 
 impl ProtocolRegistry {
-    pub(crate) fn get_or_declare_protocol(
+    pub(crate) fn try_get_or_declare_protocol(
         &mut self,
         api: CheckedProtocolApi,
-    ) -> (GlobalProtocolId, &mut ProtocolContext) {
+    ) -> Result<(GlobalProtocolId, &mut ProtocolContext), PluginError> {
         if let Some(id) = self.name_to_id.get(&api.name) {
-            return (*id, self.map.get_mut(id).expect("unreachable!"));
+            let context = self.map.get_mut(id).expect("unreachable!");
+            if context.protocol != api {
+                return Err(PluginError::DifferentProtocol {
+                    target: api.name.clone().into_boxed_str(),
+                });
+            }
+            return Ok((*id, context));
         }
 
         let id = self.global_id.issue().expect("Too many protocols declared");
         let global_id = GlobalProtocolId(ProtocolId::new_u8(id).expect("zero value is reserved"));
         self.name_to_id.insert(api.name.clone(), global_id);
-        (
+        Ok((
             global_id,
             self.map
                 .entry(global_id)
                 .or_insert(ProtocolContext::new(api)),
-        )
-    }
-
-    pub(crate) fn find_protocol(&self, protocol: &CheckedProtocolApi) -> Option<&ProtocolContext> {
-        self.name_to_id
-            .get(&protocol.name)
-            .and_then(|id| self.map.get(id))
+        ))
     }
 
     pub fn try_get_protocol_context_by_str(&self, name: &str) -> Option<&ProtocolContext> {
