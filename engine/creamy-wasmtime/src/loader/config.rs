@@ -15,10 +15,6 @@ fn check_path(path: &str, _: &()) -> garde::Result {
 
 #[derive(Deserialize, Validate, Clone)]
 pub struct LoaderConfig {
-    #[cfg(feature = "async-loader")]
-    #[cfg_attr(feature = "async-loader", garde(range(min = 1)))]
-    pub parallel_downloads: u8,
-
     #[garde(custom(check_path))]
     pub plugin_directory: String,
 }
@@ -26,8 +22,6 @@ pub struct LoaderConfig {
 impl Default for LoaderConfig {
     fn default() -> Self {
         Self {
-            #[cfg(feature = "async-loader")]
-            parallel_downloads: 4,
             plugin_directory: "plugins".into(),
         }
     }
@@ -45,8 +39,6 @@ impl LoaderConfig {
         self.validate()?;
 
         Ok(ValidLoaderConfig {
-            #[cfg(feature = "async-loader")]
-            parallel_downloads: self.parallel_downloads,
             plugin_directory: to_absolute_path(&self.plugin_directory)
                 .expect("plugin_directory must be valid because self.validate() already passed"),
         })
@@ -55,7 +47,5 @@ impl LoaderConfig {
 
 #[derive(Clone)]
 pub struct ValidLoaderConfig {
-    #[cfg(feature = "async-loader")]
-    pub(crate) parallel_downloads: u8,
     pub(crate) plugin_directory: PathBuf,
 }

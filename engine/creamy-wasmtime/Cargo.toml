@@ -28,22 +28,6 @@ wasmtime = { version = "52.0.0-rc.1", default-features = false, features = [
 garde = { version = "0.23.0", features = [ "derive" ] }
 serde.workspace = true
 
-# async
-futures-util = { version = "0.3.34", optional = true }
-[dependencies.tokio]
-version = "1.54.1"
-default-features = false
-optional = true
-features = ["fs", "rt", "io-util", "macros", "sync", "time", "rt-multi-thread"]
-
-[features]
-async-loader = [
-    "dep:tokio",
-    "dep:futures-util",
-]
-
-ui-events = []
-
 [dev-dependencies]
 creamy.workspace = true
 anyhow.workspace = true
@@ -51,6 +35,6 @@ tracing-subscriber.workspace = true
 tempfile.workspace = true
 
 
-[[test]]
-name = "init_async"
-required-features = ["async-loader"]
+#[[test]]
+#name = "init_async"
+#required-features = ["async-loader"]

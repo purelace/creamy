@@ -5,18 +5,18 @@ use wasmtime::{Config, Engine, Instance, PoolingAllocationConfig, Store};
 
 use crate::{
     error::RuntimeError,
-    loader::{Loader, PluginLoader},
+    loader::{Loader, sync::SyncLoader},
     plugin::WasmPlugin,
 };
 
-pub struct WTRuntime {
+pub struct Wasm {
     heap_size: u32,
     engine: Engine,
-    loader: Loader,
+    loader: SyncLoader,
     manually_loaded: Vec<Box<[u8]>>,
 }
 
-impl WTRuntime {
+impl Wasm {
     fn new_config(heap_size: u32) -> Config {
         let mut config = Config::default();
         let mut pooling = PoolingAllocationConfig::new();
@@ -26,12 +26,12 @@ impl WTRuntime {
         config
     }
 
-    /// Creates a new [`WasmtimeRuntime`].
+    /// Creates a new [`Wasm`].
     ///
     /// # Errors
     ///
     /// See [`Engine::new()`].
-    pub fn new(heap_size: u32, loader: Loader) -> Result<Self, RuntimeError> {
+    pub fn new(heap_size: u32, loader: SyncLoader) -> Result<Self, RuntimeError> {
         Ok(Self {
             heap_size,
             engine: Engine::new(&Self::new_config(heap_size))?,
@@ -41,11 +41,11 @@ impl WTRuntime {
     }
 
     #[must_use]
-    pub const fn loader(&self) -> &Loader {
+    pub const fn loader(&self) -> &SyncLoader {
         &self.loader
     }
 
-    pub const fn loader_mut(&mut self) -> &mut Loader {
+    pub const fn loader_mut(&mut self) -> &mut SyncLoader {
         &mut self.loader
     }
 
@@ -54,7 +54,7 @@ impl WTRuntime {
     }
 }
 
-impl<const M: usize> Runtime<M> for WTRuntime {
+impl<const M: usize> Runtime<M> for Wasm {
     type Error = RuntimeError;
     type Module = WasmPlugin;
 

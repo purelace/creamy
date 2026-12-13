@@ -3,4 +3,4 @@ pub mod loader;
 mod plugin;
 mod runtime;
 
-pub use runtime::WTRuntime;
+pub use runtime::Wasm;

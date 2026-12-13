@@ -4,7 +4,7 @@ mod general;
 use std::num::NonZeroU8;
 
 use creamy::Unused;
-use creamy_wasmtime::WTRuntime;
+use creamy_wasmtime::Wasm;
 
 use self::general::{PluginEngine, TestContext, fixtures_path, init_engine};
 
@@ -16,22 +16,22 @@ fn read_plugin(plugin: &str) -> anyhow::Result<Box<[u8]>> {
     Ok(plugin)
 }
 
-fn load_and_wait(engine: &mut PluginEngine<WTRuntime, Unused>, plugin: &str) -> anyhow::Result<()> {
+fn load_and_wait(engine: &mut PluginEngine<Wasm, Unused>, plugin: &str) -> anyhow::Result<()> {
     engine.runtime_mut().load_manually(read_plugin(plugin)?);
     engine.tick(ROUNDTRIP);
     println!("Loaded plugins: {}", engine.loaded_plugins());
     Ok(())
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[test]
 #[should_panic(expected = "Protocol 'empty' is already provided by 'empty'")]
-async fn try_provide_already_provided_protocol() {
-    protocol_provided_runner().await.unwrap();
+fn try_provide_already_provided_protocol() {
+    protocol_provided_runner().unwrap();
 }
 
-async fn protocol_provided_runner() -> anyhow::Result<()> {
+fn protocol_provided_runner() -> anyhow::Result<()> {
     let _c = TestContext::new()?;
-    let mut engine = init_engine().await?;
+    let mut engine = init_engine()?;
     load_and_wait(&mut engine, "empty.cmy")?;
     load_and_wait(&mut engine, "empty.cmy")?;
 
@@ -42,15 +42,15 @@ async fn protocol_provided_runner() -> anyhow::Result<()> {
     panic!("no error occurred")
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[test]
 #[should_panic(expected = "Protocol 'empty' is busy")]
-async fn try_consume_busy_protocol() {
-    protocol_busy_runner().await.unwrap();
+fn try_consume_busy_protocol() {
+    protocol_busy_runner().unwrap();
 }
 
-async fn protocol_busy_runner() -> anyhow::Result<()> {
+fn protocol_busy_runner() -> anyhow::Result<()> {
     let _c = TestContext::new()?;
-    let mut engine = init_engine().await?;
+    let mut engine = init_engine()?;
     load_and_wait(&mut engine, "empty.cmy")?;
     load_and_wait(&mut engine, "empty_consumer.cmy")?;
     load_and_wait(&mut engine, "empty_consumer.cmy")?;

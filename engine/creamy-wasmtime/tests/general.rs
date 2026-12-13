@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use anyhow::Context;
 use creamy::{Unused, define_engine};
 use creamy_wasmtime::{
-    WTRuntime,
-    loader::{Loader, config::LoaderConfig},
+    Wasm,
+    loader::{Loader, config::LoaderConfig, sync::SyncLoader},
 };
 
 define_engine! {
@@ -16,19 +16,16 @@ define_engine! {
     max_subscribers: 32,
 }
 
-pub async fn init_engine() -> anyhow::Result<PluginEngine<WTRuntime, Unused>> {
+pub fn init_engine() -> anyhow::Result<PluginEngine<Wasm, Unused>> {
     const HEAP_SIZE: u32 = 67_108_864;
-    let loader = Loader::new(
+    let loader = SyncLoader::new(
         LoaderConfig {
-            parallel_downloads: 4,
             plugin_directory: "$CREAMY_TEST_PLUGIN_DIR".into(),
         }
         .into_valid()?,
-        tokio::runtime::Handle::current(),
-    )
-    .await?;
+    )?;
 
-    Ok(PluginEngine::new(WTRuntime::new(HEAP_SIZE, loader)?))
+    Ok(PluginEngine::new(Wasm::new(HEAP_SIZE, loader)?))
 }
 
 #[must_use]

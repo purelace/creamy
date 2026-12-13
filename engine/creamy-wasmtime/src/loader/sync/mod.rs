@@ -6,7 +6,7 @@ use std::{
 };
 
 use self::watcher::FileWatcher;
-use super::{PluginLoader, config::ValidLoaderConfig};
+use super::{Loader, config::ValidLoaderConfig};
 
 fn load_file(path: PathBuf) -> Result<Box<[u8]>, std::io::Error> {
     log::info!("Loading package: {}", path.display());
@@ -24,12 +24,12 @@ fn load_file(path: PathBuf) -> Result<Box<[u8]>, std::io::Error> {
     //Ok(package)
 }
 
-pub struct Loader {
+pub struct SyncLoader {
     watcher: FileWatcher,
     loaded: Vec<Box<[u8]>>,
 }
 
-impl Loader {
+impl SyncLoader {
     /// Creates a new [`Loader`]
     ///
     /// # Errors
@@ -50,7 +50,7 @@ impl Loader {
     }
 }
 
-impl PluginLoader for Loader {
+impl Loader for SyncLoader {
     fn tick(&mut self) {
         let mut loaded = std::mem::take(&mut self.loaded);
         match self.watcher.try_read_events() {
