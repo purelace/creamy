@@ -1,7 +1,7 @@
 use core::num::NonZeroU8;
 
 use creamy::define_engine;
-use creamy_engine_core::Runtime;
+use creamy_engine_core::{EngineEvent, InEvent, ModuleEvent, ModuleToken, Runtime, TokenGenerator};
 use creamy_sdk::SubscriberId;
 use tracing_subscriber::filter::LevelFilter;
 
@@ -236,6 +236,7 @@ define_engine! {
 
 #[derive(Default)]
 struct Solver {
+    generator: TokenGenerator,
     queue: Vec<Executor>,
 }
 
@@ -245,8 +246,21 @@ impl<const M: usize> Runtime<M> for Solver {
 
     fn tick(&mut self) {}
 
-    fn pop_ready_plugin(&mut self) -> Result<Option<Self::Module>, Self::Error> {
-        Ok(self.queue.pop())
+    fn handle_event(&mut self, _event: EngineEvent) {}
+
+    fn take_event(&mut self) -> Option<ModuleEvent> {
+        if self.queue.is_empty() {
+            return None;
+        }
+
+        Some(ModuleEvent {
+            token: self.generator.issue()?,
+            event: InEvent::Load,
+        })
+    }
+
+    fn take_module(&mut self, token: ModuleToken) -> Result<Self::Module, Self::Error> {
+        Ok(self.queue.pop().unwrap())
     }
 }
 

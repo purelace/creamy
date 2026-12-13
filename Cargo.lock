@@ -850,6 +850,7 @@ version = "0.1.0"
 dependencies = [
  "cbus",
  "creamy-manifest",
+ "idmint",
 ]
 
 [[package]]
@@ -933,10 +934,13 @@ dependencies = [
  "garde",
  "inotify",
  "log",
+ "rustc-hash",
  "serde",
+ "smallvec",
  "tempfile",
  "thiserror 2.0.21",
  "tracing-subscriber",
+ "wasmparser",
  "wasmtime",
 ]
 

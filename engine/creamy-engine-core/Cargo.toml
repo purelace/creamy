@@ -10,3 +10,4 @@ workspace = true
 [dependencies]
 creamy-manifest.workspace = true
 cbus.workspace = true
+idmint.workspace = true

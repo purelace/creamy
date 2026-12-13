@@ -14,8 +14,8 @@ creamy-sdk.workspace = true
 thiserror.workspace = true
 smol_str.workspace = true
 log.workspace = true
-rustc-hash = { version = "2.1.4", default-features = false}
-hashbrown = "0.17.2"
+rustc-hash.workspace = true
+hashbrown.workspace = true
 heapless = "0.9.4"
 idmint.workspace = true
 

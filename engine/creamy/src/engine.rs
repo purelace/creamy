@@ -1,8 +1,8 @@
-use alloc::{boxed::Box, vec::Vec};
+use alloc::{boxed::Box, string::String, vec::Vec};
 use core::num::NonZeroU8;
 
 use creamy_engine_core::{
-    Module, Runtime,
+    InEvent, Module, ModuleEvent, Runtime,
     bus::{
         AllocatedId, MessageBus, SubscriberLookupData,
         core::{
@@ -14,6 +14,7 @@ use creamy_engine_core::{
     scanner::ApiScanner,
 };
 use creamy_sdk::{ProtocolId, api::Plugin, state::PluginState};
+use rustc_hash::FxHashMap;
 
 use crate::{
     GlobalProtocolId,
@@ -101,6 +102,7 @@ pub struct PluginEngine<
     registry: ProtocolRegistry,
     errors: Vec<PluginError>,
     data: Box<[PluginProtocolList; MS]>,
+    id_to_id: FxHashMap<String, SubscriberId>,
 }
 
 impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usize>
@@ -115,6 +117,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             registry: ProtocolRegistry::default(),
             errors: Vec::with_capacity(32),
             data: Box::new(core::array::from_fn(|_| PluginProtocolList::default())),
+            id_to_id: FxHashMap::default(),
         };
 
         instance.setup_system_plugin();
@@ -424,12 +427,13 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         &mut self,
         api: impl FnOnce() -> Option<(Api, ModuleType<R, P, MM, MS>)>,
     ) -> Option<SubscriberId> {
-        let id = self.allocate_id()?;
-        let Some((api, module)) = api() else {
-            self.bus.dealloc_id(id);
-            return None;
-        };
+        let (api, module) = api()?;
 
+        //if self.id_to_id.contains_key(&api.manifest.id) {
+        //
+        //}
+
+        let id = self.allocate_id()?;
         let context = ValidationContext {
             module,
             id,
@@ -473,12 +477,18 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
     }
 
     fn load_plugins(&mut self) {
-        match self.runtime.pop_ready_plugin() {
-            Ok(Some(module)) => {
-                self.handle_ready_plugin(module);
-            }
-            Ok(None) => {}
-            Err(e) => log::error!("{e}"),
+        let Some(ModuleEvent { token, event }) = self.runtime.take_event() else {
+            return;
+        };
+
+        match event {
+            InEvent::Load => match self.runtime.take_module(token) {
+                Ok(module) => self.handle_ready_plugin(module),
+                Err(error) => log::error!("{error}"),
+            },
+            InEvent::Unload => {}
+            InEvent::Reload => {}
+            InEvent::Panic => {}
         }
     }
 

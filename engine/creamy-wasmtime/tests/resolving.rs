@@ -17,7 +17,10 @@ fn read_plugin(plugin: &str) -> anyhow::Result<Box<[u8]>> {
 }
 
 fn load_and_wait(engine: &mut PluginEngine<Wasm, Unused>, plugin: &str) -> anyhow::Result<()> {
-    engine.runtime_mut().load_manually(read_plugin(plugin)?);
+    engine
+        .runtime_mut()
+        .loader_mut()
+        .load_manually(read_plugin(plugin)?);
     engine.tick(ROUNDTRIP);
     println!("Loaded plugins: {}", engine.loaded_plugins());
     Ok(())

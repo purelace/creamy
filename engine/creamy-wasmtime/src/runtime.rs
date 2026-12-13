@@ -1,6 +1,6 @@
 use core::ptr::NonNull;
 
-use creamy_engine_core::Runtime;
+use creamy_engine_core::{EngineEvent, ModuleEvent, ModuleToken, OutEvent, Runtime};
 use wasmtime::{Config, Engine, Instance, PoolingAllocationConfig, Store};
 
 use crate::{
@@ -13,7 +13,7 @@ pub struct Wasm {
     heap_size: u32,
     engine: Engine,
     loader: SyncLoader,
-    manually_loaded: Vec<Box<[u8]>>,
+    wait_response: Option<Box<[u8]>>,
 }
 
 impl Wasm {
@@ -26,7 +26,7 @@ impl Wasm {
         config
     }
 
-    /// Creates a new [`Wasm`].
+    /// Creates a new [`Wasm`] runtime.
     ///
     /// # Errors
     ///
@@ -36,7 +36,7 @@ impl Wasm {
             heap_size,
             engine: Engine::new(&Self::new_config(heap_size))?,
             loader,
-            manually_loaded: vec![],
+            wait_response: None,
         })
     }
 
@@ -48,10 +48,6 @@ impl Wasm {
     pub const fn loader_mut(&mut self) -> &mut SyncLoader {
         &mut self.loader
     }
-
-    pub fn load_manually(&mut self, package: Box<[u8]>) {
-        self.manually_loaded.push(package);
-    }
 }
 
 impl<const M: usize> Runtime<M> for Wasm {
@@ -62,17 +58,31 @@ impl<const M: usize> Runtime<M> for Wasm {
         self.loader.tick();
     }
 
-    fn pop_ready_plugin(&mut self) -> Result<Option<Self::Module>, Self::Error> {
-        let Some(package) = self
-            .manually_loaded
-            .pop()
-            .or_else(|| self.loader.take_loaded_package())
-        else {
-            return Ok(None);
-        };
+    //let mut parser = Parser::new(0);
+    //match parser.parse(data, eof) {
+    //    Ok(Chunk::NeedMoreData(x)) => {}
+    //    Ok(Chunk::Parsed { consumed, payload }) => {}
+    //    Err(e) => {}
+    //}
+    fn take_event(&mut self) -> Option<ModuleEvent> {
+        let (bytes, event) = self.loader.take_loaded_package()?;
+        self.wait_response = Some(bytes);
+        Some(event)
+    }
+
+    fn handle_event(&mut self, event: EngineEvent) {
+        match event.event {
+            OutEvent::Panic => todo!(),
+            OutEvent::Reload => todo!(),
+            OutEvent::Unload => todo!(),
+        }
+    }
+
+    fn take_module(&mut self, _: ModuleToken) -> Result<Self::Module, Self::Error> {
+        let module = self.wait_response.take().unwrap();
 
         let mut store = Store::new(&self.engine, ());
-        let module = wasmtime::Module::from_binary(&self.engine, &package)?;
+        let module = wasmtime::Module::from_binary(&self.engine, &module)?;
         let instance = Instance::new(&mut store, &module, &[])?;
 
         let export_incoming_buffer =
@@ -98,7 +108,7 @@ impl<const M: usize> Runtime<M> for Wasm {
         let host_inc_ptr = (start + incoming_ptr as usize) as *mut u8;
         let host_out_ptr = (start + outgoing_ptr as usize) as *mut u8;
 
-        Ok(Some(WasmPlugin {
+        Ok(WasmPlugin {
             incoming_ptr: NonNull::new(host_inc_ptr)
                 .ok_or(wasmtime::format_err!("Pointer of incoming buffer is null"))?,
             outgoing_ptr: NonNull::new(host_out_ptr)
@@ -106,6 +116,6 @@ impl<const M: usize> Runtime<M> for Wasm {
             notify: notify_func,
             store,
             instance,
-        }))
+        })
     }
 }

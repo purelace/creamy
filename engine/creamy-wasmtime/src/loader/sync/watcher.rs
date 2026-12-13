@@ -3,22 +3,34 @@ use std::path::{Path, PathBuf};
 use creamy_engine_core::PACKAGE_FILE_EXTENSION;
 use inotify::{EventMask, Events, Inotify, WatchDescriptor, WatchMask};
 
+#[derive(Clone, Copy)]
+pub enum FileEventKind {
+    Moved,
+    Changed,
+}
+
+pub struct FileEvent {
+    pub path: PathBuf,
+    pub kind: FileEventKind,
+}
+
 pub struct FileIterator<'a> {
     directory: PathBuf,
     iter: Events<'a>,
 }
 
 impl Iterator for FileIterator<'_> {
-    type Item = PathBuf;
+    type Item = FileEvent;
 
     fn next(&mut self) -> Option<Self::Item> {
         let event = self.iter.next()?;
 
-        match event.mask {
-            //EventMask::MOVED_TO
-            EventMask::DELETE | EventMask::MOVED_FROM => return None,
-            _ => {}
-        }
+        let kind = match event.mask {
+            //EventMask::DELETE | EventMask::MOVED_FROM => return None,
+            EventMask::CLOSE_WRITE => FileEventKind::Changed,
+            EventMask::MOVED_TO => FileEventKind::Moved,
+            _ => return None,
+        };
 
         let name = event.name?;
         let path = self.directory.join(name);
@@ -30,7 +42,7 @@ impl Iterator for FileIterator<'_> {
             && match std::fs::metadata(&path) {
                 Ok(metadata) => metadata.is_file(),
                 Err(error) => {
-                    eprintln!("Loader error: {error}");
+                    log::error!("{error}");
                     false
                 }
             };
@@ -39,7 +51,7 @@ impl Iterator for FileIterator<'_> {
             return None;
         }
 
-        Some(path)
+        Some(FileEvent { path, kind })
     }
 }
 
@@ -62,7 +74,7 @@ fn is_valid_plugin_file(path: &Path) -> bool {
     match std::fs::metadata(path) {
         Ok(metadata) => metadata.is_file(),
         Err(error) => {
-            eprintln!("Loader error: {error}");
+            log::error!("{error}");
             false
         }
     }
