@@ -64,7 +64,7 @@ impl<const M: usize> Runtime<M> for Wasm {
     //    Ok(Chunk::Parsed { consumed, payload }) => {}
     //    Err(e) => {}
     //}
-    fn take_event(&mut self) -> Option<ModuleEvent> {
+    fn poll_event(&mut self) -> Option<ModuleEvent> {
         let (bytes, event) = self.loader.take_loaded_package()?;
         self.wait_response = Some(bytes);
         Some(event)
@@ -78,7 +78,7 @@ impl<const M: usize> Runtime<M> for Wasm {
         }
     }
 
-    fn take_module(&mut self, _: ModuleToken) -> Result<Self::Module, Self::Error> {
+    fn poll_module(&mut self, _: ModuleToken) -> Result<Self::Module, Self::Error> {
         let module = self.wait_response.take().unwrap();
 
         let mut store = Store::new(&self.engine, ());

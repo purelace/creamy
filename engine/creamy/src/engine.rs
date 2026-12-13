@@ -477,12 +477,12 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
     }
 
     fn load_plugins(&mut self) {
-        let Some(ModuleEvent { token, event }) = self.runtime.take_event() else {
+        let Some(ModuleEvent { token, event }) = self.runtime.poll_event() else {
             return;
         };
 
         match event {
-            InEvent::Load => match self.runtime.take_module(token) {
+            InEvent::Load => match self.runtime.poll_module(token) {
                 Ok(module) => self.handle_ready_plugin(module),
                 Err(error) => log::error!("{error}"),
             },

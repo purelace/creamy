@@ -248,7 +248,7 @@ impl<const M: usize> Runtime<M> for Solver {
 
     fn handle_event(&mut self, _event: EngineEvent) {}
 
-    fn take_event(&mut self) -> Option<ModuleEvent> {
+    fn poll_event(&mut self) -> Option<ModuleEvent> {
         if self.queue.is_empty() {
             return None;
         }
@@ -259,8 +259,11 @@ impl<const M: usize> Runtime<M> for Solver {
         })
     }
 
-    fn take_module(&mut self, token: ModuleToken) -> Result<Self::Module, Self::Error> {
-        Ok(self.queue.pop().unwrap())
+    fn poll_module(&mut self, _: ModuleToken) -> Result<Self::Module, Self::Error> {
+        Ok(self
+            .queue
+            .pop()
+            .expect("engine guarantees 1:1 call between take_event and take_module"))
     }
 }
 

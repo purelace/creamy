@@ -24,6 +24,6 @@ pub trait Runtime<const M: usize>: 'static {
 
     fn tick(&mut self);
     fn handle_event(&mut self, event: EngineEvent);
-    fn take_event(&mut self) -> Option<ModuleEvent>;
-    fn take_module(&mut self, token: ModuleToken) -> Result<Self::Module, Self::Error>;
+    fn poll_event(&mut self) -> Option<ModuleEvent>;
+    fn poll_module(&mut self, token: ModuleToken) -> Result<Self::Module, Self::Error>;
 }
