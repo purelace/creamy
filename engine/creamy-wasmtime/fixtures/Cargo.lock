@@ -115,6 +115,7 @@ dependencies = [
  "as-guard",
  "bitflags",
  "downcast-rs",
+ "idmint",
  "static_assertions",
 ]
 
@@ -555,6 +556,15 @@ name = "icu_segmenter_data"
 version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "913a7d294ad056474749152107309fdee3ec17d2482d1ab70fdc61a81c64b9a3"
+
+[[package]]
+name = "idmint"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "736fa23c0134cb3b8fa0d05c573c53a679601186cda6568b32e874a0d7f1dff6"
+dependencies = [
+ "as-guard",
+]
 
 [[package]]
 name = "impl-trait-for-tuples"

@@ -1,9 +1,30 @@
 #![cfg_attr(coverage_nightly, coverage(off))]
 use core::num::NonZeroU8;
 
+use idmint::{
+    Coin,
+    impls::{NonZeroU8Mint, U8Mint},
+};
+
 #[repr(transparent)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProtocolId(NonZeroU8);
+
+impl Coin for ProtocolId {
+    type Mint = NonZeroU8Mint;
+
+    fn new(value: <Self::Mint as idmint::Mint>::Value) -> Option<Self> {
+        Some(ProtocolId(value))
+    }
+
+    fn as_inner(&self) -> &<Self::Mint as idmint::Mint>::Value {
+        &self.0
+    }
+
+    fn to_inner(self) -> <Self::Mint as idmint::Mint>::Value {
+        self.0
+    }
+}
 
 impl ProtocolId {
     #[must_use]

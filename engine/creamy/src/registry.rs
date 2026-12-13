@@ -4,7 +4,7 @@ use core::{fmt::Debug, num::NonZeroU8};
 use creamy_engine_core::scanner::Access;
 use creamy_sdk::{ProtocolId, SubscriberId};
 use hashbrown::HashMap;
-use idmint::StackMint;
+use idmint::IdMint;
 use rustc_hash::FxBuildHasher;
 
 use crate::{
@@ -362,7 +362,7 @@ const MAX_PROTOCOLS: usize = 255;
 pub struct ProtocolRegistry {
     map: HashMap<GlobalProtocolId, ProtocolContext, FxBuildHasher>,
     name_to_id: HashMap<String, GlobalProtocolId, FxBuildHasher>,
-    global_id: StackMint,
+    global_id: IdMint<ProtocolId>,
 }
 
 impl Default for ProtocolRegistry {
@@ -370,7 +370,7 @@ impl Default for ProtocolRegistry {
         Self {
             map: HashMap::with_capacity_and_hasher(MAX_PROTOCOLS, FxBuildHasher),
             name_to_id: HashMap::with_capacity_and_hasher(MAX_PROTOCOLS, FxBuildHasher),
-            global_id: StackMint::new(1),
+            global_id: IdMint::default(),
         }
     }
 }
@@ -391,7 +391,7 @@ impl ProtocolRegistry {
         }
 
         let id = self.global_id.issue().expect("Too many protocols declared");
-        let global_id = GlobalProtocolId(ProtocolId::new_u8(id).expect("zero value is reserved"));
+        let global_id = GlobalProtocolId(id);
         self.name_to_id.insert(api.name.clone(), global_id);
         Ok((
             global_id,

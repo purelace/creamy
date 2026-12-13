@@ -72,7 +72,7 @@ semver = { version = "1.0.28", default-features = false, features = ["serde"] }
 smol_str = { version = "0.3.7", default-features = false }
 strum = { version = "0.28.0", default-features = false, features = ["derive"] }
 as-guard = "0.2.0"
-idmint = { version = "0.3.0", features = ["stack"] }
+idmint = { version = "0.8.0" }
 tracing = { version = "0.1.44", default-features = false, features = ["attributes"] }
 log = "0.4.35"
 

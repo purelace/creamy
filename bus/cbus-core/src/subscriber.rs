@@ -2,6 +2,10 @@ use alloc::boxed::Box;
 use core::{any::Any, num::NonZeroU8};
 
 use downcast_rs::{Downcast, impl_downcast};
+use idmint::{
+    Coin,
+    impls::{NonZeroU8Mint, U8Mint},
+};
 
 #[repr(transparent)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -47,6 +51,25 @@ impl SubscriberId {
     #[inline]
     pub const fn as_usize(self) -> usize {
         self.0.get() as usize
+    }
+}
+
+impl Coin for SubscriberId {
+    type Mint = NonZeroU8Mint;
+
+    #[inline]
+    fn new(value: <Self::Mint as idmint::Mint>::Value) -> Option<Self> {
+        Some(Self(value))
+    }
+
+    #[inline]
+    fn as_inner(&self) -> &<Self::Mint as idmint::Mint>::Value {
+        &self.0
+    }
+
+    #[inline]
+    fn to_inner(self) -> <Self::Mint as idmint::Mint>::Value {
+        self.0
     }
 }
 

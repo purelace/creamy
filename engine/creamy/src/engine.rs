@@ -502,7 +502,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         self.bus.subscriber_list()
     }
 
-    pub const fn loaded_plugins(&self) -> u8 {
+    pub fn loaded_plugins(&self) -> u8 {
         self.bus.subscribers()
     }
 

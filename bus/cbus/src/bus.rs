@@ -7,7 +7,7 @@ use cbus_core::{
         reference::{RefBuf, RefMutBuf},
     },
 };
-use idmint::StackMint;
+use idmint::IdMint;
 
 use crate::{
     BusDriver, BusError,
@@ -94,7 +94,7 @@ where
 {
     pool: MessagePool<MM, MS>,
     subscribers: Box<[SubscriberData<S, MM>; MS]>,
-    mint: StackMint,
+    mint: IdMint<SubscriberId>,
     driver: Driver<D, S, MM, MG, MS>,
 }
 
@@ -117,7 +117,7 @@ where
         Self {
             pool: MessagePool::new(),
             subscribers: Box::new(array),
-            mint: StackMint::new(1), // SubscriberId cannot be zero
+            mint: IdMint::default(), // SubscriberId cannot be zero
             driver,
         }
     }
@@ -128,12 +128,12 @@ where
             return Err(BusError::PoolExhausted { max: MS as u8 });
         };
 
-        if id >= MS as u8 {
+        if id.as_u8() >= MS as u8 {
             self.mint.recycle(id);
             return Err(BusError::PoolExhausted { max: MS as u8 });
         }
 
-        Ok(unsafe { SubscriberId::new_unchecked(id) })
+        Ok(id)
     }
 
     /// Reserves a [`SubscriberId`].
@@ -190,7 +190,7 @@ where
     /// ```
     #[allow(clippy::needless_pass_by_value)]
     pub fn dealloc_id(&mut self, id: AllocatedId) {
-        self.mint.recycle(id.0.as_u8());
+        self.mint.recycle(id.0);
     }
 
     fn add_subscriber_unchecked(
@@ -318,7 +318,7 @@ where
         };
 
         self.driver.on_unsubscribe(id);
-        self.mint.recycle(id.as_u8());
+        self.mint.recycle(id);
 
         Ok(sub)
     }
@@ -339,10 +339,18 @@ where
         self.driver.on_subscribe(id);
     }
 
-    const fn subscriber_range(&self) -> SubscriberRange {
-        const ONE: SubscriberId = SubscriberId::new_u8(1).unwrap();
+    const ONE: SubscriberId = SubscriberId::new_u8(1).unwrap();
+
+    fn last(&self) -> SubscriberId {
+        self.mint.last().unwrap_or(Self::ONE)
+    }
+
+    fn subscriber_range(&self) -> SubscriberRange {
         //TODO: get first
-        SubscriberRange::new(ONE, self.mint.last())
+        SubscriberRange::new(
+            Self::ONE,
+            self.mint.last().map_or_default(SubscriberId::as_u8),
+        )
     }
 
     #[cfg_attr(
@@ -358,7 +366,8 @@ where
 
         self.driver.process_messages(memory, range);
 
-        self.subscribers[1..=self.mint.last() as usize]
+        let last = self.last().as_usize();
+        self.subscribers[1..=last]
             .iter_mut()
             .flat_map(|d| &mut d.sub)
             .for_each(|sub| {
@@ -386,12 +395,11 @@ where
     S: Subscriber,
 {
     pub fn subscriber_list(&self) -> impl Iterator<Item = &S> {
-        self.subscribers[1..=self.mint.last() as usize]
-            .iter()
-            .flat_map(|d| &d.sub)
+        let last = self.last().as_usize();
+        self.subscribers[1..=last].iter().flat_map(|d| &d.sub)
     }
 
-    pub const fn subscribers(&self) -> u8 {
+    pub fn subscribers(&self) -> u8 {
         self.mint.used() - 1
     }
 

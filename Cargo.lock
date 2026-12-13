@@ -368,6 +368,7 @@ dependencies = [
  "as-guard",
  "bitflags 2.13.2",
  "downcast-rs",
+ "idmint",
  "static_assertions",
 ]
 
@@ -1659,9 +1660,9 @@ checksum = "ae293c039020f9ec10710af98d29ce6aa2051486638b49c9a6409f3b4a9e98ad"
 
 [[package]]
 name = "idmint"
-version = "0.3.0"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bfcf99240b9e4173a694eef4d75fae26a1b17315b40fbab0d9bc85877519dc59"
+checksum = "736fa23c0134cb3b8fa0d05c573c53a679601186cda6568b32e874a0d7f1dff6"
 dependencies = [
  "as-guard",
 ]

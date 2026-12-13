@@ -126,7 +126,7 @@ pub mod driver {
     use std::collections::HashMap;
 
     use cbus::{BusDriver, DataIterator, SubscriberLookupData, core::SubscriberId};
-    use idmint::StackMint;
+    use idmint::{IdMint, impls::U8Mint};
 
     #[derive(Default, Clone)]
     struct SubscriberMetadata {
@@ -135,7 +135,7 @@ pub mod driver {
     }
 
     pub struct CreamyDriver {
-        provider: StackMint,
+        provider: IdMint<u8>,
         protocols: HashMap<String, (SubscriberId, u8)>,
         subscribers: Vec<SubscriberMetadata>,
     }
@@ -148,7 +148,7 @@ pub mod driver {
 
             Self {
                 protocols: HashMap::new(),
-                provider: StackMint::new(1),
+                provider: IdMint::new(U8Mint::new(1)),
                 subscribers,
             }
         }
