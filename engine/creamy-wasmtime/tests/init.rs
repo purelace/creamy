@@ -11,7 +11,7 @@ fn preload_plugin() -> anyhow::Result<()> {
     let context = TestContext::new()?;
     context.copy_to_plugin_dir("ping.cmy")?;
 
-    let mut engine = init_engine()?;
+    let mut engine = init_engine(context.tempdir.path().to_string_lossy())?;
 
     loop {
         engine.tick(ROUNDTRIP);
@@ -28,7 +28,7 @@ fn preload_plugin() -> anyhow::Result<()> {
 fn load_plugin() -> anyhow::Result<()> {
     let context = TestContext::new()?;
 
-    let mut engine = init_engine()?;
+    let mut engine = init_engine(context.tempdir.path().to_string_lossy())?;
     let mut loaded = false;
 
     loop {

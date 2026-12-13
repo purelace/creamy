@@ -33,8 +33,8 @@ fn try_provide_already_provided_protocol() {
 }
 
 fn protocol_provided_runner() -> anyhow::Result<()> {
-    let _c = TestContext::new()?;
-    let mut engine = init_engine()?;
+    let context = TestContext::new()?;
+    let mut engine = init_engine(context.tempdir.path().to_string_lossy())?;
     load_and_wait(&mut engine, "empty.cmy")?;
     load_and_wait(&mut engine, "empty.cmy")?;
 
@@ -52,8 +52,8 @@ fn try_consume_busy_protocol() {
 }
 
 fn protocol_busy_runner() -> anyhow::Result<()> {
-    let _c = TestContext::new()?;
-    let mut engine = init_engine()?;
+    let context = TestContext::new()?;
+    let mut engine = init_engine(context.tempdir.path().to_string_lossy())?;
     load_and_wait(&mut engine, "empty.cmy")?;
     load_and_wait(&mut engine, "empty_consumer.cmy")?;
     load_and_wait(&mut engine, "empty_consumer.cmy")?;

@@ -16,11 +16,13 @@ define_engine! {
     max_subscribers: 32,
 }
 
-pub fn init_engine() -> anyhow::Result<PluginEngine<Wasm, Unused>> {
+pub fn init_engine(
+    plugin_directory: impl Into<String>,
+) -> anyhow::Result<PluginEngine<Wasm, Unused>> {
     const HEAP_SIZE: u32 = 67_108_864;
     let loader = SyncLoader::new(
         LoaderConfig {
-            plugin_directory: "$CREAMY_TEST_PLUGIN_DIR".into(),
+            plugin_directory: plugin_directory.into(),
         }
         .into_valid()?,
     )?;
@@ -34,7 +36,7 @@ pub fn fixtures_path() -> PathBuf {
 }
 
 pub struct TestContext {
-    _tempdir: tempfile::TempDir,
+    pub tempdir: tempfile::TempDir,
     pub plugin_path: PathBuf,
     pub fixtures: PathBuf,
 }
@@ -42,15 +44,12 @@ pub struct TestContext {
 impl TestContext {
     pub fn new() -> anyhow::Result<Self> {
         let _ = tracing_subscriber::fmt().with_target(false).try_init();
-
         let tempdir = tempfile::tempdir()?;
-
         let fixtures = fixtures_path();
-        unsafe { std::env::set_var("CREAMY_TEST_PLUGIN_DIR", tempdir.path().as_os_str()) };
 
         Ok(Self {
             plugin_path: tempdir.path().into(),
-            _tempdir: tempdir,
+            tempdir,
             fixtures,
         })
     }
