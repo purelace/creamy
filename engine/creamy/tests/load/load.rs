@@ -1,10 +1,7 @@
 use core::num::NonZeroU8;
 
 use creamy::define_engine;
-use creamy_engine_core::{
-    Runtime,
-    manifest::{Package, Version},
-};
+use creamy_engine_core::Runtime;
 use creamy_sdk::SubscriberId;
 use tracing_subscriber::filter::LevelFilter;
 
@@ -265,17 +262,7 @@ fn init_logs() {
 
 fn init_calculator(engine: &mut Engine) -> SubscriberId {
     engine
-        .register_host_plugin::<calculator::metadata::Scanner<()>>(
-            Package::new(
-                "org.purelace.calculator",
-                "calculator",
-                Version::new(1, 0, 0),
-                "Test",
-                "https://github.com/purelace/creamy",
-                vec![],
-            ),
-            (),
-        )
+        .register_host_plugin::<calculator::metadata::Scanner<()>>(())
         .unwrap()
 }
 

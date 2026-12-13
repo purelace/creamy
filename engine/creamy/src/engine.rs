@@ -420,51 +420,20 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         }
     }
 
-    fn handle_ready_plugin(&mut self, mut module: R::Module) {
-        let Some(id) = self.allocate_id() else {
-            return;
-        };
-        let mut scanner = <R::Module as Module<MM>>::ApiScanner::default();
-        let api = match Api::scan(&mut module, &mut scanner) {
-            Ok(api) => api,
-            Err(error) => {
-                self.bus.dealloc_id(id);
-                log::error!("{error}");
-                return;
-            }
-        };
-
-        let context = ValidationContext {
-            module: ModuleType::Module { module },
-            id,
-            package: api.manifest,
-            list: api.list,
-        };
-
-        if let Err(error) = self.register_plugin(context) {
-            self.errors.push(error);
-        }
-    }
-
-    pub fn register_host_plugin<S: ApiScanner<Module = ()>>(
+    fn setup_plugin(
         &mut self,
-        manifest: Package,
-        data: P::CustomData,
+        api: impl FnOnce() -> Option<(Api, ModuleType<R, P, MM, MS>)>,
     ) -> Option<SubscriberId> {
         let id = self.allocate_id()?;
-        let api = match Api::scan(&mut (), &mut S::default()) {
-            Ok(api) => api,
-            Err(error) => {
-                self.bus.dealloc_id(id);
-                log::error!("{error}");
-                return None;
-            }
+        let Some((api, module)) = api() else {
+            self.bus.dealloc_id(id);
+            return None;
         };
 
         let context = ValidationContext {
-            module: ModuleType::Plugin { data },
+            module,
             id,
-            package: manifest,
+            package: api.manifest,
             list: api.list,
         };
 
@@ -475,6 +444,32 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
                 None
             }
         }
+    }
+
+    fn handle_ready_plugin(&mut self, mut module: R::Module) {
+        self.setup_plugin(|| {
+            let mut scanner = <R::Module as Module<MM>>::ApiScanner::default();
+            match Api::scan(&mut module, &mut scanner) {
+                Ok(api) => Some((api, ModuleType::Module { module })),
+                Err(error) => {
+                    log::error!("{error}");
+                    None
+                }
+            }
+        });
+    }
+
+    pub fn register_host_plugin<S: ApiScanner<Module = ()>>(
+        &mut self,
+        data: P::CustomData,
+    ) -> Option<SubscriberId> {
+        self.setup_plugin(|| match Api::scan(&mut (), &mut S::default()) {
+            Ok(api) => Some((api, ModuleType::Plugin { data })),
+            Err(error) => {
+                log::error!("{error}");
+                None
+            }
+        })
     }
 
     fn load_plugins(&mut self) {
