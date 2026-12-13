@@ -1,7 +1,9 @@
 use core::num::NonZeroU8;
 
 use creamy::define_engine;
-use creamy_engine_core::{EngineEvent, InEvent, ModuleEvent, ModuleToken, Runtime, TokenGenerator};
+use creamy_engine_core::{
+    EngineEvent, InEvent, ModuleEvent, ModuleToken, PollStatus, Runtime, TokenGenerator,
+};
 use creamy_sdk::SubscriberId;
 use tracing_subscriber::filter::LevelFilter;
 
@@ -259,11 +261,10 @@ impl<const M: usize> Runtime<M> for Solver {
         })
     }
 
-    fn poll_module(&mut self, _: ModuleToken) -> Result<Self::Module, Self::Error> {
-        Ok(self
-            .queue
-            .pop()
-            .expect("engine guarantees 1:1 call between take_event and take_module"))
+    fn poll_module(&mut self, _: ModuleToken) -> Result<PollStatus<Self::Module, M>, Self::Error> {
+        Ok(PollStatus::Ok(self.queue.pop().expect(
+            "engine guarantees 1:1 call between take_event and take_module",
+        )))
     }
 }
 

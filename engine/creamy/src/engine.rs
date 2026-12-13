@@ -2,7 +2,7 @@ use alloc::{boxed::Box, string::String, vec::Vec};
 use core::num::NonZeroU8;
 
 use creamy_engine_core::{
-    InEvent, Module, ModuleEvent, Runtime,
+    InEvent, Module, ModuleEvent, ModuleToken, PollStatus, Runtime,
     bus::{
         AllocatedId, MessageBus, SubscriberLookupData,
         core::{
@@ -102,6 +102,7 @@ pub struct PluginEngine<
     registry: ProtocolRegistry,
     errors: Vec<PluginError>,
     data: Box<[PluginProtocolList; MS]>,
+    pending: Option<ModuleToken>,
     id_to_id: FxHashMap<String, SubscriberId>,
 }
 
@@ -117,6 +118,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             registry: ProtocolRegistry::default(),
             errors: Vec::with_capacity(32),
             data: Box::new(core::array::from_fn(|_| PluginProtocolList::default())),
+            pending: None,
             id_to_id: FxHashMap::default(),
         };
 
@@ -476,25 +478,46 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         })
     }
 
-    fn load_plugins(&mut self) {
+    fn poll_pending_module(&mut self, token: ModuleToken) {
+        match self.runtime.poll_module(token) {
+            Ok(PollStatus::Ok(module)) => {
+                self.pending = None;
+                self.handle_ready_plugin(module);
+            }
+            Ok(PollStatus::Pending) => {}
+            Ok(PollStatus::Drop) => {
+                self.pending = None;
+            }
+            Err(error) => {
+                self.pending = None;
+                log::error!("{error}");
+            }
+        }
+    }
+
+    fn poll_runtime(&mut self) {
+        self.runtime.tick();
+
+        if let Some(token) = self.pending {
+            self.poll_pending_module(token);
+            return;
+        }
+
         let Some(ModuleEvent { token, event }) = self.runtime.poll_event() else {
             return;
         };
 
         match event {
-            InEvent::Load => match self.runtime.poll_module(token) {
-                Ok(module) => self.handle_ready_plugin(module),
-                Err(error) => log::error!("{error}"),
-            },
-            InEvent::Unload => {}
-            InEvent::Reload => {}
-            InEvent::Panic => {}
+            InEvent::Load => {
+                self.pending = Some(token);
+                self.poll_pending_module(token);
+            }
+            InEvent::Unload | InEvent::Reload | InEvent::Panic => {}
         }
     }
 
     pub fn tick(&mut self, roundtrip: NonZeroU8) {
-        self.runtime.tick();
-        self.load_plugins();
+        self.poll_runtime();
         for _ in 0..roundtrip.get() {
             self.bus.tick();
         }

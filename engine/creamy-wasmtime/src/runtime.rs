@@ -1,6 +1,6 @@
 use core::ptr::NonNull;
 
-use creamy_engine_core::{EngineEvent, ModuleEvent, ModuleToken, OutEvent, Runtime};
+use creamy_engine_core::{EngineEvent, ModuleEvent, ModuleToken, OutEvent, PollStatus, Runtime};
 use wasmtime::{Config, Engine, Instance, PoolingAllocationConfig, Store};
 
 use crate::{
@@ -78,7 +78,7 @@ impl<const M: usize> Runtime<M> for Wasm {
         }
     }
 
-    fn poll_module(&mut self, _: ModuleToken) -> Result<Self::Module, Self::Error> {
+    fn poll_module(&mut self, _: ModuleToken) -> Result<PollStatus<Self::Module, M>, Self::Error> {
         let module = self.wait_response.take().unwrap();
 
         let mut store = Store::new(&self.engine, ());
@@ -108,7 +108,7 @@ impl<const M: usize> Runtime<M> for Wasm {
         let host_inc_ptr = (start + incoming_ptr as usize) as *mut u8;
         let host_out_ptr = (start + outgoing_ptr as usize) as *mut u8;
 
-        Ok(WasmPlugin {
+        Ok(PollStatus::Ok(WasmPlugin {
             incoming_ptr: NonNull::new(host_inc_ptr)
                 .ok_or(wasmtime::format_err!("Pointer of incoming buffer is null"))?,
             outgoing_ptr: NonNull::new(host_out_ptr)
@@ -116,6 +116,6 @@ impl<const M: usize> Runtime<M> for Wasm {
             notify: notify_func,
             store,
             instance,
-        })
+        }))
     }
 }
