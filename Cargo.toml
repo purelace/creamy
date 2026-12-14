@@ -21,9 +21,9 @@ cast_possible_truncation = "allow"
 [workspace]
 resolver = "2"
 members = [
-    "bus/cbus",
-    "bus/cbus/fuzz",
-    "bus/cbus-core",
+    "bus/framebus",
+    "bus/framebus/fuzz",
+    "bus/framebus-core",
 
     "core/creamy-binary",
     "core/creamy-binary-derive",
@@ -47,8 +47,8 @@ members = [
 ]
 
 [workspace.dependencies]
-cbus = { path = "bus/cbus" }
-cbus-core = { path = "bus/cbus-core" }
+framebus = { path = "bus/framebus" }
+framebus-core = { path = "bus/framebus-core" }
 
 # Tools (std)
 creamy-libgen = { path = "tools/creamy-libgen" }

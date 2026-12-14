@@ -1,5 +1,5 @@
-use cbus_core::{ProtocolId, SubscriberId};
-pub use cbus_core::{
+use framebus_core::{ProtocolId, SubscriberId};
+pub use framebus_core::{
     UntypedMessage,
     message::{TypedMessage, cast_message},
 };

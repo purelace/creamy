@@ -8,7 +8,7 @@ pub mod sdk {
     pub use creamy_sdk::*;
 }
 
-use cbus_core::buffer::{DynIncBuf, DynOutBuf};
+use framebus_core::buffer::{DynIncBuf, DynOutBuf};
 
 #[global_allocator]
 static ALLOCATOR: rlsf::SmallGlobalTlsf = rlsf::SmallGlobalTlsf::new();

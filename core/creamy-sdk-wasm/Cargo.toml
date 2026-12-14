@@ -12,5 +12,5 @@ crate-type = ["rlib"]
 
 [dependencies]
 creamy-sdk.workspace = true
-cbus-core.workspace = true
+framebus-core.workspace = true
 rlsf = "0.2.3"

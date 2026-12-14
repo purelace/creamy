@@ -349,39 +349,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cbus"
-version = "0.1.0"
-dependencies = [
- "as-guard",
- "cbus-core",
- "criterion",
- "idmint",
- "thiserror 2.0.21",
- "tracing",
-]
-
-[[package]]
-name = "cbus-core"
-version = "0.1.0"
-dependencies = [
- "arbitrary",
- "as-guard",
- "bitflags 2.13.2",
- "downcast-rs",
- "idmint",
- "static_assertions",
-]
-
-[[package]]
-name = "cbus-fuzz"
-version = "0.0.0"
-dependencies = [
- "cbus",
- "cbus-core",
- "libfuzzer-sys",
-]
-
-[[package]]
 name = "cc"
 version = "1.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -848,8 +815,8 @@ dependencies = [
 name = "creamy-engine-core"
 version = "0.1.0"
 dependencies = [
- "cbus",
  "creamy-manifest",
+ "framebus",
  "idmint",
 ]
 
@@ -899,9 +866,9 @@ dependencies = [
 name = "creamy-sdk"
 version = "0.1.0"
 dependencies = [
- "cbus-core",
  "creamy-binary",
  "creamy-libgen-rs",
+ "framebus-core",
  "thiserror 2.0.21",
 ]
 
@@ -909,8 +876,8 @@ dependencies = [
 name = "creamy-sdk-wasm"
 version = "0.1.0"
 dependencies = [
- "cbus-core",
  "creamy-sdk",
+ "framebus-core",
  "rlsf",
 ]
 
@@ -1300,6 +1267,39 @@ name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
+
+[[package]]
+name = "framebus"
+version = "0.1.0"
+dependencies = [
+ "as-guard",
+ "criterion",
+ "framebus-core",
+ "idmint",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "framebus-core"
+version = "0.1.0"
+dependencies = [
+ "arbitrary",
+ "as-guard",
+ "bitflags 2.13.2",
+ "downcast-rs",
+ "idmint",
+ "static_assertions",
+]
+
+[[package]]
+name = "framebus-fuzz"
+version = "0.0.0"
+dependencies = [
+ "framebus",
+ "framebus-core",
+ "libfuzzer-sys",
+]
 
 [[package]]
 name = "fs-err"

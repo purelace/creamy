@@ -4,11 +4,11 @@ on:
   push:
     branches: [main]
     paths:
-      - "bus/cbus/**"
+      - "bus/framebus/**"
   pull_request:
     branches: [main]
     paths:
-      - "bus/cbus/**"
+      - "bus/framebus/**"
 
 env:
   CARGO_TERM_COLOR: always
@@ -33,10 +33,10 @@ jobs:
           cache-on-failure: true
 
       - name: Run Miri (avx2)
-        run: RUSTFLAGS="-C target-feature=+avx2" cargo +nightly miri test -p cbus
+        run: RUSTFLAGS="-C target-feature=+avx2" cargo +nightly miri test -p framebus
 
       - name: Run Miri (sse4.1)
-        run: RUSTFLAGS="-C target-feature=+sse4.1" cargo +nightly miri test -p cbus
+        run: RUSTFLAGS="-C target-feature=+sse4.1" cargo +nightly miri test -p framebus
 
       - name: Run Miri (generic)
-        run: cargo +nightly miri test -p cbus
+        run: cargo +nightly miri test -p framebus

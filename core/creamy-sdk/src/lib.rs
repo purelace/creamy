@@ -19,9 +19,9 @@ pub mod binary {
     pub use creamy_binary::*;
 }
 
-pub use cbus_core::{ProtocolId, SubscriberId};
+pub use framebus_core::{ProtocolId, SubscriberId};
 pub mod defines {
-    pub use cbus_core::defines::*;
+    pub use framebus_core::defines::*;
 }
 
 pub mod system {

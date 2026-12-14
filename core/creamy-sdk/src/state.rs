@@ -1,7 +1,7 @@
 use alloc::boxed::Box;
 use core::ops::{Deref, DerefMut};
 
-use cbus_core::{
+use framebus_core::{
     Subscriber,
     buffer::{DynIncBuf, DynOutBuf},
 };

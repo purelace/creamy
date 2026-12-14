@@ -1,8 +1,8 @@
 use alloc::vec::Vec;
 use core::marker::PhantomData;
 
-use cbus_core::message::cast_message_ref;
 use creamy_binary::ReadError;
+use framebus_core::message::cast_message_ref;
 
 use super::{
     ChunkType, StreamMessage,

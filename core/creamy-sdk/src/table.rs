@@ -1,4 +1,4 @@
-use cbus_core::{ProtocolId, SubscriberId};
+use framebus_core::{ProtocolId, SubscriberId};
 
 #[derive(Clone, Copy)]
 struct Slice {
@@ -140,7 +140,7 @@ mod tests {
     use alloc::{vec, vec::Vec};
     use core::num::NonZeroU8;
 
-    use cbus_core::{ProtocolId, SubscriberId};
+    use framebus_core::{ProtocolId, SubscriberId};
 
     use super::Table;
 

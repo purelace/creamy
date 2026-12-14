@@ -2,13 +2,13 @@
 #version "1.0.0"
 #access  "Public"
 
-// Reference: cbus-core
+// Reference: framebus-core
 //[Builtin]
 //struct SubscriberId {
 //    value: u8,
 //}
 
-// Reference: cbus-core
+// Reference: framebus-core
 //[Builtin]
 //struct ProtocolId {
 //    value: u8,

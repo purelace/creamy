@@ -1,6 +1,6 @@
 use alloc::{boxed::Box, vec::Vec};
 
-use cbus_core::{UntypedMessage, buffer::DynOutBuf};
+use framebus_core::{UntypedMessage, buffer::DynOutBuf};
 
 use crate::Sender;
 

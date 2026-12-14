@@ -1,7 +1,7 @@
 use core::marker::PhantomData;
 
-use cbus_core::{SubscriberId, buffer::DynOutBuf};
 use creamy_binary::{ErrorType, Write, WriteError};
+use framebus_core::{SubscriberId, buffer::DynOutBuf};
 
 use super::{
     ChunkType, MAX_STREAM_PAYLOAD, StreamId, StreamMessage,

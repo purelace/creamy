@@ -8,8 +8,8 @@ use alloc::vec::Vec;
 use core::fmt::Display;
 
 pub use array::Array;
-use cbus_core::ProtocolId;
 use creamy_binary::{BinaryReader, BinaryWriter};
+use framebus_core::ProtocolId;
 pub use pool::StreamPool;
 pub use reader::ReaderError;
 pub use writer::StreamWriter;

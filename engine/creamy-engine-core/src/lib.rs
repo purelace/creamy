@@ -8,7 +8,7 @@ pub mod scanner;
 pub use module::*;
 
 pub mod bus {
-    pub use cbus::*;
+    pub use framebus::*;
 }
 
 pub mod manifest {

@@ -1,4 +1,4 @@
-use cbus_core::{
+use framebus_core::{
     SubscriberId,
     buffer::DynOutBuf,
     message::{TypedMessage, cast_message},

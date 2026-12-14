@@ -12,7 +12,7 @@ crate-type = ["rlib"]
 
 [dependencies]
 creamy-binary = { path = "../creamy-binary" }
-cbus-core.workspace = true
+framebus-core.workspace = true
 thiserror.workspace = true
 
 [build-dependencies]

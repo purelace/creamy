@@ -1,4 +1,4 @@
-use cbus_core::{ProtocolId, SubscriberId, impl_typed_message};
+use framebus_core::{ProtocolId, SubscriberId, impl_typed_message};
 
 use super::{ChunkType, StreamId};
 

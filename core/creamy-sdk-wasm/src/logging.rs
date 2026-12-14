@@ -1,11 +1,11 @@
 use alloc::string::ToString;
 use core::fmt::Arguments;
 
-use cbus_core::SubscriberId;
 use creamy_sdk::{
     stream::{Array, StreamId},
     system::{Log, LogType},
 };
+use framebus_core::SubscriberId;
 
 use crate::get_outgoing;
 
