@@ -4,15 +4,6 @@ framebus::define_bus! {
     max_subscribers: 32,
 }
 
-struct Driver;
-impl framebus::BusDriver for Driver {
-    fn on_subscribe(&mut self, _: framebus::core::SubscriberId) -> impl framebus::DataIterator {
-        core::iter::empty()
-    }
-
-    fn on_unsubscribe(&mut self, _: framebus::core::SubscriberId) {}
-}
-
 struct Sub;
 impl framebus::core::Subscriber for Sub {
     fn notify(&mut self) {}

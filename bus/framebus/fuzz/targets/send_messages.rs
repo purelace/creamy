@@ -2,23 +2,9 @@
 
 use std::sync::{Mutex, OnceLock};
 
-use framebus::{BusDriver, DataIterator, SubscriberLookupData, define_bus};
+use framebus::{SubscriberLookupData, define_bus};
 use framebus_core::{Subscriber, SubscriberId, UntypedMessage};
 use libfuzzer_sys::fuzz_target;
-
-#[derive(Debug)]
-struct Driver;
-impl BusDriver for Driver {
-    fn on_subscribe(&mut self, id: SubscriberId) -> impl DataIterator {
-        core::iter::once(SubscriberLookupData {
-            consumer_protocol_id: 0,
-            provider_protocol_id: 0,
-            provider_id: id,
-        })
-    }
-
-    fn on_unsubscribe(&mut self, _: SubscriberId) {}
-}
 
 define_bus! {
     max_messages: 2048,
@@ -27,7 +13,7 @@ define_bus! {
 }
 
 struct Wrapper {
-    bus: MessageBus<Driver>,
+    bus: MessageBus,
     out: OutBuf,
 }
 
@@ -59,29 +45,43 @@ impl Subscriber for Reader {
 }
 
 fn init() -> Mutex<Wrapper> {
-    let mut bus = MessageBus::new(Driver);
+    let mut bus = MessageBus::default();
     let inc = IncBuf::default();
     let out = OutBuf::default();
-    let result = bus.add_subscriber_with(
-        inc.clone(),
-        out.clone(),
-        Box::new(Fuzzer {
-            inc,
-            _out: out.clone(),
-        }) as Box<dyn Subscriber>,
-    );
-    assert!(result.is_ok_and(|id| id.as_u8() == 1));
+    let fuzzer_id = bus
+        .add_subscriber_with(
+            inc.clone(),
+            out.clone(),
+            Box::new(Fuzzer {
+                inc,
+                _out: out.clone(),
+            }) as Box<dyn Subscriber>,
+        )
+        .unwrap();
 
-    let result =
-        bus.add_subscriber(|inc, out| Box::new(Reader { inc, _out: out }) as Box<dyn Subscriber>);
-    assert!(result.is_ok_and(|id| id.as_u8() == 2));
+    assert_eq!(fuzzer_id.as_u8(), 1);
 
-    let result =
-        bus.add_subscriber(|inc, out| Box::new(Reader { inc, _out: out }) as Box<dyn Subscriber>);
-    assert!(result.is_ok_and(|id| id.as_u8() == 3));
+    let reader_id1 = bus
+        .add_subscriber(|inc, out| Box::new(Reader { inc, _out: out }) as Box<dyn Subscriber>)
+        .unwrap();
+    assert_eq!(reader_id1.as_u8(), 2);
+
+    let reader_id2 = bus
+        .add_subscriber(|inc, out| Box::new(Reader { inc, _out: out }) as Box<dyn Subscriber>)
+        .unwrap();
+    assert_eq!(reader_id2.as_u8(), 2);
 
     let result = bus.remove_subscriber(SubscriberId::new_u8(2).unwrap());
     assert!(result.is_ok());
+
+    bus.set_permissions(
+        reader_id2,
+        core::iter::once(SubscriberLookupData {
+            consumer_protocol_id: 1,
+            provider_protocol_id: 1,
+            provider_id: fuzzer_id,
+        }),
+    );
 
     Mutex::new(Wrapper { bus, out })
 }

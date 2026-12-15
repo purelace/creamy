@@ -2,8 +2,8 @@
 #![allow(clippy::many_single_char_names)]
 
 use framebus::{
-    BusDriver, DataIterator, SubscriberLookupData,
-    core::{Subscriber, SubscriberId, UntypedMessage, subscribers},
+    SubscriberLookupData,
+    core::{Subscriber, UntypedMessage, subscribers},
     define_bus,
 };
 
@@ -13,33 +13,7 @@ define_bus! {
     max_subscribers: 255,
 }
 
-#[derive(Debug)]
-struct Driver;
-impl BusDriver for Driver {
-    fn on_subscribe(&mut self, id: SubscriberId) -> impl DataIterator {
-        match id.as_u8() {
-            1 => std::iter::once(SubscriberLookupData {
-                consumer_protocol_id: 0,
-                provider_protocol_id: 0,
-                provider_id: id,
-            }),
-            2 => std::iter::once(SubscriberLookupData {
-                consumer_protocol_id: 10,
-                provider_protocol_id: 1,
-                provider_id:
-                //: SAFETY 1 != 0
-                unsafe {
-                    SubscriberId::new_unchecked(1)
-                },
-            }),
-            _ => unreachable!(),
-        }
-    }
-
-    fn on_unsubscribe(&mut self, _: SubscriberId) {}
-}
-
-type Bus<S> = MessageBus<Driver, S>;
+type Bus<S> = MessageBus<S>;
 
 #[derive(Debug)]
 struct TestListener<const A: usize> {
@@ -106,7 +80,7 @@ impl<const A: usize> Subscriber for TestSender<A> {
     fn notify(&mut self) {
         let iter = (0..A).map(|i| UntypedMessage {
             dst: 2,
-            protocol: 1,
+            protocol: 10,
             src: 0,
             kind: 1,
             payload: {
@@ -156,9 +130,17 @@ subscribers! {
 
 #[test]
 pub fn send_1_message() -> Result<(), Box<dyn std::error::Error>> {
-    let mut bus = Bus::<TSubs1>::new(Driver);
-    bus.add_subscriber(TestSender::new)?;
-    bus.add_subscriber(TestListener::new)?;
+    let mut bus = Bus::<TSubs1>::new();
+    let sender_id = bus.add_subscriber(TestSender::new)?;
+    let listener_id = bus.add_subscriber(TestListener::new)?;
+    bus.set_permissions(
+        listener_id,
+        core::iter::once(SubscriberLookupData {
+            consumer_protocol_id: 10,
+            provider_protocol_id: 10,
+            provider_id: sender_id,
+        }),
+    );
     bus.tick();
     bus.tick();
 
@@ -167,9 +149,17 @@ pub fn send_1_message() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 pub fn send_13_messages() -> Result<(), Box<dyn std::error::Error>> {
-    let mut bus = Bus::<TSubs13>::new(Driver);
-    bus.add_subscriber(TestSender::new)?;
-    bus.add_subscriber(TestListener::new)?;
+    let mut bus = Bus::<TSubs13>::new();
+    let sender_id = bus.add_subscriber(TestSender::new)?;
+    let listener_id = bus.add_subscriber(TestListener::new)?;
+    bus.set_permissions(
+        listener_id,
+        core::iter::once(SubscriberLookupData {
+            consumer_protocol_id: 10,
+            provider_protocol_id: 10,
+            provider_id: sender_id,
+        }),
+    );
     bus.tick();
     bus.tick();
 
@@ -178,9 +168,17 @@ pub fn send_13_messages() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 pub fn send_100_messages() -> Result<(), Box<dyn std::error::Error>> {
-    let mut bus = Bus::<TSubs100>::new(Driver);
-    bus.add_subscriber(TestSender::new)?;
-    bus.add_subscriber(TestListener::new)?;
+    let mut bus = Bus::<TSubs100>::new();
+    let sender_id = bus.add_subscriber(TestSender::new)?;
+    let listener_id = bus.add_subscriber(TestListener::new)?;
+    bus.set_permissions(
+        listener_id,
+        core::iter::once(SubscriberLookupData {
+            consumer_protocol_id: 10,
+            provider_protocol_id: 10,
+            provider_id: sender_id,
+        }),
+    );
     bus.tick();
     bus.tick();
 
@@ -189,9 +187,17 @@ pub fn send_100_messages() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 pub fn send_1k_messages() -> Result<(), Box<dyn std::error::Error>> {
-    let mut bus = Bus::<TSubs1000>::new(Driver);
-    bus.add_subscriber(TestSender::new)?;
-    bus.add_subscriber(TestListener::new)?;
+    let mut bus = Bus::<TSubs1000>::new();
+    let sender_id = bus.add_subscriber(TestSender::new)?;
+    let listener_id = bus.add_subscriber(TestListener::new)?;
+    bus.set_permissions(
+        listener_id,
+        core::iter::once(SubscriberLookupData {
+            consumer_protocol_id: 10,
+            provider_protocol_id: 10,
+            provider_id: sender_id,
+        }),
+    );
     bus.tick();
     bus.tick();
 
@@ -200,9 +206,17 @@ pub fn send_1k_messages() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 pub fn send_10k_messages() -> Result<(), Box<dyn std::error::Error>> {
-    let mut bus = Bus::<TSubs10000>::new(Driver);
-    bus.add_subscriber(TestSender::new)?;
-    bus.add_subscriber(TestListener::new)?;
+    let mut bus = Bus::<TSubs10000>::new();
+    let sender_id = bus.add_subscriber(TestSender::new)?;
+    let listener_id = bus.add_subscriber(TestListener::new)?;
+    bus.set_permissions(
+        listener_id,
+        core::iter::once(SubscriberLookupData {
+            consumer_protocol_id: 10,
+            provider_protocol_id: 10,
+            provider_id: sender_id,
+        }),
+    );
     bus.tick();
     bus.tick();
 

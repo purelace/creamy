@@ -10,7 +10,7 @@ use framebus_core::{
 use idmint::IdMint;
 
 use crate::{
-    BusDriver, BusError,
+    BusError, SubscriberLookupData,
     core::Subscriber,
     cpu::MemoryPools,
     driver::Driver,
@@ -87,38 +87,45 @@ const fn is_valid_message_parameter<const MM: usize>() -> bool {
 }
 
 #[derive(Debug)]
-pub struct MessageBus<D, const MM: usize, const MG: usize, const MS: usize, S = Box<dyn Subscriber>>
+pub struct MessageBus<const MM: usize, const MG: usize, const MS: usize, S = Box<dyn Subscriber>>
 where
-    D: BusDriver,
     S: Subscriber,
 {
     pool: MessagePool<MM, MS>,
     subscribers: Box<[SubscriberData<S, MM>; MS]>,
     mint: IdMint<SubscriberId>,
-    driver: Driver<D, S, MM, MG, MS>,
+    driver: Driver<S, MM, MG, MS>,
 }
 
-impl<D, const MM: usize, const MG: usize, const MS: usize, S> MessageBus<D, MM, MG, MS, S>
+impl<const MM: usize, const MG: usize, const MS: usize, S> Default for MessageBus<MM, MG, MS, S>
 where
-    D: BusDriver,
+    S: Subscriber,
+{
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<const MM: usize, const MG: usize, const MS: usize, S> MessageBus<MM, MG, MS, S>
+where
     S: Subscriber,
 {
     /// Creates a new message bus with the specified configuration and driver.
-    pub fn new(driver: D) -> Self {
+    #[must_use]
+    pub fn new() -> Self {
         const {
             assert!(is_valid_u8::<MG>());
             assert!(is_valid_subscriber_parameter::<MS>());
             assert!(is_valid_message_parameter::<MM>());
         };
 
-        let driver = Driver::new(driver);
         let array = core::array::from_fn(|_| unsafe { SubscriberData::null() });
 
         Self {
             pool: MessagePool::new(),
             subscribers: Box::new(array),
             mint: IdMint::default(), // SubscriberId cannot be zero
-            driver,
+            driver: Driver::new(),
         }
     }
 
@@ -151,7 +158,7 @@ where
     /// ```
     /// # include!("../docs/doc.rs");
     /// fn main() {
-    ///     let mut bus = MessageBus::<Driver, Sub>::new(Driver);
+    ///     let mut bus = MessageBus::<Sub>::new();
     ///
     ///     let allocated_id = bus.alloc_id().unwrap();
     ///     let id0 = bus.add_subscriber(Sub::new).unwrap();
@@ -172,7 +179,7 @@ where
     /// ```
     /// # include!("../docs/doc.rs");
     /// fn main() {
-    ///     let mut bus = MessageBus::<Driver, Sub>::new(Driver);
+    ///     let mut bus = MessageBus::<Sub>::new();
     ///
     ///     let allocated_id = bus.alloc_id().unwrap();
     ///
@@ -205,7 +212,7 @@ where
         data.outgoing = out;
         data.sub = Some(sub);
 
-        self.driver.on_subscribe(id);
+        //self.driver.on_subscribe(id);
     }
 
     /// Adds a new subscriber with an allocated id and specified buffers.
@@ -214,7 +221,7 @@ where
     /// ```
     /// # include!("../docs/doc.rs");
     /// fn main() {
-    ///     let mut bus = MessageBus::<Driver, Sub>::new(Driver);
+    ///     let mut bus = MessageBus::<Sub>::new();
     ///     let allocated_id = bus.alloc_id().unwrap();
     ///
     ///     let inc = IncBuf::new();
@@ -247,7 +254,7 @@ where
     /// ```
     /// # include!("../docs/doc.rs");
     /// fn main() {
-    ///     let mut bus = MessageBus::<Driver, Sub>::new(Driver);
+    ///     let mut bus = MessageBus::<Sub>::new();
     ///     let allocated_id = bus.alloc_id().unwrap();
     ///
     ///     let id = bus.insert_subscriber(allocated_id, Sub::new);
@@ -317,12 +324,13 @@ where
             return Err(BusError::SubscriberNotRegistered);
         };
 
-        self.driver.on_unsubscribe(id);
+        self.driver.unset_permissions(id);
         self.mint.recycle(id);
 
         Ok(sub)
     }
 
+    #[must_use]
     pub fn get_subscriber(&self, id: SubscriberId) -> Option<&S> {
         self.subscribers
             .get(id.as_usize())
@@ -335,8 +343,15 @@ where
             .and_then(|data| data.sub.as_mut())
     }
 
-    pub fn update_lookup_table(&mut self, id: SubscriberId) {
-        self.driver.on_subscribe(id);
+    pub fn set_permissions<I>(&mut self, id: SubscriberId, iter: I)
+    where
+        I: IntoIterator<Item = SubscriberLookupData>,
+    {
+        self.driver.set_permissions(id, iter);
+    }
+
+    pub fn unset_permissions(&mut self, id: SubscriberId) {
+        self.driver.unset_permissions(id);
     }
 
     const ONE: SubscriberId = SubscriberId::new_u8(1).unwrap();
@@ -389,9 +404,8 @@ where
 }
 
 #[cfg_attr(coverage_nightly, coverage(off))]
-impl<D, const MM: usize, const MG: usize, const MS: usize, S> MessageBus<D, MM, MG, MS, S>
+impl<const MM: usize, const MG: usize, const MS: usize, S> MessageBus<MM, MG, MS, S>
 where
-    D: BusDriver,
     S: Subscriber,
 {
     pub fn subscriber_list(&self) -> impl Iterator<Item = &S> {
@@ -399,15 +413,8 @@ where
         self.subscribers[1..=last].iter().flat_map(|d| &d.sub)
     }
 
+    #[must_use]
     pub fn subscribers(&self) -> u8 {
         self.mint.used() - 1
-    }
-
-    pub const fn get_driver_mut(&mut self) -> &mut D {
-        self.driver.get_inner_mut()
-    }
-
-    pub const fn get_driver(&self) -> &D {
-        self.driver.get_inner()
     }
 }

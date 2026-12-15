@@ -25,7 +25,6 @@ pub mod core {
 }
 
 pub use bus::{AllocatedId, MessageBus};
-pub use driver::{BusDriver, DataIterator};
 pub use error::BusError;
 pub use lookup::SubscriberLookupData;
 
@@ -42,8 +41,8 @@ macro_rules! define_bus {
         pub const MAX_SUBSCRIBERS: usize = $ms;
         pub type IncBuf = $crate::core::buffer::IncBuf<$mm>;
         pub type OutBuf = $crate::core::buffer::OutBuf<$mm>;
-        pub type MessageBus<D, S = alloc::boxed::Box<dyn $crate::core::Subscriber>> =
-            $crate::MessageBus<D, $mm, $mg, $ms, S>;
+        pub type MessageBus<S = alloc::boxed::Box<dyn $crate::core::Subscriber>> =
+            $crate::MessageBus<$mm, $mg, $ms, S>;
     };
 }
 

@@ -1,10 +1,8 @@
 #![allow(clippy::missing_errors_doc)]
 #![allow(clippy::missing_panics_doc)]
 
-use framebus::{MessageBus, core::Subscriber};
+use framebus::{MessageBus, SubscriberLookupData, core::Subscriber};
 use framebus_core::buffer::{IncBuf, OutBuf};
-
-use self::driver::CreamyDriver;
 
 pub trait SenderFn<const M: usize>: FnMut(&[u8], &mut OutBuf<M>) + Send + Sync + 'static {}
 impl<T, const M: usize> SenderFn<M> for T where
@@ -95,100 +93,28 @@ impl<const M: usize> Subscriber for SimpleSubscriber<M> {
 }
 
 pub type BenchBus<F, const MM: usize, const MG: usize, const MS: usize> =
-    MessageBus<CreamyDriver, MM, MG, MS, Subscribers<F, MM>>;
+    MessageBus<MM, MG, MS, Subscribers<F, MM>>;
 
 pub fn init_bus_custom<F: SenderFn<MM>, const MM: usize, const MG: usize, const MS: usize>(
     indices: Vec<u8>,
     function: F,
     subs: usize,
 ) -> Result<BenchBus<F, MM, MG, MS>, Box<dyn std::error::Error>> {
-    let mut bus = BenchBus::new(CreamyDriver::new::<MS>());
+    let mut bus = BenchBus::new();
     let sender_id =
         bus.add_subscriber(move |inc, out| BenchmarkSender::new(out, inc, indices, function))?;
 
-    let driver = bus.get_driver_mut();
-    driver.declare_protocols("benchmark", sender_id);
-    driver.sync_protocol_table(sender_id.as_u8(), vec!["benchmark".to_string()]);
-
-    bus.update_lookup_table(sender_id);
-
     for _ in 0..subs {
         let listener_id = bus.add_subscriber(SimpleSubscriber::new)?;
-        bus.get_driver_mut()
-            .sync_protocol_table(listener_id.as_u8(), vec!["benchmark".to_string()]);
-        bus.update_lookup_table(listener_id);
+        bus.set_permissions(
+            listener_id,
+            core::iter::once(SubscriberLookupData {
+                consumer_protocol_id: 1,
+                provider_protocol_id: 1,
+                provider_id: sender_id,
+            }),
+        );
     }
 
     Ok(bus)
-}
-
-pub mod driver {
-    use std::collections::HashMap;
-
-    use framebus::{BusDriver, DataIterator, SubscriberLookupData, core::SubscriberId};
-    use idmint::{IdMint, impls::U8Mint};
-
-    #[derive(Default, Clone)]
-    struct SubscriberMetadata {
-        to_sync: Vec<String>,
-        protocols: Vec<u8>,
-    }
-
-    pub struct CreamyDriver {
-        provider: IdMint<u8>,
-        protocols: HashMap<String, (SubscriberId, u8)>,
-        subscribers: Vec<SubscriberMetadata>,
-    }
-
-    impl CreamyDriver {
-        #[must_use]
-        pub fn new<const MS: usize>() -> Self {
-            let subscribers =
-                core::iter::repeat_n(SubscriberMetadata::default(), MS).collect::<Vec<_>>();
-
-            Self {
-                protocols: HashMap::new(),
-                provider: IdMint::new(U8Mint::new(1)),
-                subscribers,
-            }
-        }
-
-        pub fn declare_protocols(&mut self, name: impl Into<String>, provider: SubscriberId) {
-            let id = self.provider.issue().unwrap();
-            assert!(self.protocols.insert(name.into(), (provider, id)).is_none());
-        }
-
-        pub fn sync_protocol_table(&mut self, id: u8, protocols: Vec<String>) {
-            let metadata = &mut self.subscribers[id as usize];
-            metadata.to_sync.extend(protocols);
-        }
-    }
-
-    impl BusDriver for CreamyDriver {
-        fn on_subscribe(&mut self, id: SubscriberId) -> impl DataIterator {
-            let metadata = &mut self.subscribers[id.as_usize()];
-
-            metadata
-                .to_sync
-                .drain(..)
-                .enumerate()
-                .map(|(consumer_protocol_id, name)| {
-                    let consumer_protocol_id = consumer_protocol_id as u8 + 1;
-                    let (provider_id, provider_protocol_id) = *self.protocols.get(&name).unwrap();
-
-                    metadata.protocols.push(provider_protocol_id);
-
-                    SubscriberLookupData {
-                        consumer_protocol_id,
-                        provider_protocol_id,
-                        provider_id,
-                    }
-                })
-        }
-
-        fn on_unsubscribe(&mut self, id: SubscriberId) {
-            let metadata = &mut self.subscribers[id.as_usize()];
-            metadata.to_sync.clear();
-        }
-    }
 }

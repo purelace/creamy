@@ -1,21 +1,5 @@
-use std::num::NonZeroU8;
-
-use framebus::{BusDriver, DataIterator, SubscriberLookupData, define_bus};
-use framebus_core::{Subscriber, SubscriberId, UntypedMessage};
-
-#[derive(Debug)]
-struct Driver;
-impl BusDriver for Driver {
-    fn on_subscribe(&mut self, _: SubscriberId) -> impl DataIterator {
-        core::iter::once(SubscriberLookupData {
-            consumer_protocol_id: 10,
-            provider_protocol_id: 1,
-            provider_id: SubscriberId::new(NonZeroU8::new(1).unwrap()),
-        })
-    }
-
-    fn on_unsubscribe(&mut self, _: SubscriberId) {}
-}
+use framebus::{SubscriberLookupData, define_bus};
+use framebus_core::{Subscriber, UntypedMessage};
 
 define_bus! {
     max_messages: 2048,
@@ -46,24 +30,33 @@ impl Subscriber for Reader {
     }
 }
 
-type Bus = MessageBus<Driver>;
-
-fn init() -> (Bus, OutBuf) {
-    let mut bus = MessageBus::new(Driver);
+fn init() -> (MessageBus, OutBuf) {
+    let mut bus = MessageBus::new();
     let inc = IncBuf::default();
     let out = OutBuf::default();
-    bus.add_subscriber_with(
-        inc.clone(),
-        out.clone(),
-        Box::new(Fuzzer {
-            inc,
-            out: out.clone(),
-        }) as Box<dyn Subscriber>,
-    )
-    .unwrap();
-
-    bus.add_subscriber(|inc, out| Box::new(Reader { inc, _out: out }) as Box<dyn Subscriber>)
+    let fuzzer_id = bus
+        .add_subscriber_with(
+            inc.clone(),
+            out.clone(),
+            Box::new(Fuzzer {
+                inc,
+                out: out.clone(),
+            }) as Box<dyn Subscriber>,
+        )
         .unwrap();
+
+    let reader_id = bus
+        .add_subscriber(|inc, out| Box::new(Reader { inc, _out: out }) as Box<dyn Subscriber>)
+        .unwrap();
+
+    bus.set_permissions(
+        reader_id,
+        core::iter::once(SubscriberLookupData {
+            consumer_protocol_id: 10,
+            provider_protocol_id: 1,
+            provider_id: fuzzer_id,
+        }),
+    );
 
     (bus, out)
 }
@@ -126,7 +119,7 @@ impl Subscriber for Sender {
 
 #[test]
 fn self_send() {
-    let mut bus = Bus::new(Driver);
+    let mut bus = MessageBus::<Box<dyn Subscriber>>::new();
     let inc = IncBuf::default();
     let mut out = OutBuf::default();
     bus.add_subscriber_with(

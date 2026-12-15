@@ -1,53 +1,43 @@
 use core::marker::PhantomData;
 
 use crate::{
+    SubscriberLookupData,
     core::{Subscriber, SubscriberId},
     cpu::{MemoryPools, MessagePipeline, PipelineData},
-    lookup::{LookupTable, SubscriberLookupData},
+    lookup::LookupTable,
     sys::SubscriberRange,
 };
 
-pub trait DataIterator: Iterator<Item = SubscriberLookupData> {}
-impl<I: Iterator<Item = SubscriberLookupData>> DataIterator for I {}
-
-pub trait BusDriver {
-    fn on_subscribe(&mut self, id: SubscriberId) -> impl DataIterator;
-    fn on_unsubscribe(&mut self, id: SubscriberId);
-}
-
 #[derive(Debug)]
-pub struct Driver<D, S, const MM: usize, const MG: usize, const MS: usize>
+pub struct Driver<S, const MM: usize, const MG: usize, const MS: usize>
 where
-    D: BusDriver,
     S: Subscriber,
 {
     lookup_table: LookupTable<MG, MS>,
     pipeline: MessagePipeline<S, MM, MG, MS>,
-    inner: D,
     _phantom: PhantomData<S>,
 }
 
-impl<D, S, const MM: usize, const MG: usize, const MS: usize> Driver<D, S, MM, MG, MS>
+impl<S, const MM: usize, const MG: usize, const MS: usize> Driver<S, MM, MG, MS>
 where
-    D: BusDriver,
     S: Subscriber,
 {
-    pub fn new(driver: D) -> Self {
+    pub fn new() -> Self {
         Self {
             lookup_table: LookupTable::new(),
             pipeline: MessagePipeline::new(),
-            inner: driver,
             _phantom: PhantomData,
         }
     }
 
-    pub fn on_subscribe(&mut self, id: SubscriberId) {
-        let iter = self.inner.on_subscribe(id);
+    pub fn set_permissions<I>(&mut self, id: SubscriberId, iter: I)
+    where
+        I: IntoIterator<Item = SubscriberLookupData>,
+    {
         self.lookup_table.add(id, iter);
     }
 
-    pub fn on_unsubscribe(&mut self, id: SubscriberId) {
-        self.inner.on_unsubscribe(id);
+    pub fn unset_permissions(&mut self, id: SubscriberId) {
         self.lookup_table.zeroize(id);
     }
 
@@ -59,20 +49,5 @@ where
         };
 
         self.pipeline.dispatch_messages(&mut data);
-    }
-}
-
-#[cfg_attr(coverage_nightly, coverage(off))]
-impl<D, S, const MM: usize, const MG: usize, const MS: usize> Driver<D, S, MM, MG, MS>
-where
-    D: BusDriver,
-    S: Subscriber,
-{
-    pub const fn get_inner(&self) -> &D {
-        &self.inner
-    }
-
-    pub const fn get_inner_mut(&mut self) -> &mut D {
-        &mut self.inner
     }
 }

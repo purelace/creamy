@@ -18,7 +18,6 @@ use rustc_hash::FxHashMap;
 
 use crate::{
     GlobalProtocolId,
-    driver::EngineBusDriver,
     error::{Error, PluginError},
     plugin::{PluginData, PluginType},
     registry::{Owner, ProtocolRegistry},
@@ -98,7 +97,7 @@ pub struct PluginEngine<
     const MS: usize,
 > {
     runtime: R,
-    bus: MessageBus<EngineBusDriver<MS>, MM, MG, MS, PluginData<R, H, MM, MS>>,
+    bus: MessageBus<MM, MG, MS, PluginData<R, H, MM, MS>>,
     registry: ProtocolRegistry,
     errors: Vec<PluginError>,
     data: Box<[PluginProtocolList; MS]>,
@@ -110,7 +109,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
     PluginEngine<R, P, MM, MG, MS>
 {
     pub fn new(runtime: R) -> Self {
-        let bus = MessageBus::new(EngineBusDriver::new());
+        let bus = MessageBus::default();
 
         let mut instance = Self {
             bus,
@@ -144,13 +143,13 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             )
             .unwrap_or_else(|_| unreachable!("Maximum subscribers cannot be zero."));
 
-        self.bus.get_driver_mut().provide_api(
+        self.bus.set_permissions(
             SYSTEM_PLUGIN,
-            SubscriberLookupData {
+            core::iter::once(SubscriberLookupData {
                 consumer_protocol_id: SYSTEM_PROTOCOL.as_u8(),
                 provider_protocol_id: SYSTEM_PROTOCOL.as_u8(),
                 provider_id: SYSTEM_PLUGIN,
-            },
+            }),
         );
     }
 
@@ -185,13 +184,13 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
     }
 
     fn provide_system_protocol(&mut self, id: SubscriberId) {
-        self.bus.get_driver_mut().provide_api(
+        self.bus.set_permissions(
             id,
-            SubscriberLookupData {
+            core::iter::once(SubscriberLookupData {
                 consumer_protocol_id: SYSTEM_PROTOCOL.as_u8(),
                 provider_protocol_id: SYSTEM_PROTOCOL.as_u8(),
                 provider_id: SYSTEM_PLUGIN,
-            },
+            }),
         );
     }
 
@@ -283,8 +282,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
                         .send_consumer_appeared(owner, consumer);
                 }
                 Command::ProvideApi { plugin, request } => {
-                    self.bus.get_driver_mut().provide_api(plugin, request);
-                    self.bus.update_lookup_table(plugin);
+                    self.bus.set_permissions(plugin, core::iter::once(request));
                 }
             }
         }
@@ -301,7 +299,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         self.apply_queue(command);
 
         //self.bus.update_lookup_table(id);
-        self.bus.update_lookup_table(SYSTEM_PLUGIN);
+        //self.bus.update_lookup_table(SYSTEM_PLUGIN);
         self.get_system_mut()
             .send_protocol_declared(SYSTEM_OWNER, id);
     }

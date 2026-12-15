@@ -3,12 +3,12 @@ mod general;
 use std::collections::HashMap;
 
 use framebus::{
-    BusDriver, BusError, DataIterator, SubscriberLookupData,
+    BusError, SubscriberLookupData,
     core::{Subscriber, SubscriberId, UntypedMessage},
     define_bus,
 };
 
-use crate::general::{EmptyDriver, EmptySubscriber};
+use crate::general::EmptySubscriber;
 
 define_bus! {
     max_messages: 1024,
@@ -17,20 +17,20 @@ define_bus! {
 }
 
 #[derive(Debug)]
-struct DnsSubscriber;
-impl Subscriber for DnsSubscriber {
-    fn notify(&mut self) {}
-}
-
-#[derive(Debug)]
-struct Dns {
+struct DnsSubscriber {
+    _inc: IncBuf,
+    out: OutBuf,
     table: HashMap<u8, &'static str>,
-    _incoming: IncBuf,
-    outgoing: OutBuf,
 }
 
-impl Dns {
-    pub fn new(incoming: IncBuf, outgoing: OutBuf) -> Self {
+impl From<DnsSubscriber> for Subscribers {
+    fn from(val: DnsSubscriber) -> Self {
+        Subscribers::Dns(val)
+    }
+}
+
+impl DnsSubscriber {
+    fn new(inc: IncBuf, out: OutBuf) -> Self {
         let mut table = HashMap::new();
         table.insert(2, "protocol_0");
         table.insert(3, "protocol_1");
@@ -42,23 +42,13 @@ impl Dns {
         table.insert(9, "protocol_7");
 
         Self {
+            _inc: inc,
+            out,
             table,
-            _incoming: incoming,
-            outgoing,
         }
     }
-}
 
-impl BusDriver for Dns {
-    fn on_subscribe(&mut self, id: SubscriberId) -> impl DataIterator {
-        if id.as_u8() == 1 {
-            return std::iter::once(SubscriberLookupData {
-                consumer_protocol_id: 1,
-                provider_protocol_id: 1,
-                provider_id: SubscriberId::new_u8(1).unwrap(),
-            });
-        }
-
+    fn send_to(&mut self, id: SubscriberId) {
         let mut message = UntypedMessage {
             dst: id.as_u8(),
             protocol: 1,
@@ -80,16 +70,12 @@ impl BusDriver for Dns {
         message.payload[8] = bytes[8];
         message.payload[9] = bytes[9];
 
-        assert!(self.outgoing.send_many_iter_exact(std::iter::once(message)));
-
-        std::iter::once(SubscriberLookupData {
-            consumer_protocol_id: 1,
-            provider_protocol_id: 1,
-            provider_id: SubscriberId::new_u8(1).unwrap(),
-        })
+        assert!(self.out.send_many_iter_exact(std::iter::once(message)));
     }
+}
 
-    fn on_unsubscribe(&mut self, _: SubscriberId) {}
+impl Subscriber for DnsSubscriber {
+    fn notify(&mut self) {}
 }
 
 #[derive(Debug)]
@@ -142,7 +128,14 @@ impl Subscriber for Subscribers {
 }
 
 impl Subscribers {
-    fn resolver(&self) -> &Resolver {
+    const fn dns_mut(&mut self) -> &mut DnsSubscriber {
+        match self {
+            Subscribers::Dns(s) => s,
+            Subscribers::Resolver(_) => unreachable!(),
+        }
+    }
+
+    const fn resolver(&self) -> &Resolver {
         match self {
             Subscribers::Resolver(res) => res,
             Subscribers::Dns(_) => unreachable!(),
@@ -152,15 +145,24 @@ impl Subscribers {
 
 #[test]
 fn register_and_unregister() -> Result<(), Box<dyn std::error::Error>> {
-    let inc = IncBuf::default();
-    let out = OutBuf::default();
-
-    let mut bus = MessageBus::<Dns, Subscribers>::new(Dns::new(inc.clone(), out.clone()));
-
-    bus.add_subscriber_with(inc, out, Subscribers::Dns(DnsSubscriber))?;
+    let mut bus = MessageBus::<Subscribers>::new();
+    let dns_id = bus.add_subscriber(DnsSubscriber::new)?;
 
     macro_rules! add {
-        ($ident: expr) => {{ bus.add_subscriber(|inc, out| Subscribers::Resolver(Resolver::new(inc, out, $ident)))? }};
+        ($ident: expr) => {{
+            let id = bus.add_subscriber(|inc, out| {
+                Subscribers::Resolver(Resolver::new(inc, out, $ident))
+            })?;
+            bus.set_permissions(
+                id,
+                core::iter::once(SubscriberLookupData {
+                    consumer_protocol_id: 1,
+                    provider_protocol_id: 1,
+                    provider_id: dns_id,
+                }),
+            );
+            id
+        }};
     }
 
     let id0 = add!("protocol_0");
@@ -171,6 +173,16 @@ fn register_and_unregister() -> Result<(), Box<dyn std::error::Error>> {
     let id5 = add!("protocol_5");
     let id6 = add!("protocol_6");
     let id7 = add!("protocol_7");
+
+    let dns = bus.get_subscriber_mut(dns_id).unwrap().dns_mut();
+    dns.send_to(id0);
+    dns.send_to(id1);
+    dns.send_to(id2);
+    dns.send_to(id3);
+    dns.send_to(id4);
+    dns.send_to(id5);
+    dns.send_to(id6);
+    dns.send_to(id7);
 
     bus.full_tick();
 
@@ -190,7 +202,7 @@ fn register_and_unregister() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn bus_exceed_error() -> Result<(), Box<dyn std::error::Error>> {
-    let mut bus = MessageBus::<EmptyDriver, EmptySubscriber<MAX_MESSAGES>>::new(EmptyDriver);
+    let mut bus = MessageBus::<EmptySubscriber<MAX_MESSAGES>>::new();
     assert_eq!(bus.subscribers(), 0);
 
     for _ in 1..MAX_SUBSCRIBERS {
@@ -210,7 +222,7 @@ fn bus_exceed_error() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn subscriber_remove() {
-    let mut bus = MessageBus::<EmptyDriver, EmptySubscriber<MAX_MESSAGES>>::new(EmptyDriver);
+    let mut bus = MessageBus::<EmptySubscriber<MAX_MESSAGES>>::new();
 
     let ids = (1..MAX_SUBSCRIBERS)
         .map(|_| bus.add_subscriber(EmptySubscriber::new).unwrap())
@@ -242,7 +254,7 @@ fn send_remove_request_twice() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn remove_subscriber_with_incorrect_id() {
-    let mut bus = MessageBus::<EmptyDriver, EmptySubscriber<MAX_MESSAGES>>::new(EmptyDriver);
+    let mut bus = MessageBus::<EmptySubscriber<MAX_MESSAGES>>::new();
     let result = bus.remove_subscriber(
         // SAFETY: 31 != 0
         unsafe { SubscriberId::new_unchecked(31) },
