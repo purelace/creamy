@@ -1,6 +1,7 @@
 use framebus::{SubscriberLookupData, define_bus};
 use framebus_core::{
-    ProtocolId, Subscriber, SubscriberId, impl_typed_message, message::cast_message, subscribers,
+    ProtocolId, Subscriber, SubscriberId, UntypedMessage, impl_typed_message,
+    message::cast_message, subscribers,
 };
 
 define_bus! {
@@ -40,13 +41,13 @@ impl Subscriber for Journal {
 
 #[derive(Debug)]
 struct Daemon {
-    _inc: IncBuf,
+    inc: IncBuf,
     out: OutBuf,
 }
 
 impl Daemon {
     fn new(inc: IncBuf, out: OutBuf) -> Self {
-        Self { _inc: inc, out }
+        Self { inc, out }
     }
 }
 
@@ -54,6 +55,7 @@ const ONE: SubscriberId = SubscriberId::new_u8(1).unwrap();
 
 impl Subscriber for Daemon {
     fn notify(&mut self) {
+        assert_eq!(self.inc.count(), 0);
         self.out.send(SecretMessage {
             dst: SubscriberId::new_u8(2).unwrap(),
             protocol: ProtocolId::new_u8(1).unwrap(),
@@ -67,7 +69,7 @@ impl Subscriber for Daemon {
 #[derive(Debug)]
 pub struct Malware {
     inc: IncBuf,
-    _out: OutBuf,
+    out: OutBuf,
     decrypted_passwords: Vec<u64>,
 }
 
@@ -75,9 +77,22 @@ impl Malware {
     fn new(inc: IncBuf, out: OutBuf) -> Self {
         Self {
             inc,
-            _out: out,
+            out,
             decrypted_passwords: vec![],
         }
+    }
+
+    fn spam(&mut self) {
+        self.out.send_many_iter_exact(core::iter::repeat_n(
+            UntypedMessage {
+                dst: 1,
+                protocol: 1,
+                src: 0,
+                kind: 42,
+                payload: [0x7e; 28],
+            },
+            100,
+        ));
     }
 }
 
@@ -105,7 +120,7 @@ subscribers! {
 }
 
 impl Service {
-    fn as_malware(&self) -> &Malware {
+    fn as_malware_mut(&mut self) -> &mut Malware {
         match self {
             Service::Daemon(_) | Service::Journal(_) => unreachable!(),
             Service::Malware(s) => s,
@@ -114,7 +129,7 @@ impl Service {
 }
 
 #[test]
-fn spoof_subscriber() -> Result<(), Box<dyn core::error::Error>> {
+fn spoof_subscriber_and_spam() -> Result<(), Box<dyn core::error::Error>> {
     let mut bus = MessageBus::<Service>::new();
     let daemon_id = bus.add_subscriber(Daemon::new)?;
     let journal_id = bus.add_subscriber(Journal::new)?;
@@ -136,7 +151,13 @@ fn spoof_subscriber() -> Result<(), Box<dyn core::error::Error>> {
 
     bus.tick();
 
-    let malware = bus.get_subscriber(malware_id).unwrap().as_malware();
+    let malware = bus.get_subscriber_mut(malware_id).unwrap().as_malware_mut();
     assert_ne!(&malware.decrypted_passwords, &[0xdead_beef]);
+
+    malware.spam();
+
+    bus.tick();
+    bus.tick();
+
     Ok(())
 }

@@ -23,3 +23,7 @@ criterion.workspace = true
 [[bench]]
 name = "send_messages"
 harness = false
+
+[[test]]
+name = "spoof"
+path = "tests/permissions/spoof.rs"
