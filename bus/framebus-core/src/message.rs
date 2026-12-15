@@ -16,7 +16,7 @@ pub trait TypedMessage: Debug + Copy + Clone {
 macro_rules! impl_typed_message {
     (
         $target: ident {
-            $($name:ident: $type:ty,)* $(,)?
+            $($name:ident: $type:ty),* $(,)?
         }
     ) => {
         #[derive(Debug, Clone, Copy)]
