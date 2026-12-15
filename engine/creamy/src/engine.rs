@@ -14,7 +14,8 @@ use creamy_engine_core::{
     scanner::ApiScanner,
 };
 use creamy_sdk::{ProtocolId, api::Plugin, state::PluginState};
-use rustc_hash::FxHashMap;
+use hashbrown::HashMap;
+use rustc_hash::FxBuildHasher;
 
 use crate::{
     GlobalProtocolId,
@@ -102,7 +103,7 @@ pub struct PluginEngine<
     errors: Vec<PluginError>,
     data: Box<[PluginProtocolList; MS]>,
     pending: Option<ModuleToken>,
-    id_to_id: FxHashMap<String, SubscriberId>,
+    id_to_id: HashMap<String, SubscriberId, FxBuildHasher>,
 }
 
 impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usize>
@@ -118,7 +119,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             errors: Vec::with_capacity(32),
             data: Box::new(core::array::from_fn(|_| PluginProtocolList::default())),
             pending: None,
-            id_to_id: FxHashMap::default(),
+            id_to_id: HashMap::default(),
         };
 
         instance.setup_system_plugin();
