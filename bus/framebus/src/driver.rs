@@ -1,5 +1,3 @@
-use core::marker::PhantomData;
-
 use crate::{
     SubscriberLookupData,
     core::{Subscriber, SubscriberId},
@@ -15,7 +13,6 @@ where
 {
     lookup_table: LookupTable<MG, MS>,
     pipeline: MessagePipeline<S, MM, MG, MS>,
-    _phantom: PhantomData<S>,
 }
 
 impl<S, const MM: usize, const MG: usize, const MS: usize> Driver<S, MM, MG, MS>
@@ -26,7 +23,6 @@ where
         Self {
             lookup_table: LookupTable::new(),
             pipeline: MessagePipeline::new(),
-            _phantom: PhantomData,
         }
     }
 
