@@ -367,10 +367,13 @@ pub struct ProtocolRegistry {
 
 impl Default for ProtocolRegistry {
     fn default() -> Self {
+        //TODO: fix
+        let mut global_id = IdMint::default();
+        global_id.issue();
         Self {
             map: HashMap::with_capacity_and_hasher(MAX_PROTOCOLS, FxBuildHasher),
             name_to_id: HashMap::with_capacity_and_hasher(MAX_PROTOCOLS, FxBuildHasher),
-            global_id: IdMint::default(),
+            global_id,
         }
     }
 }

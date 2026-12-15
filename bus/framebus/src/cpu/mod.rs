@@ -9,7 +9,7 @@ use crate::{
         arch::AvailableStrategy,
         offsets::{MAX_SLICE_SIZE, Offsets},
     },
-    lookup::LookupTable,
+    permissions::PermissionTalbe,
     sys::{MessagePool, SubscriberRange},
 };
 
@@ -246,7 +246,7 @@ where
 }
 
 pub struct PipelineData<'a, S: Subscriber, const MM: usize, const MG: usize, const MS: usize> {
-    pub(crate) lookup_table: &'a LookupTable<MG, MS>,
+    pub(crate) permissions: &'a PermissionTalbe<MG, MS>,
     pub(crate) memory: MemoryPools<'a, S, MM, MS>,
     pub(crate) subscriber_range: SubscriberRange,
 }

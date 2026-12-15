@@ -28,7 +28,7 @@ use crate::{
         PipelineData, arch::generic::ScalarInstructionSet, runner::InstructionRunner,
         set::InstructionSet,
     },
-    lookup::LookupTable,
+    permissions::PermissionTalbe,
     sys::SubscriberRange,
 };
 
@@ -63,7 +63,7 @@ impl Sse41InstructionSet {
     // Вносим коррективы в заголовки
     #[inline(always)]
     fn get_valid_header<const MG: usize, const MS: usize>(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         xmm_msg0: __m128i,
@@ -72,9 +72,6 @@ impl Sse41InstructionSet {
         xmm_msg3: __m128i,
     ) -> __m128i {
         unsafe {
-            let bits = MG.trailing_zeros() as usize;
-            let shifted_id = (src as usize) << bits;
-
             // Берем первые 4 байта [dst][protocol][src][kind]
             let h0 = _mm_extract_epi32(xmm_msg0, 0);
             let h1 = _mm_extract_epi32(xmm_msg1, 0);
@@ -94,12 +91,17 @@ impl Sse41InstructionSet {
 
             macro_rules! translate {
                 ($idx:expr) => {{
-                    let protocol: usize = _mm_extract_epi32(xmm_protocol, $idx).safe_as();
-                    (*lut.as_slice().get_unchecked(shifted_id + protocol)).safe_as()
+                    let sender_protocol: usize =
+                        _mm_extract_epi32(xmm_protocol, $idx).cast_unsigned() as usize;
+                    let sender_index = src as usize * MG + sender_protocol;
+                    let global_protocol =
+                        (*permissions.send().get_unchecked(sender_index)) as usize;
+                    let destination = _mm_extract_epi32(xmm_dst, $idx).cast_unsigned() as usize;
+                    let destination_index = destination * MG + global_protocol;
+                    (*permissions.receive().get_unchecked(destination_index)).safe_as()
                 }};
             }
 
-            // Достаем группы
             let l0 = translate!(0);
             let l1 = translate!(1);
             let l2 = translate!(2);
@@ -134,7 +136,7 @@ impl Sse41InstructionSet {
 
     #[inline(always)]
     fn validate_messages<const MG: usize, const MS: usize>(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         xmm_msg0: __m128i,
@@ -142,8 +144,15 @@ impl Sse41InstructionSet {
         xmm_msg2: __m128i,
         xmm_msg3: __m128i,
     ) -> (__m128i, __m128i, __m128i, __m128i) {
-        let xmm_valid_header =
-            Self::get_valid_header(lut, range, src, xmm_msg0, xmm_msg1, xmm_msg2, xmm_msg3);
+        let xmm_valid_header = Self::get_valid_header(
+            permissions,
+            range,
+            src,
+            xmm_msg0,
+            xmm_msg1,
+            xmm_msg2,
+            xmm_msg3,
+        );
 
         unsafe {
             // H0 уже в начале [H3, H2, H1, H0]
@@ -192,7 +201,7 @@ impl Sse41InstructionSet {
 
     #[inline(always)]
     fn validate_and_write_messages<const MG: usize, const MS: usize>(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         messages: &XmmMessages,
@@ -208,8 +217,15 @@ impl Sse41InstructionSet {
             let mut xmm_msg2 = _mm_load_si128(messages.messages_part1[2]);
             let mut xmm_msg3 = _mm_load_si128(messages.messages_part1[3]);
 
-            (xmm_msg0, xmm_msg1, xmm_msg2, xmm_msg3) =
-                Self::validate_messages(lut, range, src, xmm_msg0, xmm_msg1, xmm_msg2, xmm_msg3);
+            (xmm_msg0, xmm_msg1, xmm_msg2, xmm_msg3) = Self::validate_messages(
+                permissions,
+                range,
+                src,
+                xmm_msg0,
+                xmm_msg1,
+                xmm_msg2,
+                xmm_msg3,
+            );
 
             _mm_store_si128(messages.dst_part1[0], xmm_msg0);
             _mm_store_si128(messages.dst_part1[1], xmm_msg1);
@@ -315,25 +331,25 @@ where
 
     #[inline(always)]
     fn prepare_and_send_exactly(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage; CHUNK_SIZE],
         write: &mut [UntypedMessage; CHUNK_SIZE],
     ) {
         let messages = XmmMessages::new(read, write);
-        Self::validate_and_write_messages(lut, range, src, &messages);
+        Self::validate_and_write_messages(permissions, range, src, &messages);
     }
 
     #[inline(always)]
     fn prepare_and_send_remainder(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage],
         write: &mut [UntypedMessage],
     ) {
-        ScalarInstructionSet::prepare_and_send_to(lut, range, src, read, write);
+        ScalarInstructionSet::prepare_and_send_to(permissions, range, src, read, write);
     }
 }
 
@@ -406,7 +422,7 @@ where
             };
 
             Self::validate_and_write_messages(
-                data.lookup_table,
+                data.permissions,
                 data.subscriber_range,
                 src,
                 &messages,

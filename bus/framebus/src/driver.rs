@@ -2,7 +2,7 @@ use crate::{
     SubscriberLookupData,
     core::{Subscriber, SubscriberId},
     cpu::{MemoryPools, MessagePipeline, PipelineData},
-    lookup::LookupTable,
+    permissions::PermissionTalbe,
     sys::SubscriberRange,
 };
 
@@ -11,7 +11,7 @@ pub struct Driver<S, const MM: usize, const MG: usize, const MS: usize>
 where
     S: Subscriber,
 {
-    lookup_table: LookupTable<MG, MS>,
+    permissions: PermissionTalbe<MG, MS>,
     pipeline: MessagePipeline<S, MM, MG, MS>,
 }
 
@@ -21,25 +21,29 @@ where
 {
     pub fn new() -> Self {
         Self {
-            lookup_table: LookupTable::new(),
+            permissions: PermissionTalbe::new(),
             pipeline: MessagePipeline::new(),
         }
     }
 
-    pub fn set_permissions<I>(&mut self, id: SubscriberId, iter: I)
+    pub fn set_permission(&mut self, permission: SubscriberLookupData) {
+        self.permissions.set_permission(permission);
+    }
+
+    pub fn set_permissions<I>(&mut self, iter: I)
     where
         I: IntoIterator<Item = SubscriberLookupData>,
     {
-        self.lookup_table.add(id, iter);
+        self.permissions.set_permissions(iter);
     }
 
-    pub fn unset_permissions(&mut self, id: SubscriberId) {
-        self.lookup_table.zeroize(id);
+    pub fn reset_permissions(&mut self, id: SubscriberId) {
+        self.permissions.reset_permissions(id);
     }
 
     pub fn process_messages(&mut self, memory: MemoryPools<S, MM, MS>, range: SubscriberRange) {
         let mut data = PipelineData {
-            lookup_table: &self.lookup_table,
+            permissions: &self.permissions,
             memory,
             subscriber_range: range,
         };

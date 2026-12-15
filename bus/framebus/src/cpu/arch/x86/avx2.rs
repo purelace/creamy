@@ -26,7 +26,7 @@ use crate::{
         PipelineData, arch::x86::Sse41InstructionSet, runner::InstructionRunner,
         set::InstructionSet,
     },
-    lookup::LookupTable,
+    permissions::PermissionTalbe,
     sys::SubscriberRange,
 };
 
@@ -59,15 +59,12 @@ impl Avx2InstructionSet {
 
     #[inline(always)]
     fn get_valid_header<const MG: usize, const MS: usize>(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         ymm_messages: [__m256i; CHUNK_SIZE],
     ) -> __m256i {
         unsafe {
-            let bits = MG.trailing_zeros() as usize;
-            let shifted_src = (src as usize) << bits;
-
             let h0 = _mm256_extract_epi32(ymm_messages[0], 0);
             let h1 = _mm256_extract_epi32(ymm_messages[1], 0);
             let h2 = _mm256_extract_epi32(ymm_messages[2], 0);
@@ -91,8 +88,14 @@ impl Avx2InstructionSet {
 
             macro_rules! translate {
                 ($idx:expr) => {{
-                    let protocol: usize = _mm256_extract_epi32(ymm_protocol, $idx).safe_as();
-                    (*lut.as_slice().get_unchecked(shifted_src + protocol)).safe_as()
+                    let sender_protocol: usize =
+                        _mm256_extract_epi32(ymm_protocol, $idx).cast_unsigned() as usize;
+                    let sender_index = src as usize * MG + sender_protocol;
+                    let global_protocol =
+                        (*permissions.send().get_unchecked(sender_index)) as usize;
+                    let destination = _mm256_extract_epi32(ymm_dst, $idx).cast_unsigned() as usize;
+                    let destination_index = destination * MG + global_protocol;
+                    (*permissions.receive().get_unchecked(destination_index)).safe_as()
                 }};
             }
 
@@ -135,13 +138,13 @@ impl Avx2InstructionSet {
 
     #[inline(always)]
     fn validate_messages<const MG: usize, const MS: usize>(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         mut ymm_msgs: [__m256i; CHUNK_SIZE],
     ) -> [__m256i; CHUNK_SIZE] {
         unsafe {
-            let ymm_valid_header = Self::get_valid_header(lut, range, src, ymm_msgs);
+            let ymm_valid_header = Self::get_valid_header(permissions, range, src, ymm_msgs);
 
             macro_rules! get_valid {
                 ($idx:expr, $ymm_msg:expr) => {{
@@ -180,7 +183,7 @@ impl Avx2InstructionSet {
 
     #[inline(always)]
     fn validate_and_write_messages<const MG: usize, const MS: usize>(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         destinations: &[*mut __m256i; 8],
@@ -199,7 +202,7 @@ impl Avx2InstructionSet {
             let mut ymm_messages = [
                 ymm_msg0, ymm_msg1, ymm_msg2, ymm_msg3, ymm_msg4, ymm_msg5, ymm_msg6, ymm_msg7,
             ];
-            ymm_messages = Self::validate_messages(lut, range, src, ymm_messages);
+            ymm_messages = Self::validate_messages(permissions, range, src, ymm_messages);
 
             _mm256_store_si256(destinations[0], ymm_messages[0]);
             _mm256_store_si256(destinations[1], ymm_messages[1]);
@@ -242,7 +245,7 @@ where
 
     #[inline(always)]
     fn prepare_and_send_exactly(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage; 8],
@@ -250,19 +253,23 @@ where
     ) {
         let messages = cast(read);
         let destinations = cast_mut(write);
-        Self::validate_and_write_messages(lut, range, src, &destinations, &messages);
+        Self::validate_and_write_messages(permissions, range, src, &destinations, &messages);
     }
 
     #[inline(always)]
     fn prepare_and_send_remainder(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage],
         write: &mut [UntypedMessage],
     ) {
         <Sse41InstructionSet as InstructionSet<S, MM, MG, MS, _>>::slices_prepare_and_send(
-            lut, range, src, read, write,
+            permissions,
+            range,
+            src,
+            read,
+            write,
         );
     }
 }
@@ -336,7 +343,7 @@ where
             h7.set_count((h7.count() + 1) * u32::from(dst7 != 0));
 
             Self::validate_and_write_messages(
-                data.lookup_table,
+                data.permissions,
                 data.subscriber_range,
                 src,
                 &[

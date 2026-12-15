@@ -6,6 +6,7 @@ use framebus::{
     core::{Subscriber, UntypedMessage, subscribers},
     define_bus,
 };
+use framebus_core::{ProtocolId, SubscriberId};
 
 define_bus! {
     max_messages: 11000,
@@ -128,19 +129,26 @@ subscribers! {
     Listener => TestListener<10000>,
 }
 
+fn set_permission<S: Subscriber>(
+    bus: &mut Bus<S>,
+    sender_id: SubscriberId,
+    listener_id: SubscriberId,
+) {
+    bus.set_permission(SubscriberLookupData {
+        global_protocol: ProtocolId::new_u8(17).unwrap(),
+        sender_protocol: ProtocolId::new_u8(10).unwrap(),
+        destination_protocol: ProtocolId::new_u8(10).unwrap(),
+        sender: sender_id,
+        destination: listener_id,
+    });
+}
+
 #[test]
 pub fn send_1_message() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = Bus::<TSubs1>::new();
     let sender_id = bus.add_subscriber(TestSender::new)?;
     let listener_id = bus.add_subscriber(TestListener::new)?;
-    bus.set_permissions(
-        listener_id,
-        core::iter::once(SubscriberLookupData {
-            consumer_protocol_id: 10,
-            provider_protocol_id: 10,
-            provider_id: sender_id,
-        }),
-    );
+    set_permission(&mut bus, sender_id, listener_id);
     bus.tick();
     bus.tick();
 
@@ -152,14 +160,7 @@ pub fn send_13_messages() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = Bus::<TSubs13>::new();
     let sender_id = bus.add_subscriber(TestSender::new)?;
     let listener_id = bus.add_subscriber(TestListener::new)?;
-    bus.set_permissions(
-        listener_id,
-        core::iter::once(SubscriberLookupData {
-            consumer_protocol_id: 10,
-            provider_protocol_id: 10,
-            provider_id: sender_id,
-        }),
-    );
+    set_permission(&mut bus, sender_id, listener_id);
     bus.tick();
     bus.tick();
 
@@ -171,14 +172,7 @@ pub fn send_100_messages() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = Bus::<TSubs100>::new();
     let sender_id = bus.add_subscriber(TestSender::new)?;
     let listener_id = bus.add_subscriber(TestListener::new)?;
-    bus.set_permissions(
-        listener_id,
-        core::iter::once(SubscriberLookupData {
-            consumer_protocol_id: 10,
-            provider_protocol_id: 10,
-            provider_id: sender_id,
-        }),
-    );
+    set_permission(&mut bus, sender_id, listener_id);
     bus.tick();
     bus.tick();
 
@@ -190,14 +184,7 @@ pub fn send_1k_messages() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = Bus::<TSubs1000>::new();
     let sender_id = bus.add_subscriber(TestSender::new)?;
     let listener_id = bus.add_subscriber(TestListener::new)?;
-    bus.set_permissions(
-        listener_id,
-        core::iter::once(SubscriberLookupData {
-            consumer_protocol_id: 10,
-            provider_protocol_id: 10,
-            provider_id: sender_id,
-        }),
-    );
+    set_permission(&mut bus, sender_id, listener_id);
     bus.tick();
     bus.tick();
 
@@ -209,14 +196,7 @@ pub fn send_10k_messages() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = Bus::<TSubs10000>::new();
     let sender_id = bus.add_subscriber(TestSender::new)?;
     let listener_id = bus.add_subscriber(TestListener::new)?;
-    bus.set_permissions(
-        listener_id,
-        core::iter::once(SubscriberLookupData {
-            consumer_protocol_id: 10,
-            provider_protocol_id: 10,
-            provider_id: sender_id,
-        }),
-    );
+    set_permission(&mut bus, sender_id, listener_id);
     bus.tick();
     bus.tick();
 

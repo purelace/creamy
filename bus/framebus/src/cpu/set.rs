@@ -4,7 +4,7 @@ use super::Slice;
 use crate::{
     core::UntypedMessage,
     cpu::{MessagePipeline, PipelineData},
-    lookup::LookupTable,
+    permissions::PermissionTalbe,
     sys::SubscriberRange,
 };
 
@@ -25,7 +25,7 @@ pub trait InstructionSet<
 
     /// Подготавливает сообщения и пишет в слайс с заданным размером
     fn prepare_and_send_exactly(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage; CHUNK_SIZE],
@@ -34,7 +34,7 @@ pub trait InstructionSet<
 
     /// Подготавливает и пишет остаток сообщений в указанный слайс
     fn prepare_and_send_remainder(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage],
@@ -56,7 +56,7 @@ pub trait InstructionSet<
             let read = buffer.read_slice();
 
             Self::slices_prepare_and_send(
-                data.lookup_table,
+                data.permissions,
                 data.subscriber_range,
                 src,
                 read,
@@ -110,7 +110,7 @@ pub trait InstructionSet<
     /// Остаток предается в `InstructionSet::prepare_and_send_remainder`.
     #[inline(always)]
     fn slices_prepare_and_send(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage],
@@ -120,9 +120,9 @@ pub trait InstructionSet<
         let (write_chunks, write_remainder) = write.as_chunks_mut::<CHUNK_SIZE>();
 
         for (read_chunk, write_chunk) in read_chunks.iter().zip(write_chunks) {
-            Self::prepare_and_send_exactly(lut, range, src, read_chunk, write_chunk);
+            Self::prepare_and_send_exactly(permissions, range, src, read_chunk, write_chunk);
         }
 
-        Self::prepare_and_send_remainder(lut, range, src, read_remainder, write_remainder);
+        Self::prepare_and_send_remainder(permissions, range, src, read_remainder, write_remainder);
     }
 }

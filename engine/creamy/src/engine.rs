@@ -85,7 +85,6 @@ enum Command {
         consumer: SubscriberId,
     },
     ProvideApi {
-        plugin: SubscriberId,
         request: SubscriberLookupData,
     },
 }
@@ -144,14 +143,13 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             )
             .unwrap_or_else(|_| unreachable!("Maximum subscribers cannot be zero."));
 
-        self.bus.set_permissions(
-            SYSTEM_PLUGIN,
-            core::iter::once(SubscriberLookupData {
-                consumer_protocol_id: SYSTEM_PROTOCOL.as_u8(),
-                provider_protocol_id: SYSTEM_PROTOCOL.as_u8(),
-                provider_id: SYSTEM_PLUGIN,
-            }),
-        );
+        //self.bus.set_permission(SubscriberLookupData {
+        //    global_protocol: SYSTEM_PROTOCOL,
+        //    sender_protocol: SYSTEM_PROTOCOL,
+        //    destination_protocol: SYSTEM_PROTOCOL,
+        //    sender: SYSTEM_PLUGIN,
+        //    destination: SYSTEM_PLUGIN,
+        //});
     }
 
     fn get_system(&self) -> &System<MS> {
@@ -185,28 +183,29 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
     }
 
     fn provide_system_protocol(&mut self, id: SubscriberId) {
-        self.bus.set_permissions(
-            id,
-            core::iter::once(SubscriberLookupData {
-                consumer_protocol_id: SYSTEM_PROTOCOL.as_u8(),
-                provider_protocol_id: SYSTEM_PROTOCOL.as_u8(),
-                provider_id: SYSTEM_PLUGIN,
-            }),
-        );
+        self.bus.set_permission(SubscriberLookupData {
+            global_protocol: SYSTEM_PROTOCOL,
+            sender_protocol: SYSTEM_PROTOCOL,
+            destination_protocol: SYSTEM_PROTOCOL,
+            sender: SYSTEM_PLUGIN,
+            destination: id,
+        });
     }
 
     fn push_consume_commands(
         queue: &mut Vec<Command>,
         consumer: SubscriberId,
         local_protocol_id: ProtocolId,
+        global_protocol: GlobalProtocolId,
         owner: Owner,
     ) {
         queue.push(Command::ProvideApi {
-            plugin: consumer,
             request: SubscriberLookupData {
-                consumer_protocol_id: local_protocol_id.as_u8(),
-                provider_protocol_id: owner.protocol_id().as_u8(),
-                provider_id: owner.provider_id(),
+                global_protocol: global_protocol.0,
+                sender_protocol: owner.protocol_id(),
+                destination_protocol: local_protocol_id,
+                sender: owner.provider_id(),
+                destination: consumer,
             },
         });
 
@@ -236,7 +235,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         }
 
         for (consumer, local_protocol_id) in context.consumer_list() {
-            Self::push_consume_commands(queue, consumer, local_protocol_id, owner);
+            Self::push_consume_commands(queue, consumer, local_protocol_id, global_id, owner);
         }
 
         queue.push(Command::ProtocolDeclared {
@@ -263,7 +262,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         }
 
         if let Some(owner) = context.try_get_owner() {
-            Self::push_consume_commands(queue, plugin_id, protocol_id, owner);
+            Self::push_consume_commands(queue, plugin_id, protocol_id, global_id, owner);
         } else {
             log::debug!("Wait protocol provider");
         }
@@ -282,8 +281,8 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
                     self.get_system_mut()
                         .send_consumer_appeared(owner, consumer);
                 }
-                Command::ProvideApi { plugin, request } => {
-                    self.bus.set_permissions(plugin, core::iter::once(request));
+                Command::ProvideApi { request } => {
+                    self.bus.set_permission(request);
                 }
             }
         }

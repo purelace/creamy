@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use framebus::{
     BusError, SubscriberLookupData,
-    core::{Subscriber, SubscriberId, UntypedMessage},
+    core::{ProtocolId, Subscriber, SubscriberId, UntypedMessage},
     define_bus,
 };
 
@@ -153,14 +153,13 @@ fn register_and_unregister() -> Result<(), Box<dyn std::error::Error>> {
             let id = bus.add_subscriber(|inc, out| {
                 Subscribers::Resolver(Resolver::new(inc, out, $ident))
             })?;
-            bus.set_permissions(
-                id,
-                core::iter::once(SubscriberLookupData {
-                    consumer_protocol_id: 1,
-                    provider_protocol_id: 1,
-                    provider_id: dns_id,
-                }),
-            );
+            bus.set_permission(SubscriberLookupData {
+                global_protocol: ProtocolId::new_u8(1).unwrap(),
+                sender_protocol: ProtocolId::new_u8(1).unwrap(),
+                destination_protocol: ProtocolId::new_u8(1).unwrap(),
+                sender: dns_id,
+                destination: id,
+            });
             id
         }};
     }

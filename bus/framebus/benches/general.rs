@@ -2,7 +2,10 @@
 #![allow(clippy::missing_panics_doc)]
 
 use framebus::{MessageBus, SubscriberLookupData, core::Subscriber};
-use framebus_core::buffer::{IncBuf, OutBuf};
+use framebus_core::{
+    ProtocolId,
+    buffer::{IncBuf, OutBuf},
+};
 
 pub trait SenderFn<const M: usize>: FnMut(&[u8], &mut OutBuf<M>) + Send + Sync + 'static {}
 impl<T, const M: usize> SenderFn<M> for T where
@@ -95,6 +98,8 @@ impl<const M: usize> Subscriber for SimpleSubscriber<M> {
 pub type BenchBus<F, const MM: usize, const MG: usize, const MS: usize> =
     MessageBus<MM, MG, MS, Subscribers<F, MM>>;
 
+const ONE: ProtocolId = ProtocolId::new_u8(1).unwrap();
+
 pub fn init_bus_custom<F: SenderFn<MM>, const MM: usize, const MG: usize, const MS: usize>(
     indices: Vec<u8>,
     function: F,
@@ -106,14 +111,13 @@ pub fn init_bus_custom<F: SenderFn<MM>, const MM: usize, const MG: usize, const 
 
     for _ in 0..subs {
         let listener_id = bus.add_subscriber(SimpleSubscriber::new)?;
-        bus.set_permissions(
-            listener_id,
-            core::iter::once(SubscriberLookupData {
-                consumer_protocol_id: 1,
-                provider_protocol_id: 1,
-                provider_id: sender_id,
-            }),
-        );
+        bus.set_permission(SubscriberLookupData {
+            global_protocol: ONE,
+            sender_protocol: ONE,
+            destination_protocol: ONE,
+            sender: sender_id,
+            destination: listener_id,
+        });
     }
 
     Ok(bus)

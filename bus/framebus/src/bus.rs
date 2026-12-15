@@ -324,7 +324,7 @@ where
             return Err(BusError::SubscriberNotRegistered);
         };
 
-        self.driver.unset_permissions(id);
+        self.driver.reset_permissions(id);
         self.mint.recycle(id);
 
         Ok(sub)
@@ -343,15 +343,19 @@ where
             .and_then(|data| data.sub.as_mut())
     }
 
-    pub fn set_permissions<I>(&mut self, id: SubscriberId, iter: I)
+    pub fn set_permission(&mut self, permission: SubscriberLookupData) {
+        self.driver.set_permission(permission);
+    }
+
+    pub fn set_permissions<I>(&mut self, iter: I)
     where
         I: IntoIterator<Item = SubscriberLookupData>,
     {
-        self.driver.set_permissions(id, iter);
+        self.driver.set_permissions(iter);
     }
 
-    pub fn unset_permissions(&mut self, id: SubscriberId) {
-        self.driver.unset_permissions(id);
+    pub fn reset_permissions(&mut self, id: SubscriberId) {
+        self.driver.reset_permissions(id);
     }
 
     const ONE: SubscriberId = SubscriberId::new_u8(1).unwrap();

@@ -1,5 +1,5 @@
 use framebus::{SubscriberLookupData, define_bus};
-use framebus_core::{Subscriber, UntypedMessage};
+use framebus_core::{ProtocolId, Subscriber, UntypedMessage};
 
 define_bus! {
     max_messages: 2048,
@@ -49,14 +49,13 @@ fn init() -> (MessageBus, OutBuf) {
         .add_subscriber(|inc, out| Box::new(Reader { inc, _out: out }) as Box<dyn Subscriber>)
         .unwrap();
 
-    bus.set_permissions(
-        reader_id,
-        core::iter::once(SubscriberLookupData {
-            consumer_protocol_id: 10,
-            provider_protocol_id: 1,
-            provider_id: fuzzer_id,
-        }),
-    );
+    bus.set_permission(SubscriberLookupData {
+        global_protocol: ProtocolId::new_u8(12).unwrap(),
+        sender_protocol: ProtocolId::new_u8(1).unwrap(),
+        destination_protocol: ProtocolId::new_u8(10).unwrap(),
+        sender: fuzzer_id,
+        destination: reader_id,
+    });
 
     (bus, out)
 }

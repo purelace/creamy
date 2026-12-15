@@ -17,7 +17,7 @@ use crate::{
         arch::{generic::ScalarInstructionSet, x86::Avx2InstructionSet},
         set::InstructionSet,
     },
-    lookup::LookupTable,
+    permissions::PermissionTalbe,
     sys::SubscriberRange,
 };
 
@@ -46,12 +46,13 @@ impl Avx512FInstructionSet {
 
     #[inline(always)]
     fn get_valid_header<const MG: usize, const MS: usize>(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         zmm_messages: &[__m512i; 8],
     ) -> __m512i {
         unsafe {
+            //TODO: MG % 2 == 0
             let shift_bits = MG.trailing_zeros();
             let zmm_bits = _mm512_set1_epi32(shift_bits.safe_as());
 
@@ -82,16 +83,25 @@ impl Avx512FInstructionSet {
 
             let zmm_src = _mm512_set1_epi32(src.safe_as());
 
-            let zmm_relative_to_dst_protocol_indices =
+            let zmm_sender_indices =
                 _mm512_add_epi32(_mm512_sllv_epi32(zmm_src, zmm_bits), zmm_protocol);
 
-            let zmm_relative_to_dst_protocol_values = _mm512_i32gather_epi32::<1>(
-                zmm_relative_to_dst_protocol_indices,
-                lut.as_slice().as_ptr().cast::<i32>(),
+            let zmm_global_protocols = _mm512_i32gather_epi32::<1>(
+                zmm_sender_indices,
+                permissions.send().as_ptr().cast::<i32>(),
             );
 
+            let zmm_destination_indices =
+                _mm512_add_epi32(_mm512_sllv_epi32(zmm_dst, zmm_bits), zmm_global_protocols);
+
+            let zmm_destination_protocols = _mm512_i32gather_epi32::<1>(
+                zmm_destination_indices,
+                permissions.receive().as_ptr().cast::<i32>(),
+            );
+
+            //TODO: ????
             let zmm_protocols =
-                _mm512_and_si512(zmm_relative_to_dst_protocol_values, _mm512_set1_epi32(0xFF));
+                _mm512_and_si512(zmm_destination_protocols, _mm512_set1_epi32(0xFF));
 
             let k_protocols_not_zero =
                 _mm512_cmpneq_epi32_mask(zmm_protocols, _mm512_setzero_si512());
@@ -117,7 +127,7 @@ impl Avx512FInstructionSet {
 
     #[inline(always)]
     fn validate_messages<const MG: usize, const MS: usize>(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         mut zmm_messages: [__m512i; 8],
@@ -126,7 +136,7 @@ impl Avx512FInstructionSet {
         const MASK: u16 = 0x0101;
 
         unsafe {
-            let zmm_valid_header = Self::get_valid_header(lut, range, src, &zmm_messages);
+            let zmm_valid_header = Self::get_valid_header(permissions, range, src, &zmm_messages);
 
             macro_rules! blend_zmm {
                 ($msg:expr, $h_idx_low:expr, $h_idx_high:expr) => {{
@@ -174,7 +184,7 @@ impl Avx512FInstructionSet {
 
     #[inline(always)]
     fn validate_and_write_messages<const MG: usize, const MS: usize>(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         destinations: &[*mut __m512i; 8],
@@ -200,7 +210,7 @@ impl Avx512FInstructionSet {
                 zmm_msg_pair6,
                 zmm_msg_pair7,
             ];
-            zmm_messages = Self::validate_messages(lut, range, src, zmm_messages);
+            zmm_messages = Self::validate_messages(permissions, range, src, zmm_messages);
 
             _mm512_storeu_si512(destinations[0], zmm_messages[0]);
             _mm512_storeu_si512(destinations[1], zmm_messages[1]);
@@ -247,7 +257,7 @@ where
 
     #[inline(always)]
     fn prepare_and_send_exactly(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage; 16],
@@ -255,19 +265,23 @@ where
     ) {
         let pairs = cast(read);
         let destinations = cast_mut(write);
-        Self::validate_and_write_messages(lut, range, src, &destinations, &pairs);
+        Self::validate_and_write_messages(permissions, range, src, &destinations, &pairs);
     }
 
     #[inline(always)]
     fn prepare_and_send_remainder(
-        lut: &LookupTable<MG, MS>,
+        permissions: &PermissionTalbe<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage],
         write: &mut [UntypedMessage],
     ) {
         <Avx2InstructionSet as InstructionSet<S, MM, MG, MS, _>>::slices_prepare_and_send(
-            lut, range, src, read, write,
+            permissions,
+            range,
+            src,
+            read,
+            write,
         );
     }
 
@@ -284,7 +298,7 @@ where
             let (read_odd, read) = read.split_at(is_odd);
             let (write_odd, write) = write.split_at_mut(is_odd);
             ScalarInstructionSet::prepare_and_send_to(
-                data.lookup_table,
+                data.permissions,
                 data.subscriber_range,
                 src,
                 read_odd,
@@ -292,7 +306,7 @@ where
             );
 
             <Self as InstructionSet<S, MM, MG, MS, _>>::slices_prepare_and_send(
-                data.lookup_table,
+                data.permissions,
                 data.subscriber_range,
                 src,
                 read,
