@@ -1,3 +1,1 @@
-mod scalar;
-
-pub use scalar::ScalarInstructionSet;
+pub mod batch;

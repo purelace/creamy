@@ -63,11 +63,6 @@ impl<S: Subscriber, const M: usize> SubscriberData<S, M> {
     pub const fn outgoing_ref(&self) -> RefBuf<'_, M> {
         self.outgoing.as_ref_buf()
     }
-
-    #[cfg(target_feature = "sse4.1")]
-    pub const unsafe fn incoming_raw_ptr(&mut self) -> framebus_core::buffer::reference::RawBuf {
-        unsafe { self.incoming.as_raw_buf() }
-    }
 }
 
 const fn is_valid_u8<const V: usize>() -> bool {

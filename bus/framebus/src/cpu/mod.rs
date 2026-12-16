@@ -41,9 +41,9 @@ pub trait Strategy {
 macro_rules! define_strategy {
     {
         $name: ident,
-        $last_from:literal .. => [$last_field: ident | $last_runner:ident] $(,)?
+        $last_from:literal .. => [$last_field: ident | $last_runner:path] $(,)?
         $(
-            $from:literal .. $to:literal => [$field: ident | $runner:ident] $(,)?
+            $from:literal .. $to:literal => [$field: ident | $runner:path] $(,)?
         )*
     } => {
         use $crate::cpu::{
@@ -117,15 +117,15 @@ macro_rules! define_strategy {
                 }
 
                 if pipeline.plan.offsets.$last_field != 0 {
-                    $last_runner::prepare_batches(slice!($last_field), data);
+                    <$last_runner>::prepare_batches(slice!($last_field), data);
                     pipeline.batch_messages(data);
-                    $last_runner::send_batches(pipeline, data);
+                    <$last_runner>::send_batches(pipeline, data);
                     data.memory.message.clear();
                 }
 
                 $(
                     if pipeline.plan.offsets.$field != 0 {
-                        $runner::prepare_and_send_direct_all(slice!($field), data);
+                        <$runner>::prepare_and_send_direct_all(slice!($field), data);
                     }
                 )*
             }
@@ -153,10 +153,8 @@ impl PipelinePlan {
             ST::add_offset(&mut self.offsets, count as usize);
         }
 
-        // 2. Получаем правильные начальные позиции (0, len_batch, len_batch + len_avx...)
         let mut write_ptr = ST::get_write_ptr(self.offsets);
 
-        // 3. Заполняем массив indices, используя смещения
         for src in data.subscriber_range {
             let sub_data = &data.memory.subscribers[src.as_usize()];
             let count = sub_data.outgoing_ref().count();
@@ -165,7 +163,7 @@ impl PipelinePlan {
 
             let pos = write_ptr[bucket_idx];
             self.indices[pos as usize] = src.as_u8();
-            write_ptr[bucket_idx] += 1; // Сдвигаемся внутри бакета
+            write_ptr[bucket_idx] += 1;
         }
     }
 }
@@ -257,12 +255,6 @@ pub struct MemoryPools<'a, S: Subscriber, const MM: usize, const MS: usize> {
 }
 
 impl<S: Subscriber, const MM: usize, const MS: usize> MemoryPools<'_, S, MM, MS> {
-    #[cfg(target_feature = "sse4.1")]
-    pub const fn get_inc_raw_buf(&mut self, index: u8) -> framebus_core::buffer::reference::RawBuf {
-        let data = &mut self.subscribers[index as usize];
-        unsafe { data.incoming_raw_ptr() }
-    }
-
     /// Write
     pub const fn get_mut_inc_buf(&mut self, index: usize) -> RefMutBuf<'_, MM> {
         unsafe {

@@ -7,13 +7,13 @@ use crate::{
     sys::SubscriberRange,
 };
 
-pub struct ScalarInstructionSet;
-impl ScalarInstructionSet {
+pub struct Batch<const C: usize>;
+impl<const C: usize> Batch<C> {
     // Вносим правки в сообщение:
     // * Устанавливаем src, тем самым убираем возможность подмены сообщений
     // * Проверяем права доступа и корректность dst, если он некорректный, то обнуляется
     #[inline(always)]
-    fn prepare_single_message<const MG: usize, const MS: usize>(
+    pub fn prepare_single_message<const MG: usize, const MS: usize>(
         permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
@@ -61,13 +61,13 @@ impl ScalarInstructionSet {
     }
 }
 
-impl<S, const MM: usize, const MG: usize, const MS: usize> InstructionSet<S, MM, MG, MS, 1>
-    for ScalarInstructionSet
+impl<S, const MM: usize, const MG: usize, const MS: usize, const C: usize>
+    InstructionSet<S, MM, MG, MS, C> for Batch<C>
 where
     S: Subscriber,
 {
     #[inline(always)]
-    fn send_exactly(read: &[UntypedMessage; 1], write: &mut [UntypedMessage; 1]) {
+    fn send_exactly(read: &[UntypedMessage; C], write: &mut [UntypedMessage; C]) {
         Self::send_to(read, write);
     }
 
@@ -81,8 +81,8 @@ where
         permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
-        read: &[UntypedMessage; 1],
-        write: &mut [UntypedMessage; 1],
+        read: &[UntypedMessage; C],
+        write: &mut [UntypedMessage; C],
     ) {
         Self::prepare_and_send_to(permissions, range, src, read, write);
     }
@@ -99,8 +99,8 @@ where
     }
 }
 
-impl<S, const MM: usize, const MG: usize, const MS: usize> InstructionRunner<S, MM, MG, MS, 1>
-    for ScalarInstructionSet
+impl<S, const MM: usize, const MG: usize, const MS: usize, const C: usize>
+    InstructionRunner<S, MM, MG, MS, C> for Batch<C>
 where
     S: Subscriber,
 {
@@ -108,18 +108,19 @@ where
     fn prepare_and_send_chunk_to_unknown(
         data: &mut PipelineData<S, MM, MG, MS>,
         src: u8,
-        chunk: &mut [UntypedMessage; 1],
+        chunk: &mut [UntypedMessage; C],
     ) {
-        let mut message = chunk[0];
-        Self::prepare_single_message(data.permissions, data.subscriber_range, src, &mut message);
-        let mut buffer = data.memory.get_mut_inc_buf(message.dst as usize);
+        for message in chunk {
+            Self::prepare_single_message(data.permissions, data.subscriber_range, src, message);
+            let mut buffer = data.memory.get_mut_inc_buf(message.dst as usize);
+            buffer.write_slice_mut(1)[0] = *message;
 
-        buffer.write_slice_mut(1)[0] = message;
-        unsafe {
-            // Инкрементируем count если dst не равен 0
-            // Это нужно чтобы все сообщения с dst == 0 отправлялись в мусорку (/dev/null)
-            buffer.add_count(u32::from(message.dst != 0));
-            //buffer.set_count((buffer.count() + 1) * u32::from(message.dst != 0));
+            unsafe {
+                // Инкрементируем count если dst не равен 0
+                // Это нужно чтобы все сообщения с dst == 0 отправлялись в мусорку (/dev/null)
+                buffer.add_count(u32::from(message.dst != 0));
+                //buffer.set_count((buffer.count() + 1) * u32::from(message.dst != 0));
+            }
         }
     }
 
@@ -129,8 +130,23 @@ where
         src: u8,
         messages: &mut [UntypedMessage],
     ) {
-        for message in messages.as_chunks_mut::<1>().0 {
-            Self::prepare_and_send_chunk_to_unknown(data, src, message);
+        let (chunks, remainder) = messages.as_chunks_mut::<C>();
+        for chunk in chunks {
+            Self::prepare_and_send_chunk_to_unknown(data, src, chunk);
+        }
+
+        //TODO: fix
+        for message in remainder {
+            Self::prepare_single_message(data.permissions, data.subscriber_range, src, message);
+            let mut buffer = data.memory.get_mut_inc_buf(message.dst as usize);
+            buffer.write_slice_mut(1)[0] = *message;
+
+            unsafe {
+                // Инкрементируем count если dst не равен 0
+                // Это нужно чтобы все сообщения с dst == 0 отправлялись в мусорку (/dev/null)
+                buffer.add_count(u32::from(message.dst != 0));
+                //buffer.set_count((buffer.count() + 1) * u32::from(message.dst != 0));
+            }
         }
     }
 }

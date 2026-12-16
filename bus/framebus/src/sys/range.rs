@@ -12,16 +12,6 @@ impl SubscriberRange {
         Self { start, end }
     }
 
-    #[cfg(target_feature = "sse4.1")]
-    pub const fn start(self) -> u8 {
-        self.start.as_u8()
-    }
-
-    #[cfg(target_feature = "sse4.1")]
-    pub const fn end(self) -> u8 {
-        self.end
-    }
-
     pub const fn contains(self, value: u8) -> bool {
         value >= self.start.as_u8() && value <= self.end
     }
