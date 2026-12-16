@@ -14,7 +14,7 @@ use crate::{
     core::Subscriber,
     cpu::{MemoryPools, MessagePipeline, PipelineData},
     permissions::PermissionTable,
-    sys::{MessagePool, SubscriberRange},
+    sys::{FramePool, SubscriberRange},
 };
 
 #[repr(transparent)]
@@ -86,7 +86,7 @@ pub struct FrameBus<const MM: usize, const MG: usize, const MS: usize, S = Box<d
 where
     S: Subscriber,
 {
-    pool: MessagePool<MM, MS>,
+    pool: FramePool<MM, MS>,
     subscribers: Box<[SubscriberData<S, MM>; MS]>,
     mint: IdMint<SubscriberId>,
     permissions: PermissionTable<MG, MS>,
@@ -118,7 +118,7 @@ where
         let array = core::array::from_fn(|_| unsafe { SubscriberData::null() });
 
         Self {
-            pool: MessagePool::new(),
+            pool: FramePool::new(),
             subscribers: Box::new(array),
             mint: IdMint::default(), // SubscriberId cannot be zero
             permissions: PermissionTable::new(),
@@ -364,7 +364,7 @@ where
             permissions: &self.permissions,
             memory: MemoryPools {
                 subscribers: &mut self.subscribers,
-                message: &mut self.pool,
+                frames: &mut self.pool,
             },
             subscriber_range: range,
         };

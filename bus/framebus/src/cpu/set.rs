@@ -52,7 +52,7 @@ pub trait InstructionSet<
             let sub_data = &mut data.memory.subscribers[src as usize];
             let mut buffer = sub_data.outgoing_mut();
 
-            let write = data.memory.message.reserve_slice(buffer.count() as usize);
+            let write = data.memory.frames.reserve_slice(buffer.count() as usize);
             let read = buffer.read_slice();
 
             Self::slices_prepare_and_send(
@@ -80,7 +80,7 @@ pub trait InstructionSet<
         for id in data.subscriber_range {
             let Slice { count, offset } = pipeline.batch[id.as_usize()];
             pipeline.batch[id.as_usize()].count = 0;
-            let read = data.memory.message.slice(count, offset);
+            let read = data.memory.frames.slice(count, offset);
             let sub_data = &mut data.memory.subscribers[id.as_usize()];
             let mut buffer = sub_data.incoming_mut();
             let write = buffer.write_slice_mut(u32::from(count));

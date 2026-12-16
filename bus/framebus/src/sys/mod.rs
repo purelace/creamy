@@ -1,5 +1,5 @@
-mod msg_pool;
+mod pool;
 mod range;
 
-pub use msg_pool::MessagePool;
+pub use pool::FramePool;
 pub(crate) use range::SubscriberRange;

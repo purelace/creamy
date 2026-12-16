@@ -10,7 +10,7 @@ use crate::{
         offsets::{MAX_SLICE_SIZE, Offsets},
     },
     permissions::PermissionTable,
-    sys::{MessagePool, SubscriberRange},
+    sys::{FramePool, SubscriberRange},
 };
 
 mod offsets;
@@ -120,7 +120,7 @@ macro_rules! define_strategy {
                     <$last_runner>::prepare_batches(slice!($last_field), data);
                     pipeline.batch_messages(data);
                     <$last_runner>::send_batches(pipeline, data);
-                    data.memory.message.clear();
+                    data.memory.frames.clear();
                 }
 
                 $(
@@ -212,7 +212,7 @@ where
     #[inline(always)]
     fn sort_messages(data: &mut PipelineData<S, MM, MG, MS>) {
         data.memory
-            .message
+            .frames
             .as_mut_slice()
             .sort_unstable_by_key(|m| m.dst);
     }
@@ -221,7 +221,7 @@ where
     pub(crate) fn batch_messages(&mut self, data: &mut PipelineData<S, MM, MG, MS>) {
         Self::sort_messages(data);
         let mut ptr_location = 0;
-        let pool_slice = data.memory.message.as_slice();
+        let pool_slice = data.memory.frames.as_slice();
 
         // Находим индекс первого элемента, где dst != 0
         let start_index = pool_slice.partition_point(|x| x.dst == 0);
@@ -251,7 +251,7 @@ pub struct PipelineData<'a, S: Subscriber, const MM: usize, const MG: usize, con
 
 pub struct MemoryPools<'a, S: Subscriber, const MM: usize, const MS: usize> {
     pub(crate) subscribers: &'a mut [SubscriberData<S, MM>; MS],
-    pub(crate) message: &'a mut MessagePool<MM, MS>,
+    pub(crate) frames: &'a mut FramePool<MM, MS>,
 }
 
 impl<S: Subscriber, const MM: usize, const MS: usize> MemoryPools<'_, S, MM, MS> {

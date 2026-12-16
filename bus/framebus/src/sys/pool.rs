@@ -3,12 +3,12 @@ use alloc::{boxed::Box, vec};
 use crate::core::UntypedMessage;
 
 #[derive(Debug)]
-pub struct MessagePool<const MM: usize, const MS: usize> {
+pub struct FramePool<const MM: usize, const MS: usize> {
     data: Box<[UntypedMessage]>,
     count: usize,
 }
 
-impl<const MM: usize, const MS: usize> MessagePool<MM, MS> {
+impl<const MM: usize, const MS: usize> FramePool<MM, MS> {
     pub fn new() -> Self {
         let capacity = MM * MS;
         Self {
