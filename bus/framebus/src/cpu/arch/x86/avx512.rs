@@ -17,7 +17,7 @@ use crate::{
         arch::{generic::ScalarInstructionSet, x86::Avx2InstructionSet},
         set::InstructionSet,
     },
-    permissions::PermissionTalbe,
+    permissions::PermissionTable,
     sys::SubscriberRange,
 };
 
@@ -46,7 +46,7 @@ impl Avx512FInstructionSet {
 
     #[inline(always)]
     fn get_valid_header<const MG: usize, const MS: usize>(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         zmm_messages: &[__m512i; 8],
@@ -127,7 +127,7 @@ impl Avx512FInstructionSet {
 
     #[inline(always)]
     fn validate_messages<const MG: usize, const MS: usize>(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         mut zmm_messages: [__m512i; 8],
@@ -184,7 +184,7 @@ impl Avx512FInstructionSet {
 
     #[inline(always)]
     fn validate_and_write_messages<const MG: usize, const MS: usize>(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         destinations: &[*mut __m512i; 8],
@@ -257,7 +257,7 @@ where
 
     #[inline(always)]
     fn prepare_and_send_exactly(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage; 16],
@@ -270,7 +270,7 @@ where
 
     #[inline(always)]
     fn prepare_and_send_remainder(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage],

@@ -28,7 +28,7 @@ use crate::{
         PipelineData, arch::generic::ScalarInstructionSet, runner::InstructionRunner,
         set::InstructionSet,
     },
-    permissions::PermissionTalbe,
+    permissions::PermissionTable,
     sys::SubscriberRange,
 };
 
@@ -63,7 +63,7 @@ impl Sse41InstructionSet {
     // Вносим коррективы в заголовки
     #[inline(always)]
     fn get_valid_header<const MG: usize, const MS: usize>(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         xmm_msg0: __m128i,
@@ -136,7 +136,7 @@ impl Sse41InstructionSet {
 
     #[inline(always)]
     fn validate_messages<const MG: usize, const MS: usize>(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         xmm_msg0: __m128i,
@@ -201,7 +201,7 @@ impl Sse41InstructionSet {
 
     #[inline(always)]
     fn validate_and_write_messages<const MG: usize, const MS: usize>(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         messages: &XmmMessages,
@@ -331,7 +331,7 @@ where
 
     #[inline(always)]
     fn prepare_and_send_exactly(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage; CHUNK_SIZE],
@@ -343,7 +343,7 @@ where
 
     #[inline(always)]
     fn prepare_and_send_remainder(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage],
