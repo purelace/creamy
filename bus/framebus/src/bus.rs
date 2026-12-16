@@ -10,10 +10,10 @@ use framebus_core::{
 use idmint::IdMint;
 
 use crate::{
-    BusError, SubscriberLookupData,
+    BusError,
     core::Subscriber,
-    cpu::MemoryPools,
-    driver::Driver,
+    cpu::{MemoryPools, MessagePipeline, PipelineData},
+    permissions::PermissionTable,
     sys::{MessagePool, SubscriberRange},
 };
 
@@ -94,7 +94,8 @@ where
     pool: MessagePool<MM, MS>,
     subscribers: Box<[SubscriberData<S, MM>; MS]>,
     mint: IdMint<SubscriberId>,
-    driver: Driver<S, MM, MG, MS>,
+    permissions: PermissionTable<MG, MS>,
+    pipeline: MessagePipeline<S, MM, MG, MS>,
 }
 
 impl<const MM: usize, const MG: usize, const MS: usize, S> Default for MessageBus<MM, MG, MS, S>
@@ -125,7 +126,8 @@ where
             pool: MessagePool::new(),
             subscribers: Box::new(array),
             mint: IdMint::default(), // SubscriberId cannot be zero
-            driver: Driver::new(),
+            permissions: PermissionTable::new(),
+            pipeline: MessagePipeline::new(),
         }
     }
 
@@ -324,7 +326,7 @@ where
             return Err(BusError::SubscriberNotRegistered);
         };
 
-        self.driver.reset_permissions(id);
+        self.permissions.reset_permissions(id);
         self.mint.recycle(id);
 
         Ok(sub)
@@ -341,21 +343,6 @@ where
         self.subscribers
             .get_mut(id.as_usize())
             .and_then(|data| data.sub.as_mut())
-    }
-
-    pub fn set_permission(&mut self, permission: SubscriberLookupData) {
-        self.driver.set_permission(permission);
-    }
-
-    pub fn set_permissions<I>(&mut self, iter: I)
-    where
-        I: IntoIterator<Item = SubscriberLookupData>,
-    {
-        self.driver.set_permissions(iter);
-    }
-
-    pub fn reset_permissions(&mut self, id: SubscriberId) {
-        self.driver.reset_permissions(id);
     }
 
     const ONE: SubscriberId = SubscriberId::new_u8(1).unwrap();
@@ -378,12 +365,16 @@ where
     )]
     pub fn tick(&mut self) {
         let range = self.subscriber_range();
-        let memory = MemoryPools {
-            subscribers: &mut self.subscribers,
-            message: &mut self.pool,
+        let mut data = PipelineData {
+            permissions: &self.permissions,
+            memory: MemoryPools {
+                subscribers: &mut self.subscribers,
+                message: &mut self.pool,
+            },
+            subscriber_range: range,
         };
 
-        self.driver.process_messages(memory, range);
+        self.pipeline.dispatch_messages(&mut data);
 
         let last = self.last().as_usize();
         self.subscribers[1..=last]
@@ -420,5 +411,9 @@ where
     #[must_use]
     pub fn subscribers(&self) -> u8 {
         self.mint.used() - 1
+    }
+
+    pub const fn permissions(&mut self) -> &mut PermissionTable<MG, MS> {
+        &mut self.permissions
     }
 }

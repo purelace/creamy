@@ -2,9 +2,9 @@
 #![allow(clippy::many_single_char_names)]
 
 use framebus::{
-    SubscriberLookupData,
     core::{Subscriber, UntypedMessage, subscribers},
     define_bus,
+    permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
 };
 use framebus_core::{ProtocolId, SubscriberId};
 
@@ -134,13 +134,22 @@ fn set_permission<S: Subscriber>(
     sender_id: SubscriberId,
     listener_id: SubscriberId,
 ) {
-    bus.set_permission(SubscriberLookupData {
-        global_protocol: ProtocolId::new_u8(17).unwrap(),
-        sender_protocol: ProtocolId::new_u8(10).unwrap(),
-        destination_protocol: ProtocolId::new_u8(10).unwrap(),
-        sender: sender_id,
-        destination: listener_id,
-    });
+    let protocol = bus
+        .permissions()
+        .create_protocol(ProvidedProtocol {
+            provider: sender_id,
+            local_protocol: ProtocolId::new_u8(10).unwrap(),
+            direction: ProtocolDirection::ProviderToConsumer,
+        })
+        .unwrap();
+
+    bus.permissions().create_permission(
+        &protocol,
+        ProtocolConsumer {
+            consumer: listener_id,
+            local_protocol: ProtocolId::new_u8(10).unwrap(),
+        },
+    );
 }
 
 #[test]

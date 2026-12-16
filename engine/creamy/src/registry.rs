@@ -1,18 +1,18 @@
-use alloc::{boxed::Box, string::String};
+use alloc::{boxed::Box, string::String, vec::Vec};
 use core::{fmt::Debug, num::NonZeroU8};
 
-use creamy_engine_core::scanner::Access;
+use creamy_engine_core::{
+    bus::permissions::{AllocatedProtocolToken, ProtocolToken},
+    scanner::Access,
+};
 use creamy_sdk::{ProtocolId, SubscriberId};
 use hashbrown::HashMap;
-use idmint::IdMint;
 use rustc_hash::FxBuildHasher;
 
-use crate::{
-    GlobalProtocolId, engine::SYSTEM_PROTOCOL, error::PluginError, scanner::CheckedProtocolApi,
-};
+use crate::{GlobalProtocolId, engine::SYSTEM_PROTOCOL, scanner::CheckedProtocolApi};
 
 #[derive(Default, Clone)]
-struct Bitset256([u128; 2]);
+pub(crate) struct Bitset256([u128; 2]);
 impl Bitset256 {
     const BYTES: usize = 256 / 8;
 
@@ -112,7 +112,7 @@ impl Iterator for Bitset256Iterator<'_> {
 }
 
 #[derive(Clone)]
-enum AccessPolicy {
+pub(crate) enum AccessPolicy {
     Public {
         consumers: Bitset256,
         ids: Box<[ProtocolId; 256]>,
@@ -121,6 +121,43 @@ enum AccessPolicy {
         consumer: Option<SubscriberId>,
         protocol_id: ProtocolId,
     },
+}
+
+impl AccessPolicy {
+    pub fn new(access: &Access) -> Self {
+        match access {
+            Access::Public => AccessPolicy::Public {
+                consumers: Bitset256::default(),
+                ids: Box::from([SYSTEM_PROTOCOL; 256]),
+            },
+            Access::Private => AccessPolicy::Private {
+                consumer: None,
+                protocol_id: SYSTEM_PROTOCOL,
+            },
+        }
+    }
+
+    pub fn try_add_consumer(&mut self, consumer_id: SubscriberId, protocol_id: ProtocolId) -> bool {
+        match self {
+            AccessPolicy::Public { consumers, ids } => {
+                consumers.set(consumer_id.as_u8());
+                ids[consumer_id.as_usize()] = protocol_id;
+                true
+            }
+            AccessPolicy::Private {
+                consumer,
+                protocol_id: gid,
+            } => {
+                if consumer.is_some() {
+                    return false;
+                }
+
+                *consumer = Some(consumer_id);
+                *gid = protocol_id;
+                true
+            }
+        }
+    }
 }
 
 impl Debug for AccessPolicy {
@@ -219,33 +256,10 @@ impl Iterator for ConsumerList<'_> {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct Owner {
-    id: SubscriberId,
-    protocol_id: ProtocolId,
-}
-
-impl Owner {
-    pub const fn new(plugin: SubscriberId, protocol_id: ProtocolId) -> Self {
-        Self {
-            id: plugin,
-            protocol_id,
-        }
-    }
-
-    pub const fn provider_id(self) -> SubscriberId {
-        self.id
-    }
-
-    pub const fn protocol_id(self) -> ProtocolId {
-        self.protocol_id
-    }
-}
-
 pub struct ProtocolContext {
     protocol: CheckedProtocolApi,
     access: AccessPolicy,
-    owner: Option<Owner>,
+    token: ProtocolToken,
 }
 
 impl ProtocolContext {
@@ -253,77 +267,37 @@ impl ProtocolContext {
         self.access.iter()
     }
 
-    fn new(protocol: CheckedProtocolApi) -> Self {
-        let policy = match protocol.access {
-            Access::Public => AccessPolicy::Public {
-                consumers: Bitset256::default(),
-                ids: Box::from([SYSTEM_PROTOCOL; 256]),
-            },
-            Access::Private => AccessPolicy::Private {
-                consumer: None,
-                protocol_id: SYSTEM_PROTOCOL,
-            },
-        };
-
+    pub const fn from(
+        protocol: CheckedProtocolApi,
+        token: ProtocolToken,
+        access: AccessPolicy,
+    ) -> Self {
         Self {
             protocol,
-            access: policy,
-            owner: None,
+            access,
+            token,
         }
     }
 
-    pub(crate) fn get_owner(&self) -> Owner {
-        self.try_get_owner().expect("Unreachable!")
+    pub fn new(protocol: CheckedProtocolApi, token: ProtocolToken) -> Self {
+        let access = AccessPolicy::new(&protocol.access);
+        Self {
+            protocol,
+            access,
+            token,
+        }
     }
 
-    pub(crate) fn try_get_owner(&self) -> Option<Owner> {
-        self.owner
+    pub(crate) const fn token(&self) -> &ProtocolToken {
+        &self.token
+    }
+
+    pub(crate) fn take_token(self) -> ProtocolToken {
+        self.token
     }
 
     pub fn try_add_consumer(&mut self, consumer_id: SubscriberId, protocol_id: ProtocolId) -> bool {
-        match &mut self.access {
-            AccessPolicy::Public { consumers, ids } => {
-                consumers.set(consumer_id.as_u8());
-                ids[consumer_id.as_usize()] = protocol_id;
-                true
-            }
-            AccessPolicy::Private {
-                consumer,
-                protocol_id: gid,
-            } => {
-                if consumer.is_some() {
-                    return false;
-                }
-
-                *consumer = Some(consumer_id);
-                *gid = protocol_id;
-                true
-            }
-        }
-    }
-
-    pub fn can_add_consumer(&self) -> bool {
-        match &self.access {
-            AccessPolicy::Public { .. } => true,
-            AccessPolicy::Private { consumer, .. } => consumer.is_none(),
-        }
-    }
-
-    pub fn add_consumer(&mut self, consumer_id: SubscriberId, protocol_id: ProtocolId) {
-        match &mut self.access {
-            AccessPolicy::Public { consumers, ids } => {
-                consumers.set(consumer_id.as_u8());
-                ids[consumer_id.as_usize()] = protocol_id;
-            }
-            AccessPolicy::Private {
-                consumer,
-                protocol_id: gid,
-            } => {
-                debug_assert!(consumer.is_none());
-                *consumer = Some(consumer_id);
-                *gid = protocol_id;
-            }
-        }
+        self.access.try_add_consumer(consumer_id, protocol_id)
     }
 
     pub fn remove_consumer(&mut self, consumer_id: SubscriberId) {
@@ -344,14 +318,6 @@ impl ProtocolContext {
         }
     }
 
-    pub(crate) fn try_set_owner(&mut self, owner: Owner) -> bool {
-        if self.owner.is_some() {
-            return false;
-        }
-        self.owner = Some(owner);
-        true
-    }
-
     pub const fn protocol(&self) -> &CheckedProtocolApi {
         &self.protocol
     }
@@ -359,67 +325,79 @@ impl ProtocolContext {
 
 const MAX_PROTOCOLS: usize = 255;
 
-pub struct ProtocolRegistry {
-    map: HashMap<GlobalProtocolId, ProtocolContext, FxBuildHasher>,
+pub(crate) enum State {
+    None,
+    Allocated {
+        access: AccessPolicy,
+        token: AllocatedProtocolToken,
+    },
+    Used(ProtocolContext),
+}
+
+pub struct ProtocolRegistry<const MP: usize> {
     name_to_id: HashMap<String, GlobalProtocolId, FxBuildHasher>,
-    global_id: IdMint<ProtocolId>,
+    list: Box<[State; MP]>,
 }
 
-impl Default for ProtocolRegistry {
+impl<const MP: usize> Default for ProtocolRegistry<MP> {
     fn default() -> Self {
-        //TODO: fix
-        let mut global_id = IdMint::default();
-        global_id.issue();
         Self {
-            map: HashMap::with_capacity_and_hasher(MAX_PROTOCOLS, FxBuildHasher),
             name_to_id: HashMap::with_capacity_and_hasher(MAX_PROTOCOLS, FxBuildHasher),
-            global_id,
+            list: (0..MP)
+                .map(|_| State::None)
+                .collect::<Vec<_>>()
+                .into_boxed_slice()
+                .try_into()
+                .unwrap_or_else(|_| unreachable!()),
         }
     }
 }
 
-impl ProtocolRegistry {
-    pub(crate) fn try_get_or_declare_protocol(
+impl<const MP: usize> ProtocolRegistry<MP> {
+    pub(crate) fn map_name_to_id(&mut self, api: &CheckedProtocolApi, id: &ProtocolToken) {
+        self.name_to_id
+            .insert(api.name.clone(), GlobalProtocolId(id.id()));
+    }
+
+    pub(crate) fn map_name_to_alloc_id(
         &mut self,
-        api: CheckedProtocolApi,
-    ) -> Result<(GlobalProtocolId, &mut ProtocolContext), PluginError> {
-        if let Some(id) = self.name_to_id.get(&api.name) {
-            let context = self.map.get_mut(id).expect("unreachable!");
-            if context.protocol != api {
-                return Err(PluginError::DifferentProtocol {
-                    target: api.name.clone().into_boxed_str(),
-                });
-            }
-            return Ok((*id, context));
+        api: &CheckedProtocolApi,
+        id: &AllocatedProtocolToken,
+    ) {
+        self.name_to_id
+            .insert(api.name.clone(), GlobalProtocolId(id.id()));
+    }
+
+    pub(crate) fn set_state(&mut self, api: &CheckedProtocolApi, state: State) {
+        let id = self
+            .name_to_id
+            .get(&api.name)
+            .expect("checked protocol api must exist in name_to_id");
+        self.list[id.0.as_usize()] = state;
+    }
+
+    pub(crate) fn return_state(&mut self, id: GlobalProtocolId, state: State) {
+        self.list[id.0.as_usize()] = state;
+    }
+
+    pub(crate) fn get_state_mut(&mut self, api: &CheckedProtocolApi) -> Option<&mut State> {
+        self.name_to_id
+            .get(&api.name)
+            .map(|id| &mut self.list[id.0.as_usize()])
+    }
+
+    pub(crate) const fn get_context_mut(&mut self, id: GlobalProtocolId) -> &mut ProtocolContext {
+        match &mut self.list[id.0.as_usize()] {
+            State::Used(context) => context,
+            _ => unreachable!(),
         }
-
-        let id = self.global_id.issue().expect("Too many protocols declared");
-        let global_id = GlobalProtocolId(id);
-        self.name_to_id.insert(api.name.clone(), global_id);
-        Ok((
-            global_id,
-            self.map
-                .entry(global_id)
-                .or_insert(ProtocolContext::new(api)),
-        ))
-    }
-
-    pub fn try_get_protocol_context_by_str(&self, name: &str) -> Option<&ProtocolContext> {
-        self.name_to_id.get(name).and_then(|id| self.map.get(id))
-    }
-
-    pub(crate) fn get_mut_protocol_context(
-        &mut self,
-        id: GlobalProtocolId,
-    ) -> &mut ProtocolContext {
-        self.map
-            .get_mut(&id)
-            .expect("Context for protocol not found")
     }
 
     pub(crate) fn undeclare_protocol(&mut self, protocol: GlobalProtocolId) -> ProtocolContext {
-        debug_assert!(self.map.contains_key(&protocol));
-        let context = self.map.remove(&protocol).expect("Unreachable!");
+        let state = core::mem::replace(&mut self.list[protocol.0.as_usize()], State::None);
+        let State::Used(context) = state else {
+            unreachable!()
+        };
         self.name_to_id.remove(&context.protocol.name);
         context
     }

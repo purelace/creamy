@@ -4,7 +4,7 @@ use super::Slice;
 use crate::{
     core::UntypedMessage,
     cpu::{MessagePipeline, PipelineData},
-    permissions::PermissionTalbe,
+    permissions::PermissionTable,
     sys::SubscriberRange,
 };
 
@@ -25,7 +25,7 @@ pub trait InstructionSet<
 
     /// Подготавливает сообщения и пишет в слайс с заданным размером
     fn prepare_and_send_exactly(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage; CHUNK_SIZE],
@@ -34,7 +34,7 @@ pub trait InstructionSet<
 
     /// Подготавливает и пишет остаток сообщений в указанный слайс
     fn prepare_and_send_remainder(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage],
@@ -110,7 +110,7 @@ pub trait InstructionSet<
     /// Остаток предается в `InstructionSet::prepare_and_send_remainder`.
     #[inline(always)]
     fn slices_prepare_and_send(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage],

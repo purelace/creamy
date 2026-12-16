@@ -15,9 +15,8 @@ extern crate alloc;
 
 mod bus;
 mod cpu;
-mod driver;
 mod error;
-mod permissions;
+pub mod permissions;
 mod sys;
 
 pub mod core {
@@ -26,7 +25,6 @@ pub mod core {
 
 pub use bus::{AllocatedId, MessageBus};
 pub use error::BusError;
-pub use permissions::SubscriberLookupData;
 
 #[macro_export]
 macro_rules! define_bus {

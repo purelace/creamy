@@ -1,4 +1,7 @@
-use framebus::{SubscriberLookupData, define_bus};
+use framebus::{
+    define_bus,
+    permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
+};
 use framebus_core::{
     ProtocolId, Subscriber, SubscriberId, UntypedMessage, impl_typed_message,
     message::cast_message, subscribers,
@@ -128,19 +131,30 @@ impl Service {
     }
 }
 
+const ONEP: ProtocolId = ProtocolId::new_u8(1).unwrap();
+
 #[test]
 fn spoof_subscriber_and_spam() -> Result<(), Box<dyn core::error::Error>> {
     let mut bus = MessageBus::<Service>::new();
     let daemon_id = bus.add_subscriber(Daemon::new)?;
     let journal_id = bus.add_subscriber(Journal::new)?;
 
-    bus.set_permission(SubscriberLookupData {
-        global_protocol: ProtocolId::new_u8(1).unwrap(),
-        sender_protocol: ProtocolId::new_u8(1).unwrap(),
-        destination_protocol: ProtocolId::new_u8(1).unwrap(),
-        sender: daemon_id,
-        destination: journal_id,
-    });
+    let permissions = bus.permissions();
+    let protocol = permissions
+        .create_protocol(ProvidedProtocol {
+            provider: journal_id,
+            local_protocol: ONEP,
+            direction: ProtocolDirection::ConsumerToProvider,
+        })
+        .unwrap();
+
+    permissions.create_permission(
+        &protocol,
+        ProtocolConsumer {
+            consumer: daemon_id,
+            local_protocol: ONEP,
+        },
+    );
 
     bus.tick();
     bus.tick();

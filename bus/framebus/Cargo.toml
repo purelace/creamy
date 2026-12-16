@@ -27,3 +27,7 @@ harness = false
 [[test]]
 name = "spoof"
 path = "tests/permissions/spoof.rs"
+
+[[test]]
+name = "isolation"
+path = "tests/permissions/isolation.rs"

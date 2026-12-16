@@ -1,14 +1,17 @@
+#![allow(clippy::needless_pass_by_value)]
+
 use alloc::{boxed::Box, string::String, vec::Vec};
 use core::num::NonZeroU8;
 
 use creamy_engine_core::{
     InEvent, Module, ModuleEvent, ModuleToken, PollStatus, Runtime,
     bus::{
-        AllocatedId, MessageBus, SubscriberLookupData,
+        AllocatedId, MessageBus,
         core::{
             SubscriberId,
             buffer::{IncBuf, OutBuf},
         },
+        permissions::{ProtocolConsumer, ProtocolDirection, ProtocolToken, ProvidedProtocol},
     },
     manifest::{Package, Version},
     scanner::ApiScanner,
@@ -21,14 +24,14 @@ use crate::{
     GlobalProtocolId,
     error::{Error, PluginError},
     plugin::{PluginData, PluginType},
-    registry::{Owner, ProtocolRegistry},
+    registry::{AccessPolicy, ProtocolContext, ProtocolRegistry, State},
     scanner::{Api, CheckedProtocolApi, PluginApi},
     system::System,
 };
 
 const SYSTEM_PLUGIN: SubscriberId = SubscriberId::new(NonZeroU8::new(1).unwrap());
 pub const SYSTEM_PROTOCOL: ProtocolId = ProtocolId::new_u8(1).unwrap();
-const SYSTEM_OWNER: Owner = Owner::new(SYSTEM_PLUGIN, SYSTEM_PROTOCOL);
+//const SYSTEM_OWNER: Owner = Owner::new(SYSTEM_PLUGIN, SYSTEM_PROTOCOL);
 
 /*
  * Load a package
@@ -77,59 +80,45 @@ struct PluginProtocolList {
 
 enum Command {
     ProtocolDeclared {
-        owner: Owner,
+        provider: SubscriberId,
+        protocol: ProtocolId,
         consumer: SubscriberId,
     },
     ConsumerAppeared {
-        owner: Owner,
+        provider: SubscriberId,
+        protocol: ProtocolId,
         consumer: SubscriberId,
-    },
-    ProvideApi {
-        request: SubscriberLookupData,
     },
 }
 
 pub struct PluginEngine<
     R: Runtime<MM>,
-    H: Plugin,
+    P: Plugin,
     const MM: usize,
     const MG: usize,
     const MS: usize,
 > {
     runtime: R,
-    bus: MessageBus<MM, MG, MS, PluginData<R, H, MM, MS>>,
-    registry: ProtocolRegistry,
+    bus: MessageBus<MM, MG, MS, PluginData<R, P, MM, MS>>,
+    registry: ProtocolRegistry<MG>,
     errors: Vec<PluginError>,
     data: Box<[PluginProtocolList; MS]>,
     pending: Option<ModuleToken>,
     id_to_id: HashMap<String, SubscriberId, FxBuildHasher>,
+
+    system_protocol: ProtocolToken,
 }
 
 impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usize>
     PluginEngine<R, P, MM, MG, MS>
 {
-    pub fn new(runtime: R) -> Self {
-        let bus = MessageBus::default();
-
-        let mut instance = Self {
-            bus,
-            runtime,
-            registry: ProtocolRegistry::default(),
-            errors: Vec::with_capacity(32),
-            data: Box::new(core::array::from_fn(|_| PluginProtocolList::default())),
-            pending: None,
-            id_to_id: HashMap::default(),
-        };
-
-        instance.setup_system_plugin();
-        instance
-    }
-
-    fn setup_system_plugin(&mut self) {
+    fn setup_system_plugin(
+        bus: &mut MessageBus<MM, MG, MS, PluginData<R, P, MM, MS>>,
+    ) -> ProtocolToken {
         let inc = IncBuf::default();
         let out = OutBuf::default();
 
-        self.bus
+        let system = bus
             .add_subscriber_with(
                 inc.clone(),
                 out.clone(),
@@ -143,13 +132,31 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             )
             .unwrap_or_else(|_| unreachable!("Maximum subscribers cannot be zero."));
 
-        //self.bus.set_permission(SubscriberLookupData {
-        //    global_protocol: SYSTEM_PROTOCOL,
-        //    sender_protocol: SYSTEM_PROTOCOL,
-        //    destination_protocol: SYSTEM_PROTOCOL,
-        //    sender: SYSTEM_PLUGIN,
-        //    destination: SYSTEM_PLUGIN,
-        //});
+        debug_assert_eq!(system.as_u8(), 1);
+
+        bus.permissions()
+            .create_protocol(ProvidedProtocol {
+                provider: system,
+                local_protocol: SYSTEM_PROTOCOL,
+                direction: ProtocolDirection::Both,
+            })
+            .unwrap_or_else(|| unreachable!("Maximum protocols cannot be zero"))
+    }
+
+    pub fn new(runtime: R) -> Self {
+        let mut bus = MessageBus::default();
+        let system_protocol = Self::setup_system_plugin(&mut bus);
+
+        Self {
+            bus,
+            runtime,
+            registry: ProtocolRegistry::default(),
+            errors: Vec::with_capacity(32),
+            data: Box::new(core::array::from_fn(|_| PluginProtocolList::default())),
+            pending: None,
+            id_to_id: HashMap::default(),
+            system_protocol,
+        }
     }
 
     fn get_system(&self) -> &System<MS> {
@@ -183,34 +190,39 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
     }
 
     fn provide_system_protocol(&mut self, id: SubscriberId) {
-        self.bus.set_permission(SubscriberLookupData {
-            global_protocol: SYSTEM_PROTOCOL,
-            sender_protocol: SYSTEM_PROTOCOL,
-            destination_protocol: SYSTEM_PROTOCOL,
-            sender: SYSTEM_PLUGIN,
-            destination: id,
-        });
+        self.bus.permissions().create_permission(
+            &self.system_protocol,
+            ProtocolConsumer {
+                consumer: id,
+                local_protocol: SYSTEM_PROTOCOL,
+            },
+        );
     }
 
     fn push_consume_commands(
+        bus: &mut MessageBus<MM, MG, MS, PluginData<R, P, MM, MS>>,
         queue: &mut Vec<Command>,
         consumer: SubscriberId,
-        local_protocol_id: ProtocolId,
-        global_protocol: GlobalProtocolId,
-        owner: Owner,
+        local_protocol: ProtocolId,
+        token: &ProtocolToken,
     ) {
-        queue.push(Command::ProvideApi {
-            request: SubscriberLookupData {
-                global_protocol: global_protocol.0,
-                sender_protocol: owner.protocol_id(),
-                destination_protocol: local_protocol_id,
-                sender: owner.provider_id(),
-                destination: consumer,
+        bus.permissions().create_permission(
+            token,
+            ProtocolConsumer {
+                consumer,
+                local_protocol,
             },
+        );
+        queue.push(Command::ProtocolDeclared {
+            provider: token.provider(),
+            protocol: token.local_id(),
+            consumer,
         });
-
-        queue.push(Command::ProtocolDeclared { owner, consumer });
-        queue.push(Command::ConsumerAppeared { owner, consumer });
+        queue.push(Command::ConsumerAppeared {
+            provider: token.provider(),
+            protocol: token.local_id(),
+            consumer,
+        });
     }
 
     fn provide_protocol(
@@ -220,28 +232,59 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         protocol_id: ProtocolId,
         api: CheckedProtocolApi,
     ) -> Result<GlobalProtocolId, PluginError> {
-        let (global_id, context) = self.registry.try_get_or_declare_protocol(api)?;
+        let request = ProvidedProtocol {
+            provider,
+            local_protocol: protocol_id,
+            direction: ProtocolDirection::Both,
+        };
 
-        let owner = Owner::new(provider, protocol_id);
-        if !context.try_set_owner(owner) {
-            let owner = context.get_owner();
-            return Err(PluginError::ProtocolAlreadyProvided {
-                protocol: context.protocol().name.clone().into_boxed_str(),
-                provider: self
-                    .get_system()
-                    .get_plugin_name(owner.provider_id())
-                    .into(),
-            });
-        }
+        let context = match self
+            .registry
+            .get_state_mut(&api)
+            .map(|state| core::mem::replace(state, State::None))
+        {
+            Some(State::None) | None => {
+                let token = self.bus.permissions().create_protocol(request).unwrap();
+                self.registry.map_name_to_id(&api, &token);
+                ProtocolContext::new(api, token)
+            }
+            Some(State::Allocated { access, token }) => ProtocolContext::from(
+                api,
+                self.bus.permissions().insert_protocol(request, token),
+                access,
+            ),
+            Some(State::Used(context)) => {
+                let error = PluginError::ProtocolAlreadyProvided {
+                    protocol: context.protocol().name.clone().into_boxed_str(),
+                    provider: self
+                        .get_system()
+                        .get_plugin_name(context.token().provider())
+                        .into(),
+                };
+                self.registry.set_state(&api, State::Used(context));
+                return Err(error);
+            }
+        };
 
-        for (consumer, local_protocol_id) in context.consumer_list() {
-            Self::push_consume_commands(queue, consumer, local_protocol_id, global_id, owner);
+        for (consumer, local_protocol) in context.consumer_list() {
+            Self::push_consume_commands(
+                &mut self.bus,
+                queue,
+                consumer,
+                local_protocol,
+                context.token(),
+            );
         }
 
         queue.push(Command::ProtocolDeclared {
-            owner,
-            consumer: owner.provider_id(),
+            provider: context.token().provider(),
+            protocol: context.token().local_id(),
+            consumer: context.token().provider(),
         });
+
+        let global_id = GlobalProtocolId(context.token().id());
+
+        self.registry.return_state(global_id, State::Used(context));
 
         Ok(global_id)
     }
@@ -253,36 +296,69 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         protocol_id: ProtocolId,
         api: CheckedProtocolApi,
     ) -> Result<GlobalProtocolId, PluginError> {
-        let (global_id, context) = self.registry.try_get_or_declare_protocol(api)?;
+        let state = self.registry.get_state_mut(&api);
+        match state {
+            Some(State::None) | None => {
+                let token = self.bus.permissions().alloc_protocol().unwrap();
+                self.registry.map_name_to_alloc_id(&api, &token);
+                let mut access = AccessPolicy::new(&api.access);
+                access.try_add_consumer(plugin_id, protocol_id);
 
-        if !context.try_add_consumer(plugin_id, protocol_id) {
-            return Err(PluginError::ProtocolIsBusy {
-                protocol: context.protocol().name.clone().into_boxed_str(),
-            });
+                let id = token.id();
+                self.registry
+                    .set_state(&api, State::Allocated { access, token });
+                log::debug!("Wait protocol provider");
+                Ok(GlobalProtocolId(id))
+            }
+
+            Some(State::Allocated { access, token }) => {
+                if access.try_add_consumer(plugin_id, protocol_id) {
+                    log::debug!("Wait protocol provider");
+                    return Ok(GlobalProtocolId(token.id()));
+                }
+
+                Err(PluginError::ProtocolIsBusy {
+                    protocol: api.name.clone().into_boxed_str(),
+                })
+            }
+            Some(State::Used(context)) => {
+                if context.try_add_consumer(plugin_id, protocol_id) {
+                    Self::push_consume_commands(
+                        &mut self.bus,
+                        queue,
+                        plugin_id,
+                        protocol_id,
+                        context.token(),
+                    );
+
+                    return Ok(GlobalProtocolId(context.token().id()));
+                }
+
+                Err(PluginError::ProtocolIsBusy {
+                    protocol: api.name.clone().into_boxed_str(),
+                })
+            }
         }
-
-        if let Some(owner) = context.try_get_owner() {
-            Self::push_consume_commands(queue, plugin_id, protocol_id, global_id, owner);
-        } else {
-            log::debug!("Wait protocol provider");
-        }
-
-        Ok(global_id)
     }
 
     fn apply_queue(&mut self, mut command: Vec<Command>) {
         for command in command.drain(..) {
             match command {
-                Command::ProtocolDeclared { owner, consumer } => {
+                Command::ProtocolDeclared {
+                    provider,
+                    protocol,
+                    consumer,
+                } => {
                     self.get_system_mut()
-                        .send_protocol_declared(owner, consumer);
+                        .send_protocol_declared(provider, protocol, consumer);
                 }
-                Command::ConsumerAppeared { owner, consumer } => {
+                Command::ConsumerAppeared {
+                    provider,
+                    protocol,
+                    consumer,
+                } => {
                     self.get_system_mut()
-                        .send_consumer_appeared(owner, consumer);
-                }
-                Command::ProvideApi { request } => {
-                    self.bus.set_permission(request);
+                        .send_consumer_appeared(provider, protocol, consumer);
                 }
             }
         }
@@ -298,10 +374,8 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         self.provide_system_protocol(id);
         self.apply_queue(command);
 
-        //self.bus.update_lookup_table(id);
-        //self.bus.update_lookup_table(SYSTEM_PLUGIN);
         self.get_system_mut()
-            .send_protocol_declared(SYSTEM_OWNER, id);
+            .send_protocol_declared(SYSTEM_PLUGIN, SYSTEM_PROTOCOL, id);
     }
 
     fn resolve_dependencies(
@@ -390,22 +464,29 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
                 let context = self.registry.undeclare_protocol(global_id);
                 to_send_undeclared.push(context);
             } else {
-                let protocol = self.registry.get_mut_protocol_context(global_id);
+                let protocol = self.registry.get_context_mut(global_id);
                 protocol.remove_consumer(id);
-                to_send_disappeared.push(protocol.get_owner());
+                to_send_disappeared
+                    .push((protocol.token().provider(), protocol.token().local_id()));
             }
         }
 
-        for owner in to_send_disappeared {
-            self.get_system_mut().send_consumer_disappeared(owner, id);
+        for (provider, protocol) in to_send_disappeared {
+            self.get_system_mut()
+                .send_consumer_disappeared(provider, protocol, id);
         }
 
         for context in to_send_undeclared {
-            let owner = context.get_owner();
+            let token = context.token();
             for (consumer, _) in context.consumer_list() {
-                self.get_system_mut()
-                    .send_protocol_undeclared(owner, consumer);
+                // TODO: unset permission
+                self.get_system_mut().send_protocol_undeclared(
+                    token.provider(),
+                    token.local_id(),
+                    consumer,
+                );
             }
+            self.bus.permissions().remove_protocol(context.take_token());
         }
 
         //TODO: обнулить слайсы в lookup table
@@ -537,7 +618,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         self.bus.subscribers()
     }
 
-    pub const fn protocol_registry(&self) -> &ProtocolRegistry {
+    pub const fn protocol_registry(&self) -> &ProtocolRegistry<MG> {
         &self.registry
     }
 

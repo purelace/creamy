@@ -2,7 +2,10 @@
 
 use std::sync::{Mutex, OnceLock};
 
-use framebus::{SubscriberLookupData, define_bus};
+use framebus::{
+    define_bus,
+    permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
+};
 use framebus_core::{ProtocolId, Subscriber, SubscriberId, UntypedMessage};
 use libfuzzer_sys::fuzz_target;
 
@@ -76,13 +79,22 @@ fn init() -> Mutex<Wrapper> {
     let result = bus.remove_subscriber(SubscriberId::new_u8(2).unwrap());
     assert!(result.is_ok());
 
-    bus.set_permission(SubscriberLookupData {
-        global_protocol: ONE,
-        sender_protocol: ONE,
-        destination_protocol: ONE,
-        sender: fuzzer_id,
-        destination: reader_id2,
-    });
+    let protocol = bus
+        .permissions()
+        .create_protocol(ProvidedProtocol {
+            provider: fuzzer_id,
+            local_protocol: ONE,
+            direction: ProtocolDirection::ProviderToConsumer,
+        })
+        .unwrap();
+
+    bus.permissions().create_permission(
+        &protocol,
+        ProtocolConsumer {
+            consumer: reader_id2,
+            local_protocol: ONE,
+        },
+    );
 
     Mutex::new(Wrapper { bus, out })
 }

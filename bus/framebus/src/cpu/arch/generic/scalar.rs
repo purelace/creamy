@@ -3,7 +3,7 @@ use framebus_core::Subscriber;
 use crate::{
     core::UntypedMessage,
     cpu::{PipelineData, runner::InstructionRunner, set::InstructionSet},
-    permissions::PermissionTalbe,
+    permissions::PermissionTable,
     sys::SubscriberRange,
 };
 
@@ -14,7 +14,7 @@ impl ScalarInstructionSet {
     // * Проверяем права доступа и корректность dst, если он некорректный, то обнуляется
     #[inline(always)]
     fn prepare_single_message<const MG: usize, const MS: usize>(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         message: &mut UntypedMessage,
@@ -47,7 +47,7 @@ impl ScalarInstructionSet {
 
     #[inline(always)]
     pub fn prepare_and_send_to<const MG: usize, const MS: usize>(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage],
@@ -78,7 +78,7 @@ where
 
     #[inline(always)]
     fn prepare_and_send_exactly(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage; 1],
@@ -89,7 +89,7 @@ where
 
     #[inline(always)]
     fn prepare_and_send_remainder(
-        permissions: &PermissionTalbe<MG, MS>,
+        permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
         read: &[UntypedMessage],

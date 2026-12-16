@@ -2,22 +2,18 @@ use alloc::boxed::Box;
 
 use creamy_engine_core::bus::core::{SubscriberId, buffer::DynOutBuf};
 use creamy_sdk::{
-    Sender,
+    ProtocolId, Sender,
     api::{Panic, Plugin},
     message::Metadata,
     stream::ReaderError,
 };
 use smol_str::SmolStr;
 
-use crate::{
-    generated::{
-        dispatcher::{Dispatcher, MessageHandler},
-        system::{
-            ConsumerAppeared, ConsumerDisappeared, Log, LogType, ProtocolDeclared,
-            ProtocolUndeclared,
-        },
+use crate::generated::{
+    dispatcher::{Dispatcher, MessageHandler},
+    system::{
+        ConsumerAppeared, ConsumerDisappeared, Log, LogType, ProtocolDeclared, ProtocolUndeclared,
     },
-    registry::Owner,
 };
 
 pub struct System<const MS: usize> {
@@ -70,10 +66,14 @@ impl<const MS: usize> System<MS> {
         self.plugins -= 1;
     }
 
-    pub fn send_protocol_declared(&mut self, owner: Owner, consumer: SubscriberId) {
+    pub fn send_protocol_declared(
+        &mut self,
+        provider: SubscriberId,
+        protocol: ProtocolId,
+        consumer: SubscriberId,
+    ) {
         log::debug!(
-            "Protocol `{}` declared for `{}@{consumer}`",
-            owner.protocol_id(),
+            "Protocol `{protocol}` declared for `{}@{consumer}`",
             self.get_plugin_name(consumer),
         );
 
@@ -81,25 +81,35 @@ impl<const MS: usize> System<MS> {
             self.out.send(
                 &ProtocolDeclared::PREPARED
                     .with_dst(consumer)
-                    .with_provider(owner.provider_id().as_u8())
-                    .with_protocol_id(owner.protocol_id().as_u8())
+                    .with_provider(provider.as_u8())
+                    .with_protocol_id(protocol.as_u8())
             )
         );
     }
 
-    pub fn send_protocol_undeclared(&mut self, owner: Owner, consumer: SubscriberId) {
-        log::debug!("Protocol '{}' undeclared", owner.protocol_id());
+    pub fn send_protocol_undeclared(
+        &mut self,
+        provider: SubscriberId,
+        protocol: ProtocolId,
+        consumer: SubscriberId,
+    ) {
+        log::debug!("Protocol '{protocol}' undeclared");
         assert!(
             self.out.send(
                 &ProtocolUndeclared::PREPARED
                     .with_dst(consumer)
-                    .with_protocol_id(owner.protocol_id().as_u8())
-                    .with_provider(owner.provider_id().as_u8())
+                    .with_protocol_id(protocol.as_u8())
+                    .with_provider(provider.as_u8())
             )
         );
     }
 
-    pub fn send_consumer_appeared(&mut self, owner: Owner, consumer: SubscriberId) {
+    pub fn send_consumer_appeared(
+        &mut self,
+        provider: SubscriberId,
+        protocol: ProtocolId,
+        consumer: SubscriberId,
+    ) {
         log::debug!(
             "Consumer '{}@{consumer}' appeared",
             self.get_plugin_name(consumer)
@@ -108,14 +118,19 @@ impl<const MS: usize> System<MS> {
         assert!(
             self.out.send(
                 &ConsumerAppeared::PREPARED
-                    .with_dst(owner.provider_id())
-                    .with_protocol_id(owner.protocol_id().as_u8())
+                    .with_dst(provider)
+                    .with_protocol_id(protocol.as_u8())
                     .with_consumer_id(consumer.as_u8())
             )
         );
     }
 
-    pub fn send_consumer_disappeared(&mut self, owner: Owner, consumer: SubscriberId) {
+    pub fn send_consumer_disappeared(
+        &mut self,
+        provider: SubscriberId,
+        protocol: ProtocolId,
+        consumer: SubscriberId,
+    ) {
         log::debug!(
             "Consumer `{}@{consumer}` disappeared",
             self.get_plugin_name(consumer)
@@ -123,8 +138,8 @@ impl<const MS: usize> System<MS> {
         assert!(
             self.out.send(
                 &ConsumerDisappeared::PREPARED
-                    .with_dst(owner.provider_id())
-                    .with_protocol_id(owner.protocol_id().as_u8())
+                    .with_dst(provider)
+                    .with_protocol_id(protocol.as_u8())
                     .with_consumer_id(consumer.as_u8())
             )
         );

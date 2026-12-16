@@ -3,9 +3,10 @@ mod general;
 use std::collections::HashMap;
 
 use framebus::{
-    BusError, SubscriberLookupData,
+    BusError,
     core::{ProtocolId, Subscriber, SubscriberId, UntypedMessage},
     define_bus,
+    permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
 };
 
 use crate::general::EmptySubscriber;
@@ -143,23 +144,35 @@ impl Subscribers {
     }
 }
 
+const ONE: ProtocolId = ProtocolId::new_u8(1).unwrap();
 #[test]
 fn register_and_unregister() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = MessageBus::<Subscribers>::new();
     let dns_id = bus.add_subscriber(DnsSubscriber::new)?;
+
+    let protocol = bus
+        .permissions()
+        .create_protocol(ProvidedProtocol {
+            provider: dns_id,
+            local_protocol: ONE,
+            direction: ProtocolDirection::ProviderToConsumer,
+        })
+        .unwrap();
 
     macro_rules! add {
         ($ident: expr) => {{
             let id = bus.add_subscriber(|inc, out| {
                 Subscribers::Resolver(Resolver::new(inc, out, $ident))
             })?;
-            bus.set_permission(SubscriberLookupData {
-                global_protocol: ProtocolId::new_u8(1).unwrap(),
-                sender_protocol: ProtocolId::new_u8(1).unwrap(),
-                destination_protocol: ProtocolId::new_u8(1).unwrap(),
-                sender: dns_id,
-                destination: id,
-            });
+
+            bus.permissions().create_permission(
+                &protocol,
+                ProtocolConsumer {
+                    consumer: id,
+                    local_protocol: ONE,
+                },
+            );
+
             id
         }};
     }

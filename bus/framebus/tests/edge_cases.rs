@@ -1,4 +1,7 @@
-use framebus::{SubscriberLookupData, define_bus};
+use framebus::{
+    define_bus,
+    permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
+};
 use framebus_core::{ProtocolId, Subscriber, UntypedMessage};
 
 define_bus! {
@@ -49,13 +52,22 @@ fn init() -> (MessageBus, OutBuf) {
         .add_subscriber(|inc, out| Box::new(Reader { inc, _out: out }) as Box<dyn Subscriber>)
         .unwrap();
 
-    bus.set_permission(SubscriberLookupData {
-        global_protocol: ProtocolId::new_u8(12).unwrap(),
-        sender_protocol: ProtocolId::new_u8(1).unwrap(),
-        destination_protocol: ProtocolId::new_u8(10).unwrap(),
-        sender: fuzzer_id,
-        destination: reader_id,
-    });
+    let permissions = bus.permissions();
+    let protocol = permissions
+        .create_protocol(ProvidedProtocol {
+            provider: fuzzer_id,
+            local_protocol: ProtocolId::new_u8(1).unwrap(),
+            direction: ProtocolDirection::ProviderToConsumer,
+        })
+        .unwrap();
+
+    permissions.create_permission(
+        &protocol,
+        ProtocolConsumer {
+            consumer: reader_id,
+            local_protocol: ProtocolId::new_u8(10).unwrap(),
+        },
+    );
 
     (bus, out)
 }
