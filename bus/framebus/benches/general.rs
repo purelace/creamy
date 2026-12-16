@@ -77,6 +77,7 @@ impl<S: SenderFn<M>, const M: usize> Subscriber for BenchmarkSender<S, M> {
 pub struct SimpleSubscriber<const M: usize> {
     incoming: IncBuf<M>,
     _outgoing: OutBuf<M>,
+    read: usize,
 }
 
 impl<const M: usize> SimpleSubscriber<M> {
@@ -85,6 +86,7 @@ impl<const M: usize> SimpleSubscriber<M> {
         Self {
             incoming,
             _outgoing: outgoing,
+            read: 0,
         }
     }
 }
@@ -95,7 +97,14 @@ impl<const M: usize> Subscriber for SimpleSubscriber<M> {
             let val =
                 unsafe { std::ptr::read_unaligned(std::ptr::from_ref(&msg).cast::<[u64; 4]>()) };
             std::hint::black_box(val);
+            self.read += 1;
         }
+    }
+}
+
+impl<const M: usize> Drop for SimpleSubscriber<M> {
+    fn drop(&mut self) {
+        assert_ne!(self.read, 0);
     }
 }
 
