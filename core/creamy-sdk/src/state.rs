@@ -1,5 +1,10 @@
 use alloc::boxed::Box;
-use core::ops::{Deref, DerefMut};
+use core::{
+    cell::UnsafeCell,
+    mem::ManuallyDrop,
+    ops::{Deref, DerefMut},
+    ptr::NonNull,
+};
 
 use framebus_core::{
     Subscriber,
@@ -19,10 +24,10 @@ use crate::{
 };
 
 pub struct PluginState<P: Plugin> {
-    inc: DynIncBuf,
-    table: Box<Table>,
-    plugin: P,
+    plugin: ManuallyDrop<P>,
     delegate: P::Delegate,
+    inc: DynIncBuf,
+    table: NonNull<UnsafeCell<Table>>,
 }
 
 impl<P: Plugin> Deref for PluginState<P> {
@@ -48,17 +53,16 @@ impl<P: Plugin> Subscriber for PluginState<P> {
 impl<P: Plugin> PluginState<P> {
     #[must_use]
     pub fn new(inc: DynIncBuf, out: DynOutBuf, data: P::CustomData) -> Option<Self> {
-        let table = Box::new(Table::EMPTY);
-        let ptr = core::ptr::from_ref(table.as_ref());
+        let table_ptr = Box::into_raw(Box::new(UnsafeCell::new(Table::EMPTY)));
         let handler = P::OnOverflow::default();
-        let sender = Sender::new(out, ptr, handler);
+        let sender = Sender::new(out, UnsafeCell::raw_get(table_ptr.cast_const()), handler);
 
         let plugin = P::init(sender, data)?;
         Some(Self {
-            inc,
-            table,
-            plugin,
+            plugin: ManuallyDrop::new(plugin),
             delegate: P::Delegate::default(),
+            inc,
+            table: unsafe { NonNull::new_unchecked(table_ptr) },
         })
     }
 
@@ -74,29 +78,44 @@ impl<P: Plugin> PluginState<P> {
         }
         self.plugin.notify();
     }
+
+    #[inline]
+    const fn table(&mut self) -> &mut Table {
+        unsafe { self.table.as_mut().get_mut() }
+    }
 }
 
 impl<P: Plugin> MessageHandler for PluginState<P> {
     fn handle_protocol_declared(&mut self, message: ProtocolDeclared) {
-        self.table.add(message.protocol_id, message.provider);
+        self.table().add(message.protocol_id, message.provider);
         P::Delegate::handle_on_protocol_enabled_event(message.protocol_id, &mut self.plugin);
     }
 
     fn handle_protocol_undeclared(&mut self, message: ProtocolUndeclared) {
-        self.table.remove(message.protocol_id, message.provider);
+        self.table().remove(message.protocol_id, message.provider);
         P::Delegate::handle_on_protocol_disabled_event(message.protocol_id, &mut self.plugin);
     }
 
     fn handle_consumer_appeared(&mut self, message: ConsumerAppeared) {
-        self.table.add(message.protocol_id, message.consumer_id);
+        self.table().add(message.protocol_id, message.consumer_id);
     }
 
     fn handle_consumer_disappeared(&mut self, message: ConsumerDisappeared) {
-        self.table.remove(message.protocol_id, message.consumer_id);
+        self.table()
+            .remove(message.protocol_id, message.consumer_id);
     }
 
     fn handle_unknown_message(&mut self, dispatch_value: u32, message: UntypedMessage) {
         self.delegate
             .dispatch_message(dispatch_value, message, &mut self.plugin);
+    }
+}
+
+impl<P: Plugin> Drop for PluginState<P> {
+    fn drop(&mut self) {
+        unsafe {
+            ManuallyDrop::drop(&mut self.plugin);
+            drop(Box::from_non_null(self.table));
+        }
     }
 }
