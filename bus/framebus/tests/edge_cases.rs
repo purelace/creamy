@@ -33,8 +33,8 @@ impl Subscriber for Reader {
     }
 }
 
-fn init() -> (MessageBus, OutBuf) {
-    let mut bus = MessageBus::new();
+fn init() -> (FrameBus, OutBuf) {
+    let mut bus = FrameBus::new();
     let inc = IncBuf::default();
     let out = OutBuf::default();
     let fuzzer_id = bus
@@ -130,7 +130,7 @@ impl Subscriber for Sender {
 
 #[test]
 fn self_send() {
-    let mut bus = MessageBus::<Box<dyn Subscriber>>::new();
+    let mut bus = FrameBus::<Box<dyn Subscriber>>::new();
     let inc = IncBuf::default();
     let mut out = OutBuf::default();
     bus.add_subscriber_with(

@@ -16,7 +16,7 @@ define_bus! {
 }
 
 struct Wrapper {
-    bus: MessageBus,
+    bus: FrameBus,
     out: OutBuf,
 }
 
@@ -50,7 +50,7 @@ impl Subscriber for Reader {
 const ONE: ProtocolId = ProtocolId::new_u8(1).unwrap();
 
 fn init() -> Mutex<Wrapper> {
-    let mut bus = MessageBus::default();
+    let mut bus = FrameBus::default();
     let inc = IncBuf::default();
     let out = OutBuf::default();
     let fuzzer_id = bus

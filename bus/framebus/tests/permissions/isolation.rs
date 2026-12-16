@@ -116,7 +116,7 @@ impl Subscribers {
 }
 
 fn send_ping_and_tick(
-    bus: &mut MessageBus<Subscribers>,
+    bus: &mut FrameBus<Subscribers>,
     server: SubscriberId,
     client0: SubscriberId,
     client1: SubscriberId,
@@ -131,7 +131,7 @@ fn send_ping_and_tick(
 }
 
 fn assert_pong(
-    bus: &MessageBus<Subscribers>,
+    bus: &FrameBus<Subscribers>,
     client0: SubscriberId,
     client1: SubscriberId,
     f: impl Fn(Option<&Pong>) -> bool,
@@ -145,7 +145,7 @@ fn assert_pong(
 
 #[test]
 fn isolation() -> Result<(), Box<dyn core::error::Error>> {
-    let mut bus = MessageBus::<Subscribers>::default();
+    let mut bus = FrameBus::<Subscribers>::default();
     let server = bus.add_subscriber(DedicatedServer::new)?;
     let client0 = bus.add_subscriber(Client::new)?;
     let client1 = bus.add_subscriber(Client::new)?;

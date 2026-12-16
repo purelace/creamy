@@ -135,7 +135,7 @@ const ONEP: ProtocolId = ProtocolId::new_u8(1).unwrap();
 
 #[test]
 fn spoof_subscriber_and_spam() -> Result<(), Box<dyn core::error::Error>> {
-    let mut bus = MessageBus::<Service>::new();
+    let mut bus = FrameBus::<Service>::new();
     let daemon_id = bus.add_subscriber(Daemon::new)?;
     let journal_id = bus.add_subscriber(Journal::new)?;
 

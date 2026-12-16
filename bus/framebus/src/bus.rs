@@ -82,7 +82,7 @@ const fn is_valid_message_parameter<const MM: usize>() -> bool {
 }
 
 #[derive(Debug)]
-pub struct MessageBus<const MM: usize, const MG: usize, const MS: usize, S = Box<dyn Subscriber>>
+pub struct FrameBus<const MM: usize, const MG: usize, const MS: usize, S = Box<dyn Subscriber>>
 where
     S: Subscriber,
 {
@@ -93,7 +93,7 @@ where
     pipeline: MessagePipeline<S, MM, MG, MS>,
 }
 
-impl<const MM: usize, const MG: usize, const MS: usize, S> Default for MessageBus<MM, MG, MS, S>
+impl<const MM: usize, const MG: usize, const MS: usize, S> Default for FrameBus<MM, MG, MS, S>
 where
     S: Subscriber,
 {
@@ -102,7 +102,7 @@ where
     }
 }
 
-impl<const MM: usize, const MG: usize, const MS: usize, S> MessageBus<MM, MG, MS, S>
+impl<const MM: usize, const MG: usize, const MS: usize, S> FrameBus<MM, MG, MS, S>
 where
     S: Subscriber,
 {
@@ -155,7 +155,7 @@ where
     /// ```
     /// # include!("../docs/doc.rs");
     /// fn main() {
-    ///     let mut bus = MessageBus::<Sub>::new();
+    ///     let mut bus = FrameBus::<Sub>::new();
     ///
     ///     let allocated_id = bus.alloc_id().unwrap();
     ///     let id0 = bus.add_subscriber(Sub::new).unwrap();
@@ -176,7 +176,7 @@ where
     /// ```
     /// # include!("../docs/doc.rs");
     /// fn main() {
-    ///     let mut bus = MessageBus::<Sub>::new();
+    ///     let mut bus = FrameBus::<Sub>::new();
     ///
     ///     let allocated_id = bus.alloc_id().unwrap();
     ///
@@ -218,7 +218,7 @@ where
     /// ```
     /// # include!("../docs/doc.rs");
     /// fn main() {
-    ///     let mut bus = MessageBus::<Sub>::new();
+    ///     let mut bus = FrameBus::<Sub>::new();
     ///     let allocated_id = bus.alloc_id().unwrap();
     ///
     ///     let inc = IncBuf::new();
@@ -251,7 +251,7 @@ where
     /// ```
     /// # include!("../docs/doc.rs");
     /// fn main() {
-    ///     let mut bus = MessageBus::<Sub>::new();
+    ///     let mut bus = FrameBus::<Sub>::new();
     ///     let allocated_id = bus.alloc_id().unwrap();
     ///
     ///     let id = bus.insert_subscriber(allocated_id, Sub::new);
@@ -394,7 +394,7 @@ where
 }
 
 #[cfg_attr(coverage_nightly, coverage(off))]
-impl<const MM: usize, const MG: usize, const MS: usize, S> MessageBus<MM, MG, MS, S>
+impl<const MM: usize, const MG: usize, const MS: usize, S> FrameBus<MM, MG, MS, S>
 where
     S: Subscriber,
 {

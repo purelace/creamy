@@ -147,7 +147,7 @@ impl Subscribers {
 const ONE: ProtocolId = ProtocolId::new_u8(1).unwrap();
 #[test]
 fn register_and_unregister() -> Result<(), Box<dyn std::error::Error>> {
-    let mut bus = MessageBus::<Subscribers>::new();
+    let mut bus = FrameBus::<Subscribers>::new();
     let dns_id = bus.add_subscriber(DnsSubscriber::new)?;
 
     let protocol = bus
@@ -214,7 +214,7 @@ fn register_and_unregister() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn bus_exceed_error() -> Result<(), Box<dyn std::error::Error>> {
-    let mut bus = MessageBus::<EmptySubscriber<MAX_MESSAGES>>::new();
+    let mut bus = FrameBus::<EmptySubscriber<MAX_MESSAGES>>::new();
     assert_eq!(bus.subscribers(), 0);
 
     for _ in 1..MAX_SUBSCRIBERS {
@@ -234,7 +234,7 @@ fn bus_exceed_error() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn subscriber_remove() {
-    let mut bus = MessageBus::<EmptySubscriber<MAX_MESSAGES>>::new();
+    let mut bus = FrameBus::<EmptySubscriber<MAX_MESSAGES>>::new();
 
     let ids = (1..MAX_SUBSCRIBERS)
         .map(|_| bus.add_subscriber(EmptySubscriber::new).unwrap())
@@ -253,7 +253,7 @@ fn subscriber_remove() {
 #[test]
 fn send_remove_request_twice() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus =
-        MessageBus::<Legacy, EmptyDriver, MAX_MESSAGES, EmptySubscriber>::new(EmptyDriver);
+        FrameBus::<Legacy, EmptyDriver, MAX_MESSAGES, EmptySubscriber>::new(EmptyDriver);
     let id = bus.add_subscriber(IncBuf::new(), OutBuf::new(), EmptySubscriber)?;
 
     assert!(bus.remove_subscriber(id).is_ok());
@@ -266,7 +266,7 @@ fn send_remove_request_twice() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn remove_subscriber_with_incorrect_id() {
-    let mut bus = MessageBus::<EmptySubscriber<MAX_MESSAGES>>::new();
+    let mut bus = FrameBus::<EmptySubscriber<MAX_MESSAGES>>::new();
     let result = bus.remove_subscriber(
         // SAFETY: 31 != 0
         unsafe { SubscriberId::new_unchecked(31) },

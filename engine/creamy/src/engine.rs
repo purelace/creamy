@@ -6,7 +6,7 @@ use core::num::NonZeroU8;
 use creamy_engine_core::{
     InEvent, Module, ModuleEvent, ModuleToken, PollStatus, Runtime,
     bus::{
-        AllocatedId, MessageBus,
+        AllocatedId, FrameBus,
         core::{
             SubscriberId,
             buffer::{IncBuf, OutBuf},
@@ -99,7 +99,7 @@ pub struct PluginEngine<
     const MS: usize,
 > {
     runtime: R,
-    bus: MessageBus<MM, MG, MS, PluginData<R, P, MM, MS>>,
+    bus: FrameBus<MM, MG, MS, PluginData<R, P, MM, MS>>,
     registry: ProtocolRegistry<MG>,
     errors: Vec<PluginError>,
     data: Box<[PluginProtocolList; MS]>,
@@ -113,7 +113,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
     PluginEngine<R, P, MM, MG, MS>
 {
     fn setup_system_plugin(
-        bus: &mut MessageBus<MM, MG, MS, PluginData<R, P, MM, MS>>,
+        bus: &mut FrameBus<MM, MG, MS, PluginData<R, P, MM, MS>>,
     ) -> ProtocolToken {
         let inc = IncBuf::default();
         let out = OutBuf::default();
@@ -144,7 +144,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
     }
 
     pub fn new(runtime: R) -> Self {
-        let mut bus = MessageBus::default();
+        let mut bus = FrameBus::default();
         let system_protocol = Self::setup_system_plugin(&mut bus);
 
         Self {
@@ -200,7 +200,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
     }
 
     fn push_consume_commands(
-        bus: &mut MessageBus<MM, MG, MS, PluginData<R, P, MM, MS>>,
+        bus: &mut FrameBus<MM, MG, MS, PluginData<R, P, MM, MS>>,
         queue: &mut Vec<Command>,
         consumer: SubscriberId,
         local_protocol: ProtocolId,

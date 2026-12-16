@@ -23,7 +23,7 @@ pub mod core {
     pub use framebus_core::*;
 }
 
-pub use bus::{AllocatedId, MessageBus};
+pub use bus::{AllocatedId, FrameBus};
 pub use error::BusError;
 
 #[macro_export]
@@ -39,8 +39,8 @@ macro_rules! define_bus {
         pub const MAX_SUBSCRIBERS: usize = $ms;
         pub type IncBuf = $crate::core::buffer::IncBuf<$mm>;
         pub type OutBuf = $crate::core::buffer::OutBuf<$mm>;
-        pub type MessageBus<S = alloc::boxed::Box<dyn $crate::core::Subscriber>> =
-            $crate::MessageBus<$mm, $mg, $ms, S>;
+        pub type FrameBus<S = alloc::boxed::Box<dyn $crate::core::Subscriber>> =
+            $crate::FrameBus<$mm, $mg, $ms, S>;
     };
 }
 

@@ -14,7 +14,7 @@ define_bus! {
     max_subscribers: 255,
 }
 
-type Bus<S> = MessageBus<S>;
+type Bus<S> = FrameBus<S>;
 
 #[derive(Debug)]
 struct TestListener<const A: usize> {

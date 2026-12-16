@@ -2,7 +2,7 @@
 #![allow(clippy::missing_panics_doc)]
 
 use framebus::{
-    MessageBus,
+    FrameBus,
     core::Subscriber,
     permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
 };
@@ -100,7 +100,7 @@ impl<const M: usize> Subscriber for SimpleSubscriber<M> {
 }
 
 pub type BenchBus<F, const MM: usize, const MG: usize, const MS: usize> =
-    MessageBus<MM, MG, MS, Subscribers<F, MM>>;
+    FrameBus<MM, MG, MS, Subscribers<F, MM>>;
 
 const ONE: ProtocolId = ProtocolId::new_u8(1).unwrap();
 
