@@ -28,10 +28,8 @@ members = [
     "core/creamy-binary",
     "core/creamy-binary-derive",
     "core/creamy-manifest",
-    "core/creamy-phf",
     "core/creamy-sdk",
     "core/creamy-sdk-wasm",
-    "core/creamy-phf",
 
     "tools/creamy-devkit-cli",
     "tools/creamy-libgen",
@@ -58,7 +56,6 @@ creamy-template = { path = "tools/creamy-template" }
 
 # Core (no_std)
 creamy-manifest = { path = "core/creamy-manifest" }
-creamy-phf = { path = "core/creamy-phf" }
 creamy-sdk = { path = "core/creamy-sdk" }
 
 # Engine

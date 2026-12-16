@@ -10,7 +10,6 @@ workspace = true
 [dependencies]
 creamy-binary.path = "../../core/creamy-binary"
 creamy-manifest.workspace = true
-creamy-phf.workspace = true
 creamy-xmlc.workspace = true
 anyhow.workspace = true
 
