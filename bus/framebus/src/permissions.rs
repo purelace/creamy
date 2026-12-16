@@ -191,4 +191,8 @@ impl<const MG: usize, const MS: usize> PermissionTable<MG, MS> {
     pub(crate) const fn receive(&self) -> &[u8] {
         &self.receive
     }
+
+    pub(crate) const fn provider(&self) -> &[u8; MG] {
+        &self.providers
+    }
 }

@@ -144,7 +144,6 @@ fn assert_pong(
 }
 
 #[test]
-#[ignore = "reason"]
 fn isolation() -> Result<(), Box<dyn core::error::Error>> {
     let mut bus = MessageBus::<Subscribers>::default();
     let server = bus.add_subscriber(DedicatedServer::new)?;

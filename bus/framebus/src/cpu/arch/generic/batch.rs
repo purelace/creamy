@@ -23,14 +23,17 @@ impl<const C: usize> Batch<C> {
         let dst_not_equal_src = message.dst != src;
 
         let sender_index = src as usize * MG + message.protocol as usize;
-        let global_protocol = unsafe { *permissions.send().get_unchecked(sender_index) };
+        let global_protocol = unsafe { *permissions.send().get_unchecked(sender_index) } as usize;
 
-        let destination_index = (message.dst as usize * MG + global_protocol as usize)
-            * usize::from(dst_in_valid_range);
+        let destination_index =
+            (message.dst as usize * MG + global_protocol) * usize::from(dst_in_valid_range);
         let destination_protocol =
             unsafe { *permissions.receive().get_unchecked(destination_index) };
 
-        let is_valid = u8::from(destination_protocol != 0 && dst_not_equal_src);
+        let provider = unsafe { *permissions.provider().get_unchecked(global_protocol) };
+        let can_send = src == provider || message.dst == provider;
+
+        let is_valid = u8::from(destination_protocol != 0 && dst_not_equal_src && can_send);
         let final_dst = is_valid * message.dst;
 
         // Устанавливаем актуальное значение
