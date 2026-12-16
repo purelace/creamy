@@ -28,4 +28,5 @@ pub mod system {
     pub use crate::generated::system::*;
 }
 
+pub use framebus_core::impl_typed_message;
 pub use sender::Sender;

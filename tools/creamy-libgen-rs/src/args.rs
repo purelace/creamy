@@ -9,20 +9,12 @@ pub struct Args {
 }
 
 impl Args {
-    pub(crate) fn typed_message_trait_path(&self) -> String {
-        format!("{}::message::TypedMessage", self.creamy_sdk_path)
-    }
-
     pub(crate) fn untyped_message_path(&self) -> String {
         format!("{}::message::UntypedMessage", self.creamy_sdk_path)
     }
 
     pub(crate) fn message_trait_path(&self) -> String {
         format!("{}::message::Message", self.creamy_sdk_path)
-    }
-
-    pub(crate) fn message_size_path(&self) -> String {
-        format!("{}::defines::MESSAGE_SIZE", self.creamy_sdk_path)
     }
 
     pub(crate) fn cast_message_fn_path(&self) -> String {
@@ -99,5 +91,13 @@ impl Args {
 
     pub(crate) fn version_path(&self) -> String {
         format!("{}::manifest::Version", self.engine_core_path)
+    }
+
+    pub(crate) fn zeroed_trait_path(&self) -> String {
+        format!("{}::message::Zeroed", self.creamy_sdk_path)
+    }
+
+    pub(crate) fn init_pads_path(&self) -> String {
+        format!("{}::message::InitPads", self.creamy_sdk_path)
     }
 }

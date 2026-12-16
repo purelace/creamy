@@ -14,7 +14,7 @@ where
     I: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
     let array = &args.array_path();
-    let (sum, fields) = format_fields(args, symbol.fields.clone());
+    let (sum, fields) = format_fields(args, symbol.fields.clone(), false);
 
     let mut params = Vec::new();
     let ctor_args = symbol

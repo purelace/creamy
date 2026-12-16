@@ -50,6 +50,7 @@ fn build_sum(items: Vec<String>) -> String {
 fn format_fields<'a>(
     args: &Args,
     fields: impl Iterator<Item = EnrichedFieldSymbol<'a>>,
+    include_paddings: bool,
 ) -> (String, Vec<Tokens>) {
     let array = args.array_path();
     let mut size = vec![];
@@ -89,7 +90,7 @@ fn format_fields<'a>(
                 }
                 EnrichedFieldType::Special(_) => unreachable!(),
             };
-            Some(field_entry(f.name, &t, f.metadata.padding, &f.docs))
+            Some(field_entry(f.name, &t, f.metadata.padding && !include_paddings, &f.docs))
         })
         .collect::<Vec<_>>();
 

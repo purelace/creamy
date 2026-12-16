@@ -38,11 +38,21 @@ where
         PrimitiveRepr::I64 => "i64",
     };
 
+    let zeroed_trait = args.zeroed_trait_path();
+    let init_pads_trait = args.init_pads_path();
     quote! {
         $derives
         #[repr($repr)]
         pub enum $name {
             $variants
+        }
+
+        unsafe impl $zeroed_trait for $name {}
+        unsafe impl $init_pads_trait for $name {
+            type Output = Self;
+            fn init(&self) -> Self::Output {
+                *self
+            }
         }
 
         impl $name {

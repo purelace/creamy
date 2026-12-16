@@ -64,7 +64,7 @@ impl<const M: usize> OutBuf<M> {
             let mut ptr = self.write_ptr().as_ptr();
 
             for msg in iter.rev() {
-                ptr.write(cast_message(msg));
+                ptr.write(msg.init());
                 ptr = ptr.add(1);
             }
         }
@@ -238,7 +238,7 @@ impl DynOutBuf {
             let mut ptr = self.write_ptr().as_ptr();
 
             for msg in iter.rev() {
-                ptr.write(cast_message(msg));
+                ptr.write(msg.init());
                 ptr = ptr.add(1);
             }
         }
@@ -262,7 +262,7 @@ impl DynOutBuf {
 
     /// Returns `false` if the buffer is full
     #[must_use]
-    pub const fn send<M: TypedMessage>(&mut self, message: &M) -> bool {
+    pub fn send<M: TypedMessage>(&mut self, message: &M) -> bool {
         self.send_internal_typed(message)
     }
 
@@ -274,9 +274,8 @@ impl DynOutBuf {
     }
 
     #[must_use]
-    pub(crate) const fn send_internal_typed<M: TypedMessage>(&mut self, message: &M) -> bool {
-        let untyped = unsafe { &*core::ptr::from_ref::<M>(message).cast::<UntypedMessage>() };
-        self.send_internal_untyped(untyped)
+    pub(crate) fn send_internal_typed<M: TypedMessage>(&mut self, message: &M) -> bool {
+        self.send_internal_untyped(&message.init())
     }
 
     #[must_use]

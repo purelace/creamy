@@ -5,7 +5,6 @@ use creamy_libgen::{
 };
 use genco::{lang::rust::Tokens, quote};
 
-use super::field_entry;
 use crate::{args::Args, derive::generate_derive, path_to_string, symbols::generate_docs};
 
 pub fn generate_builder_pattern<'s, I>(args: &Args, symbol: &EnrichedMessageSymbol<'s, I>) -> Tokens
@@ -50,13 +49,8 @@ where
         .collect::<Vec<_>>();
 
     let n = symbol.name;
-    let size = args.message_size_path();
     quote! {
         impl __Raw$n {
-            const _ASSERT_SIZE: () = {
-                assert!(size_of::<__Raw$n>() == $size);
-            };
-
             $functions
         }
     }
@@ -105,53 +99,14 @@ fn generate_message_trait_impl<'s>(
     }
 }
 
-pub fn generate_typed_message_trait_impl(args: &Args, message: &str) -> Tokens {
-    let t = args.typed_message_trait_path();
-    let sub_id = args.subscriber_id_path();
-    let protocol_id = args.protocol_id_path();
-    quote! {
-        impl $t for __Raw$message {
-            fn dst(&self) -> u8 {
-                self.dst.as_u8()
-            }
-
-            fn with_dst(&mut self, value: $sub_id) -> &mut Self {
-                self.dst = value;
-                self
-            }
-
-            fn src(&self) -> u8 {
-                self.src.as_u8()
-            }
-
-            fn protocol(&self) -> u8 {
-                self.protocol.as_u8()
-            }
-
-            fn with_protocol(&mut self, value: $protocol_id) -> &mut Self {
-                self.protocol = value;
-                self
-            }
-
-            fn kind(&self) -> u8 {
-                self.kind
-            }
-
-            fn with_kind(&mut self, value: u8) -> &mut Self {
-                self.kind = value;
-                self
-            }
-        }
-    }
-}
-
 pub fn generate_basic_field_list<'s>(
     args: &Args,
     fields: impl Iterator<Item = EnrichedFieldSymbol<'s>>,
+    is_pub: bool,
 ) -> Vec<Tokens> {
     fields
         .map(|f| {
-            let t = match f.kind {
+            let kind = match f.kind {
                 EnrichedFieldType::Type { name, id: _ } => path_to_string(&args.module_name, &name),
                 EnrichedFieldType::StaticArray { kind, len, id: _ } => {
                     format!("[{}; {len}]", path_to_string(&args.module_name, &kind))
@@ -162,8 +117,22 @@ pub fn generate_basic_field_list<'s>(
                 },
                 EnrichedFieldType::HeapArray { .. } => unreachable!(),
             };
+            let name = f.name;
+            let docs = &f.docs;
 
-            field_entry(f.name, &t, f.metadata.padding, &f.docs)
+            if f.metadata.padding {
+                let t: Tokens = quote!($name: $kind);
+                let x = format!("\n/* {} */\n", t.to_string().unwrap());
+                quote! {
+                    $(x)
+                }
+            } else {
+                let docs = generate_docs(docs);
+                quote! {
+                    $docs
+                    $(if is_pub {pub}) $name: $kind,
+                }
+            }
         })
         .collect::<Vec<_>>()
 }
@@ -175,8 +144,8 @@ where
     let name = symbol.name;
     let docs = generate_docs(symbol.docs);
     let derive = generate_derive(args, &[]);
-    let raw_fields = generate_basic_field_list(args, symbol.fields.clone());
-    let user_fields = generate_basic_field_list(args, symbol.fields.clone().skip(4));
+    let raw_fields = generate_basic_field_list(args, symbol.fields.clone().skip(4), false);
+    let user_fields = generate_basic_field_list(args, symbol.fields.clone().skip(4), true);
     let parts_fields = symbol
         .fields
         .clone()
@@ -197,7 +166,6 @@ where
         .count()
         == 0;
 
-    let typed_message_impl = generate_typed_message_trait_impl(args, name);
     let message_impl = generate_message_trait_impl(
         args,
         name,
@@ -212,12 +180,12 @@ where
     let protocol_id = &args.protocol_id_path();
     let protocol = symbol.protocol;
     let kind = symbol.kind;
+    let sdk_path = args.creamy_sdk_path;
     quote! {
-        #[doc(hidden)]
-        #[derive(Debug, Copy, Clone)]
-        #[repr(C, align(32))]
-        pub struct __Raw$name {
-            $raw_fields
+        $sdk_path::impl_typed_message! {
+            __Raw$name {
+                $raw_fields
+            }
         }
 
         impl __Raw$name {
@@ -262,7 +230,6 @@ where
             };
         }
 
-        $typed_message_impl
         $message_impl
         $builder_impl
     }

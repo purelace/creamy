@@ -2,7 +2,11 @@ use core::fmt::Debug;
 
 use static_assertions::assert_eq_size;
 
-use crate::{ProtocolId, SubscriberId, defines::MESSAGE_SIZE, message::TypedMessage};
+use crate::{
+    ProtocolId, SubscriberId,
+    defines::MESSAGE_SIZE,
+    message::{InitPads, TypedMessage, Zeroed},
+};
 
 assert_eq_size!(UntypedMessage, [u8; MESSAGE_SIZE]);
 
@@ -15,6 +19,15 @@ pub struct UntypedMessage {
     pub src: u8,
     pub kind: u8,
     pub payload: [u8; 28],
+}
+
+unsafe impl Zeroed for UntypedMessage {}
+unsafe impl InitPads for UntypedMessage {
+    type Output = Self;
+    #[inline]
+    fn init(&self) -> Self::Output {
+        *self
+    }
 }
 
 #[cfg_attr(coverage_nightly, coverage(off))]

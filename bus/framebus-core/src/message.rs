@@ -1,8 +1,53 @@
 use core::fmt::Debug;
 
-use crate::{ProtocolId, SubscriberId};
+use crate::{ProtocolId, SubscriberId, UntypedMessage};
 
-pub trait TypedMessage: Debug + Copy + Clone {
+pub unsafe trait Zeroed {}
+pub unsafe trait InitPads {
+    type Output: Zeroed;
+    fn init(&self) -> Self::Output;
+}
+
+macro_rules! impl_init_pads {
+    ($target:path) => {
+        unsafe impl Zeroed for $target {}
+        unsafe impl InitPads for $target {
+            type Output = Self;
+            #[inline(always)]
+            fn init(&self) -> Self::Output {
+                *self
+            }
+        }
+    };
+}
+
+impl_init_pads!(u8);
+impl_init_pads!(u16);
+impl_init_pads!(u32);
+impl_init_pads!(u64);
+impl_init_pads!(u128);
+
+impl_init_pads!(i8);
+impl_init_pads!(i16);
+impl_init_pads!(i32);
+impl_init_pads!(i64);
+impl_init_pads!(i128);
+
+impl_init_pads!(f32);
+impl_init_pads!(f64);
+
+impl_init_pads!(bool);
+
+unsafe impl<const N: usize> Zeroed for [u8; N] {}
+unsafe impl<const N: usize> InitPads for [u8; N] {
+    type Output = Self;
+    #[inline]
+    fn init(&self) -> Self::Output {
+        *self
+    }
+}
+
+pub trait TypedMessage: Debug + Copy + Clone + InitPads<Output = UntypedMessage> {
     fn dst(&self) -> u8;
     fn with_dst(&mut self, dst: SubscriberId) -> &mut Self;
     fn src(&self) -> u8;
@@ -29,6 +74,56 @@ macro_rules! impl_typed_message {
             $(
                 pub $name: $type,
             )*
+        }
+
+        impl $target {
+            #[doc(hidden)]
+            const _ASSERT_SIZE: () = {
+                assert!(size_of::<$target>() == 32);
+            };
+
+            #[doc(hidden)]
+            fn __assert_impl<T: $crate::message::InitPads>() {}
+            const _ASSERT: () = {
+                $(
+                    let _ = Self::__assert_impl::<$type>;
+                )*
+            };
+        }
+
+        unsafe impl $crate::message::InitPads for $target {
+            type Output = $crate::UntypedMessage;
+            #[inline(always)]
+            fn init(&self) -> Self::Output {
+                let mut buf = [0u8; 32];
+
+                unsafe {
+                    let src_ptr = core::ptr::from_ref(self).cast::<u8>();
+                    let dst_ptr = buf.as_mut_ptr();
+
+                    macro_rules! copy_field {
+                        ($field:ident) => {
+                            let offset = core::mem::offset_of!(Self, $field);
+                            let size = core::mem::size_of_val(&self.$field);
+                            core::ptr::copy_nonoverlapping(
+                                src_ptr.add(offset),
+                                dst_ptr.add(offset),
+                                size,
+                            );
+                        };
+                    }
+
+                    copy_field!(dst);
+                    copy_field!(protocol);
+                    copy_field!(src);
+                    copy_field!(kind);
+                    $(
+                        copy_field!($name);
+                    )*
+
+                    core::mem::transmute::<[u8; 32], $crate::UntypedMessage>(buf)
+                }
+            }
         }
 
         impl $crate::message::TypedMessage for $target {

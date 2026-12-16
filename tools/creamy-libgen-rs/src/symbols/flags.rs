@@ -157,11 +157,21 @@ where
     let bitxor = generate_bitxor_impl(name, repr);
     let iterator = generate_iterator_impl(name, repr, options.len());
     let debug = generate_debug_impl(name, symbol.options);
-
+    let zeroed_trait = args.zeroed_trait_path();
+    let init_pads_trait = args.init_pads_path();
     quote! {
         #[derive($derives)]
         #[repr(transparent)]
         pub struct $name($repr);
+
+        unsafe impl $zeroed_trait for $name {}
+        unsafe impl $init_pads_trait for $name {
+            type Output = Self;
+            fn init(&self) -> Self::Output {
+                *self
+            }
+        }
+
         #[allow(non_upper_case_globals)]
         impl $name {
             $options

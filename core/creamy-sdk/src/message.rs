@@ -1,7 +1,7 @@
 use framebus_core::{ProtocolId, SubscriberId};
 pub use framebus_core::{
     UntypedMessage,
-    message::{TypedMessage, cast_message},
+    message::{InitPads, TypedMessage, Zeroed, cast_message},
 };
 
 use crate::{Sender, api::OverflowHandler, stream::StreamMessage};
