@@ -75,7 +75,7 @@ as-guard = "0.2.0"
 idmint = { version = "0.8.0" }
 tracing = { version = "0.1.45", default-features = false, features = ["attributes"] }
 log = "0.4.35"
-rustc-hash = { version = "2.1.4", default-features = false}
+rustc-hash = { version = "2.1.5", default-features = false}
 hashbrown = { version = "0.17.2", features = ["serde"] }
 
 
