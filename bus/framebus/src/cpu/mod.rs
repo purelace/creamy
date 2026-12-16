@@ -3,16 +3,15 @@ use core::marker::PhantomData;
 use as_guard::AsGuard;
 use framebus_core::{Subscriber, buffer::reference::RefMutBuf};
 
+use self::{batching::Batching, offsets::Offsets};
 use crate::{
     bus::SubscriberData,
-    cpu::{
-        arch::AvailableStrategy,
-        offsets::{MAX_SLICE_SIZE, Offsets},
-    },
     permissions::PermissionTable,
     sys::{FramePool, SubscriberRange},
 };
 
+mod batch;
+mod batching;
 mod offsets;
 mod runner;
 mod set;
@@ -32,117 +31,13 @@ impl PipelinePlan {
     }
 }
 
-pub trait Strategy {
-    fn add_offset(offsets: &mut Offsets, count: usize);
-    fn get_bucket_idx(count: usize) -> usize;
-    fn get_write_ptr(offsets: Offsets) -> [u8; MAX_SLICE_SIZE];
-}
-
-macro_rules! define_strategy {
-    {
-        $name: ident,
-        $last_from:literal .. => [$last_field: ident | $last_runner:path] $(,)?
-        $(
-            $from:literal .. $to:literal => [$field: ident | $runner:path] $(,)?
-        )*
-    } => {
-        use $crate::cpu::{
-            Strategy,
-            StrategyRunner,
-            MessagePipeline,
-            PipelineData,
-            offsets::{Offsets, MAX_SLICE_SIZE},
-            set::InstructionSet,
-            runner::InstructionRunner
-        };
-
-        pub struct $name;
-        impl Strategy for $name {
-            #[inline(always)]
-            fn add_offset(offsets: &mut Offsets, count: usize) {
-                offsets.$last_field += u8::from(count >= $last_from);
-                $(
-                    offsets.$field += u8::from(($from..$to).contains(&count));
-                )*
-                offsets.ignore = u8::from(count == 0);
-            }
-
-            #[inline(always)]
-            fn get_bucket_idx(count: usize) -> usize {
-                0 $( + usize::from(count < $to))* + usize::from(count == 0)
-            }
-
-            #[inline(always)]
-            fn get_write_ptr(offsets: Offsets) -> [u8; MAX_SLICE_SIZE] {
-                let mut ptrs = [0u8; MAX_SLICE_SIZE];
-                let mut current = 0;
-
-                current += offsets.$last_field;
-
-                let mut i = 1;
-                $(
-                    ptrs[i] = current;
-                    current += offsets.$field;
-                    i += 1;
-                )*
-
-                ptrs[i] = current;
-
-                ptrs
-            }
-        }
-
-        impl<S, const MM: usize, const MG: usize, const MS: usize> StrategyRunner<S, MM, MG, MS> for $name
-        where
-            S: $crate::core::Subscriber,
-        {
-            #[cfg_attr(feature = "tracing",
-                tracing::instrument(skip_all, name = "bus::run", level = "trace")
-            )]
-            #[inline(always)]
-            fn run(pipeline: &mut MessagePipeline<S, MM, MG, MS>, data: &mut PipelineData<S, MM, MG, MS>) {
-                let mut total_offset = 0;
-
-                macro_rules! slice {
-                    ($inner_field: ident) => {{
-                        let offset = pipeline.plan.offsets.$inner_field as usize;
-                        let indices_slice = &pipeline.plan.indices[total_offset..total_offset + offset];
-                        let indices_slice = unsafe {&*core::ptr::from_ref(indices_slice)};
-                        #[allow(unused_assignments)]
-                        {
-                            total_offset += offset;
-                        }
-                        indices_slice
-                    }};
-                }
-
-                if pipeline.plan.offsets.$last_field != 0 {
-                    <$last_runner>::prepare_batches(slice!($last_field), data);
-                    pipeline.batch_messages(data);
-                    <$last_runner>::send_batches(pipeline, data);
-                    data.memory.frames.clear();
-                }
-
-                $(
-                    if pipeline.plan.offsets.$field != 0 {
-                        <$runner>::prepare_and_send_direct_all(slice!($field), data);
-                    }
-                )*
-            }
-        }
-    };
-}
-
-mod arch;
-
 impl PipelinePlan {
     #[inline(always)]
-    fn prepare<ST, SU, const MM: usize, const MG: usize, const MS: usize>(
+    fn prepare<S, const MM: usize, const MG: usize, const MS: usize>(
         &mut self,
-        data: &PipelineData<SU, MM, MG, MS>,
+        data: &PipelineData<S, MM, MG, MS>,
     ) where
-        ST: Strategy,
-        SU: Subscriber,
+        S: Subscriber,
     {
         self.offsets.reset();
         self.indices = [0; 256];
@@ -150,29 +45,22 @@ impl PipelinePlan {
         for src in data.subscriber_range {
             let sub_data = &data.memory.subscribers[src.as_usize()];
             let count = sub_data.outgoing_ref().count();
-            ST::add_offset(&mut self.offsets, count as usize);
+            Batching::add_offset(&mut self.offsets, count as usize);
         }
 
-        let mut write_ptr = ST::get_write_ptr(self.offsets);
+        let mut write_ptr = Batching::get_write_ptr(self.offsets);
 
         for src in data.subscriber_range {
             let sub_data = &data.memory.subscribers[src.as_usize()];
             let count = sub_data.outgoing_ref().count();
 
-            let bucket_idx = ST::get_bucket_idx(count as usize);
+            let bucket_idx = Batching::get_bucket_idx(count as usize);
 
             let pos = write_ptr[bucket_idx];
             self.indices[pos as usize] = src.as_u8();
             write_ptr[bucket_idx] += 1;
         }
     }
-}
-
-pub trait StrategyRunner<S, const MM: usize, const MG: usize, const MS: usize>
-where
-    S: Subscriber,
-{
-    fn run(pipeline: &mut MessagePipeline<S, MM, MG, MS>, data: &mut PipelineData<S, MM, MG, MS>);
 }
 
 #[derive(Default, Debug, Copy, Clone)]
@@ -205,8 +93,8 @@ where
         tracing::instrument(skip_all, name = "bus::dispatch_messages", level = "trace")
     )]
     pub(crate) fn dispatch_messages(&mut self, data: &mut PipelineData<S, MM, MG, MS>) {
-        self.plan.prepare::<AvailableStrategy, S, MM, MG, MS>(data);
-        AvailableStrategy::run(self, data);
+        self.plan.prepare::<S, MM, MG, MS>(data);
+        Batching::run(self, data);
     }
 
     #[inline(always)]
