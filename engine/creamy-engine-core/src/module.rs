@@ -1,5 +1,4 @@
-use core::ptr::NonNull;
-
+use framebus::core::buffer::{IncBuf, OutBuf};
 use idmint::{Coin, impls::U8Mint};
 
 use crate::scanner::ApiScanner;
@@ -53,7 +52,7 @@ pub struct EngineEvent {
 
 pub trait Module<const M: usize> {
     type ApiScanner: ApiScanner<Module = Self>;
-    fn incoming_ptr(&self) -> NonNull<u8>;
-    fn outgoing_ptr(&self) -> NonNull<u8>;
+    fn inc_buf(&self) -> IncBuf<M>;
+    fn out_buf(&self) -> OutBuf<M>;
     fn notify(&mut self);
 }

@@ -3,6 +3,7 @@ use core::ptr::NonNull;
 use creamy_binary::{BinaryReader, ReadError};
 use creamy_engine_core::{
     Module,
+    bus::core::buffer::{IncBuf, OutBuf},
     manifest::Package,
     scanner::{Access, ApiScanner, ProtocolApi},
 };
@@ -114,12 +115,12 @@ impl ApiScanner for MemoryScanner {
 
 impl<const M: usize> Module<M> for WasmPlugin {
     type ApiScanner = MemoryScanner;
-    fn incoming_ptr(&self) -> NonNull<u8> {
-        self.incoming_ptr
+    fn inc_buf(&self) -> IncBuf<M> {
+        unsafe { IncBuf::from_ptr(self.incoming_ptr, false) }
     }
 
-    fn outgoing_ptr(&self) -> NonNull<u8> {
-        self.outgoing_ptr
+    fn out_buf(&self) -> OutBuf<M> {
+        unsafe { OutBuf::from_ptr(self.outgoing_ptr, false) }
     }
 
     fn notify(&mut self) {

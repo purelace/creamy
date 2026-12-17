@@ -429,8 +429,8 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
                     })
             }
             ModuleType::Module { module } => {
-                let inc = unsafe { IncBuf::<MM>::from_ptr(module.incoming_ptr(), false) };
-                let out = unsafe { OutBuf::<MM>::from_ptr(module.outgoing_ptr(), false) };
+                let inc = module.inc_buf();
+                let out = module.out_buf();
                 self.bus.insert_subscriber_with(
                     inc,
                     out,

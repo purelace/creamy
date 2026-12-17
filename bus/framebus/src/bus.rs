@@ -321,6 +321,10 @@ where
             return Err(BusError::SubscriberNotRegistered);
         };
 
+        // TODO: fix
+        data.incoming = IncBuf::default();
+        data.outgoing = OutBuf::default();
+
         self.permissions.reset_permissions(id);
         self.mint.recycle(id);
 

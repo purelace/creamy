@@ -22,7 +22,7 @@ mod plugin {
     };
 
     use crate::{
-        IncBuf, OutBuf,
+        IncBuf, MAX_MESSAGES, OutBuf,
         executor::{
             dispatcher::{Dispatcher, MessageHandler},
             math::{Execute, ExecutionResult, Operation, SelectOperation},
@@ -102,14 +102,14 @@ mod plugin {
         }
     }
 
-    impl<const M: usize> Module<M> for Executor {
+    impl Module<MAX_MESSAGES> for Executor {
         type ApiScanner = Scanner<Self>;
-        fn incoming_ptr(&self) -> core::ptr::NonNull<u8> {
-            self.inc.get_ptr().cast()
+        fn inc_buf(&self) -> IncBuf {
+            self.inc.clone()
         }
 
-        fn outgoing_ptr(&self) -> core::ptr::NonNull<u8> {
-            self.out.get_ptr().cast()
+        fn out_buf(&self) -> OutBuf {
+            self.out.clone()
         }
 
         fn notify(&mut self) {
@@ -242,7 +242,7 @@ struct Solver {
     queue: Vec<Executor>,
 }
 
-impl<const M: usize> Runtime<M> for Solver {
+impl Runtime<MAX_MESSAGES> for Solver {
     type Error = !;
     type Module = Executor;
 
@@ -261,7 +261,10 @@ impl<const M: usize> Runtime<M> for Solver {
         })
     }
 
-    fn poll_module(&mut self, _: ModuleToken) -> Result<PollStatus<Self::Module, M>, Self::Error> {
+    fn poll_module(
+        &mut self,
+        _: ModuleToken,
+    ) -> Result<PollStatus<Self::Module, MAX_MESSAGES>, Self::Error> {
         Ok(PollStatus::Ok(self.queue.pop().expect(
             "engine guarantees 1:1 call between take_event and take_module",
         )))
