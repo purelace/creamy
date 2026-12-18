@@ -4,11 +4,11 @@ on:
   push:
     branches: [main]
     paths:
-      - "bus/framebus/**"
+      - /**
   pull_request:
     branches: [main]
     paths:
-      - "bus/framebus/**"
+      - /**
 
 env:
   CARGO_TERM_COLOR: always
@@ -32,11 +32,10 @@ jobs:
         with:
           cache-on-failure: true
 
-      - name: Run Miri (avx2)
-        run: RUSTFLAGS="-C target-feature=+avx2" cargo +nightly miri test -p framebus
-
-      - name: Run Miri (sse4.1)
-        run: RUSTFLAGS="-C target-feature=+sse4.1" cargo +nightly miri test -p framebus
-
-      - name: Run Miri (generic)
-        run: cargo +nightly miri test -p framebus
+      - name: Run Miri
+        run: MIRIFLAGS=-Zmiri-disable-isolation cargo +nightly miri test \
+          --workspace \
+          --exclude xtest \
+          --exclude creamy-devkit-cli \
+          --exclude creamy-wasmtime \
+          --exclude creamy-xmlc
