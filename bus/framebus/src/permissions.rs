@@ -91,7 +91,6 @@ impl<const MG: usize, const MS: usize> PermissionTable<MG, MS> {
         })
     }
 
-    #[allow(clippy::needless_pass_by_value)]
     pub fn insert_protocol(
         &mut self,
         protocol: ProvidedProtocol,
@@ -106,7 +105,6 @@ impl<const MG: usize, const MS: usize> PermissionTable<MG, MS> {
         }
     }
 
-    #[allow(clippy::needless_pass_by_value)]
     pub fn dealloc_protocol(&mut self, token: AllocatedProtocolToken) {
         self.mint.recycle(token.global_id);
     }
@@ -122,13 +120,11 @@ impl<const MG: usize, const MS: usize> PermissionTable<MG, MS> {
         })
     }
 
-    #[allow(clippy::needless_pass_by_value)]
     pub fn remove_protocol(&mut self, protocol: ProtocolToken) {
         self.mint.recycle(protocol.global_id);
         self.providers[protocol.global_id.as_usize()] = 0;
     }
 
-    #[allow(clippy::needless_pass_by_value)]
     pub fn create_permission(&mut self, token: &ProtocolToken, consumer: ProtocolConsumer) {
         if matches!(
             token.direction,

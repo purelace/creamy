@@ -193,7 +193,6 @@ where
     ///     assert_eq!(key2.id().as_u8(), 1);
     /// }
     /// ```
-    #[allow(clippy::needless_pass_by_value)]
     pub fn dealloc_id(&mut self, id: AllocatedId) {
         self.mint.recycle(id.0);
     }
