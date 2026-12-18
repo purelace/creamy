@@ -31,18 +31,18 @@ pub use error::BusError;
 #[macro_export]
 macro_rules! define_bus {
     (
-        max_messages: $mm: expr,
-        max_protocols: $mg: expr,
+        max_frames: $mf: expr,
+        max_protocols: $mp: expr,
         max_subscribers: $ms: expr,
     ) => {
         extern crate alloc;
-        pub const MAX_MESSAGES: usize = $mm;
-        pub const MAX_PROTOCOLS: usize = $mg;
+        pub const MAX_FRAMES: usize = $mf;
+        pub const MAX_PROTOCOLS: usize = $mp;
         pub const MAX_SUBSCRIBERS: usize = $ms;
-        pub type IncBuf = $crate::core::buffer::IncBuf<$mm>;
-        pub type OutBuf = $crate::core::buffer::OutBuf<$mm>;
+        pub type IncBuf = $crate::core::buffer::IncBuf<$mf>;
+        pub type OutBuf = $crate::core::buffer::OutBuf<$mf>;
         pub type FrameBus<S = alloc::boxed::Box<dyn $crate::core::Subscriber>> =
-            $crate::FrameBus<$mm, $mg, $ms, S>;
+            $crate::FrameBus<$mf, $mp, $ms, S>;
     };
 }
 

@@ -12,7 +12,7 @@ mod single {
     use crate::general::init_bus_custom;
 
     define_bus! {
-        max_messages: 1024,
+        max_frames: 1024,
         max_protocols: 64,
         max_subscribers: 32,
     }
@@ -31,7 +31,7 @@ mod single {
         c.bench_function("send_single_message", |b| {
             b.iter_batched_ref(
                 || {
-                    init_bus_custom::<_, MAX_MESSAGES, MAX_PROTOCOLS, MAX_SUBSCRIBERS>(
+                    init_bus_custom::<_, MAX_FRAMES, MAX_PROTOCOLS, MAX_SUBSCRIBERS>(
                         vec![2],
                         send_single,
                         1,
@@ -56,7 +56,7 @@ mod multiple {
     use crate::general::init_bus_custom;
 
     define_bus! {
-        max_messages: 1024,
+        max_frames: 1024,
         max_protocols: 64,
         max_subscribers: 32,
     }
@@ -76,7 +76,7 @@ mod multiple {
 
         assert!(
             out.send_many_iter_with_count(iter, total_count),
-            "Available capacity: {MAX_MESSAGES}",
+            "Available capacity: {MAX_FRAMES}",
         );
     }
 
@@ -84,7 +84,7 @@ mod multiple {
         c.bench_function("send_multiple_ordered", |b| {
             b.iter_batched_ref(
                 || {
-                    init_bus_custom::<_, MAX_MESSAGES, MAX_PROTOCOLS, MAX_SUBSCRIBERS>(
+                    init_bus_custom::<_, MAX_FRAMES, MAX_PROTOCOLS, MAX_SUBSCRIBERS>(
                         vec![2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
                         send_multiple,
                         16,
@@ -109,7 +109,7 @@ mod _4k {
     use crate::general::init_bus_custom;
 
     define_bus! {
-        max_messages: 16000,
+        max_frames: 16000,
         max_protocols: 128,
         max_subscribers: 32,
     }
@@ -133,7 +133,7 @@ mod _4k {
         c.bench_function("send_single_4k", |b| {
             b.iter_batched_ref(
                 || {
-                    init_bus_custom::<_, MAX_MESSAGES, MAX_PROTOCOLS, MAX_SUBSCRIBERS>(
+                    init_bus_custom::<_, MAX_FRAMES, MAX_PROTOCOLS, MAX_SUBSCRIBERS>(
                         vec![2],
                         send_single_4k_sender,
                         1,
@@ -158,7 +158,7 @@ mod _65k {
     use crate::general::init_bus_custom;
 
     define_bus! {
-        max_messages: 65535,
+        max_frames: 65535,
         max_protocols: 128,
         max_subscribers: 32,
     }
@@ -183,7 +183,7 @@ mod _65k {
         c.bench_function("send_multiple_65k", |b| {
             b.iter_batched_ref(
                 || {
-                    init_bus_custom::<_, MAX_MESSAGES, MAX_PROTOCOLS, MAX_SUBSCRIBERS>(
+                    init_bus_custom::<_, MAX_FRAMES, MAX_PROTOCOLS, MAX_SUBSCRIBERS>(
                         vec![2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
                         send_mutlitple_65k_sender,
                         16,

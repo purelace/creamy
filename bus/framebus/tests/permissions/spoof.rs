@@ -8,7 +8,7 @@ use framebus_core::{
 };
 
 define_bus! {
-    max_messages: 1024,
+    max_frames: 1024,
     max_protocols: 32,
     max_subscribers: 32,
 }

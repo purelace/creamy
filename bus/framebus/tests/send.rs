@@ -9,7 +9,7 @@ use framebus::{
 use framebus_core::{ProtocolId, SubscriberId};
 
 define_bus! {
-    max_messages: 11000,
+    max_frames: 11000,
     max_protocols: 128,
     max_subscribers: 255,
 }

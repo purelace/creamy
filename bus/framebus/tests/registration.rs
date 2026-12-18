@@ -12,7 +12,7 @@ use framebus::{
 use crate::general::EmptySubscriber;
 
 define_bus! {
-    max_messages: 1024,
+    max_frames: 1024,
     max_protocols: 32,
     max_subscribers: 32,
 }
@@ -214,7 +214,7 @@ fn register_and_unregister() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn bus_exceed_error() -> Result<(), Box<dyn std::error::Error>> {
-    let mut bus = FrameBus::<EmptySubscriber<MAX_MESSAGES>>::new();
+    let mut bus = FrameBus::<EmptySubscriber<MAX_FRAMES>>::new();
     assert_eq!(bus.subscribers(), 0);
 
     for _ in 1..MAX_SUBSCRIBERS {
@@ -234,7 +234,7 @@ fn bus_exceed_error() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn subscriber_remove() {
-    let mut bus = FrameBus::<EmptySubscriber<MAX_MESSAGES>>::new();
+    let mut bus = FrameBus::<EmptySubscriber<MAX_FRAMES>>::new();
 
     let ids = (1..MAX_SUBSCRIBERS)
         .map(|_| bus.add_subscriber(EmptySubscriber::new).unwrap())

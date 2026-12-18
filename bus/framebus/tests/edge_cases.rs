@@ -5,7 +5,7 @@ use framebus::{
 use framebus_core::{ProtocolId, Subscriber, UntypedMessage};
 
 define_bus! {
-    max_messages: 2048,
+    max_frames: 2048,
     max_protocols: 128,
     max_subscribers: 128,
 }
