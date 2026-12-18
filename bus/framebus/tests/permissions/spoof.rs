@@ -3,7 +3,7 @@ use framebus::{
     permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
 };
 use framebus_core::{
-    ProtocolId, Subscriber, SubscriberId, UntypedMessage, impl_typed_message,
+    ProtocolId, Subscriber, SubscriberId, UntypedMessage, impl_named_key, impl_typed_message,
     message::cast_message, subscribers,
 };
 
@@ -122,27 +122,22 @@ subscribers! {
     Malware => Malware,
 }
 
-impl Service {
-    fn as_malware_mut(&mut self) -> &mut Malware {
-        match self {
-            Service::Daemon(_) | Service::Journal(_) => unreachable!(),
-            Service::Malware(s) => s,
-        }
-    }
-}
+impl_named_key!(Self for Daemon => Service::Daemon);
+impl_named_key!(Self for Journal => Service::Journal);
+impl_named_key!(Self for Malware => Service::Malware);
 
 const ONEP: ProtocolId = ProtocolId::new_u8(1).unwrap();
 
 #[test]
 fn spoof_subscriber_and_spam() -> Result<(), Box<dyn core::error::Error>> {
     let mut bus = FrameBus::<Service>::new();
-    let daemon_id = bus.add_subscriber(Daemon::new)?;
-    let journal_id = bus.add_subscriber(Journal::new)?;
+    let daemon_key = bus.add_named_subscriber::<Daemon>(Daemon::new)?;
+    let journal_key = bus.add_named_subscriber::<Journal>(Journal::new)?;
 
     let permissions = bus.permissions();
     let protocol = permissions
         .create_protocol(ProvidedProtocol {
-            provider: journal_id,
+            provider: journal_key.id(),
             local_protocol: ONEP,
             direction: ProtocolDirection::ConsumerToProvider,
         })
@@ -151,7 +146,7 @@ fn spoof_subscriber_and_spam() -> Result<(), Box<dyn core::error::Error>> {
     permissions.create_permission(
         &protocol,
         ProtocolConsumer {
-            consumer: daemon_id,
+            consumer: daemon_key.id(),
             local_protocol: ONEP,
         },
     );
@@ -159,13 +154,14 @@ fn spoof_subscriber_and_spam() -> Result<(), Box<dyn core::error::Error>> {
     bus.tick();
     bus.tick();
 
-    bus.remove_subscriber(journal_id)?;
-    let malware_id = bus.add_subscriber(Malware::new)?;
-    assert_eq!(journal_id, malware_id);
+    let journal_id = journal_key.id();
+    bus.remove_subscriber(journal_key)?;
+    let malware_key = bus.add_named_subscriber::<Malware>(Malware::new)?;
+    assert_eq!(journal_id, malware_key.id());
 
     bus.tick();
 
-    let malware = bus.get_subscriber_mut(malware_id).unwrap().as_malware_mut();
+    let malware = bus.get_named_subscriber_mut(&malware_key);
     assert_ne!(&malware.decrypted_passwords, &[0xdead_beef]);
 
     malware.spam();

@@ -119,24 +119,24 @@ pub fn init_bus_custom<F: SenderFn<MM>, const MM: usize, const MG: usize, const 
     subs: usize,
 ) -> Result<BenchBus<F, MM, MG, MS>, Box<dyn std::error::Error>> {
     let mut bus = BenchBus::new();
-    let sender_id =
+    let sender_key =
         bus.add_subscriber(move |inc, out| BenchmarkSender::new(out, inc, indices, function))?;
 
     let global_protocol = bus
         .permissions()
         .create_protocol(ProvidedProtocol {
-            provider: sender_id,
+            provider: sender_key.id(),
             local_protocol: ONE,
             direction: ProtocolDirection::ProviderToConsumer,
         })
         .unwrap();
 
     for _ in 0..subs {
-        let listener_id = bus.add_subscriber(SimpleSubscriber::new)?;
+        let listener_key = bus.add_subscriber(SimpleSubscriber::new)?;
         bus.permissions().create_permission(
             &global_protocol,
             ProtocolConsumer {
-                consumer: listener_id,
+                consumer: listener_key.id(),
                 local_protocol: ONE,
             },
         );

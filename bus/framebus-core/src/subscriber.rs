@@ -129,4 +129,62 @@ macro_rules! subscribers {
     };
 }
 
+#[macro_export]
+macro_rules! impl_named_key {
+    (@impl $src:ident::$variant:ident) => {
+        fn wrap(value: Self::Value) -> $src {
+            $src::$variant(value)
+        }
+
+        #[inline(always)]
+        unsafe fn extract(input: $src) -> Self::Output {
+            unsafe {
+                let $src::$variant(value) = input else {
+                    core::hint::unreachable_unchecked();
+                };
+                value
+            }
+        }
+
+        #[inline(always)]
+        unsafe fn extract_ref(input: &$src) -> &Self::Output {
+            unsafe {
+                let $src::$variant(value) = input else {
+                    core::hint::unreachable_unchecked();
+                };
+                value
+            }
+        }
+
+        #[inline(always)]
+        unsafe fn extract_mut(input: &mut $src) -> &mut Self::Output {
+            unsafe {
+                let $src::$variant(value) = input else {
+                    core::hint::unreachable_unchecked();
+                };
+                value
+            }
+        }
+    };
+
+    (Self for $target:ty => $src:ident::$variant:ident) => {
+        impl $crate::KeyName<$src> for $target {
+            type Output = $target;
+            type Value = $target;
+
+            impl_named_key!(@impl $src::$variant);
+        }
+    };
+
+    ($key:ident $([ $( $gen:tt ),+ ])? for $target:ty => $src:ident::$variant:ident) => {
+        pub struct $key;
+        impl $crate::KeyName<$src> for $key {
+            type Output = $target;
+            type Value = $target;
+
+            impl_named_key!(@impl $src::$variant);
+        }
+    };
+}
+
 impl_downcast!(Subscriber);

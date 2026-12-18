@@ -1,9 +1,11 @@
 use framebus::{
     define_bus,
+    key::Key,
     permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
 };
 use framebus_core::{
-    ProtocolId, Subscriber, SubscriberId, impl_typed_message, message::cast_message, subscribers,
+    ProtocolId, Subscriber, SubscriberId, impl_named_key, impl_typed_message,
+    message::cast_message, subscribers,
 };
 
 define_bus! {
@@ -20,18 +22,18 @@ const PROTOCOL: ProtocolId = ProtocolId::new_u8(30).unwrap();
 const PING: u8 = 1;
 
 #[derive(Debug)]
-struct DedicatedServer {
+struct Server {
     inc: IncBuf,
     out: OutBuf,
 }
 
-impl DedicatedServer {
+impl Server {
     const fn new(inc: IncBuf, out: OutBuf) -> Self {
         Self { inc, out }
     }
 }
 
-impl Subscriber for DedicatedServer {
+impl Subscriber for Server {
     fn notify(&mut self) {
         while let Some(message) = self.inc.pop() {
             assert_eq!(message.kind, PING);
@@ -50,7 +52,7 @@ impl Subscriber for DedicatedServer {
 }
 
 #[derive(Debug)]
-struct Client {
+pub struct Client {
     inc: IncBuf,
     out: OutBuf,
     serial: u32,
@@ -95,68 +97,56 @@ impl Subscriber for Client {
 
 subscribers! {
     Subscribers,
-    Server => DedicatedServer,
+    Server => Server,
     Client => Client,
 }
 
-impl Subscribers {
-    const fn as_client(&self) -> &Client {
-        match self {
-            Subscribers::Server(_) => unreachable!(),
-            Subscribers::Client(s) => s,
-        }
-    }
-
-    const fn as_client_mut(&mut self) -> &mut Client {
-        match self {
-            Subscribers::Server(_) => unreachable!(),
-            Subscribers::Client(s) => s,
-        }
-    }
-}
+impl_named_key!(Client0 for Client => Subscribers::Client);
+impl_named_key!(Client1 for Client => Subscribers::Client);
+impl_named_key!(Self for Server => Subscribers::Server);
 
 fn send_ping_and_tick(
     bus: &mut FrameBus<Subscribers>,
-    server: SubscriberId,
-    client0: SubscriberId,
-    client1: SubscriberId,
+    server: &Key<Server>,
+    client0: &Key<Client0>,
+    client1: &Key<Client1>,
 ) {
-    let client = bus.get_subscriber_mut(client0).unwrap().as_client_mut();
-    client.send_ping(server);
+    let client = bus.get_named_subscriber_mut(client0);
+    client.send_ping(server.id());
 
-    let client = bus.get_subscriber_mut(client1).unwrap().as_client_mut();
-    client.send_ping(server);
+    let client = bus.get_named_subscriber_mut(client1);
+    client.send_ping(server.id());
 
     bus.full_tick();
 }
 
 fn assert_pong(
     bus: &FrameBus<Subscribers>,
-    client0: SubscriberId,
-    client1: SubscriberId,
+    client0: &Key<Client0>,
+    client1: &Key<Client1>,
     f: impl Fn(Option<&Pong>) -> bool,
 ) {
-    let client = bus.get_subscriber(client0).unwrap().as_client();
+    let client = bus.get_named_subscriber(client0);
     assert!(f(client.last_pong.as_ref()));
 
-    let client = bus.get_subscriber(client1).unwrap().as_client();
+    let client = bus.get_named_subscriber(client1);
     assert!(f(client.last_pong.as_ref()));
 }
 
 #[test]
 fn isolation() -> Result<(), Box<dyn core::error::Error>> {
     let mut bus = FrameBus::<Subscribers>::default();
-    let server = bus.add_subscriber(DedicatedServer::new)?;
-    let client0 = bus.add_subscriber(Client::new)?;
-    let client1 = bus.add_subscriber(Client::new)?;
+    let server = bus.add_named_subscriber::<Server>(Server::new)?;
+    let client0 = bus.add_named_subscriber::<Client0>(Client::new)?;
+    let client1 = bus.add_named_subscriber::<Client1>(Client::new)?;
 
-    send_ping_and_tick(&mut bus, server, client0, client1);
-    assert_pong(&bus, client0, client1, |p| p.is_none());
+    send_ping_and_tick(&mut bus, &server, &client0, &client1);
+    assert_pong(&bus, &client0, &client1, |p| p.is_none());
 
     let permissions = bus.permissions();
     let protocol = permissions
         .create_protocol(ProvidedProtocol {
-            provider: server,
+            provider: server.id(),
             local_protocol: PROTOCOL,
             direction: ProtocolDirection::Both,
         })
@@ -165,7 +155,7 @@ fn isolation() -> Result<(), Box<dyn core::error::Error>> {
     permissions.create_permission(
         &protocol,
         ProtocolConsumer {
-            consumer: client0,
+            consumer: client0.id(),
             local_protocol: PROTOCOL,
         },
     );
@@ -173,21 +163,21 @@ fn isolation() -> Result<(), Box<dyn core::error::Error>> {
     permissions.create_permission(
         &protocol,
         ProtocolConsumer {
-            consumer: client1,
+            consumer: client1.id(),
             local_protocol: PROTOCOL,
         },
     );
 
-    send_ping_and_tick(&mut bus, server, client0, client1);
-    assert_pong(&bus, client0, client1, |p| {
+    send_ping_and_tick(&mut bus, &server, &client0, &client1);
+    assert_pong(&bus, &client0, &client1, |p| {
         p.is_some_and(|p| p.serial == 1 && p.src.as_u8() == 1)
     });
 
-    let client = bus.get_subscriber_mut(client0).unwrap().as_client_mut();
-    client.send_ping(client1);
+    let client = bus.get_named_subscriber_mut(&client0);
+    client.send_ping(client1.id());
     bus.full_tick();
 
-    assert_pong(&bus, client0, client1, |p| {
+    assert_pong(&bus, &client0, &client1, |p| {
         p.is_some_and(|p| p.serial == 1 && p.src.as_u8() == 1)
     });
 

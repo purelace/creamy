@@ -1,20 +1,74 @@
 use alloc::boxed::Box;
+use core::hint::unreachable_unchecked;
 
-use creamy_engine_core::bus::core::{SubscriberId, buffer::DynOutBuf};
+use creamy_engine_core::{
+    Runtime,
+    bus::core::{KeyName, SubscriberId, buffer::DynOutBuf},
+    manifest::Package,
+};
 use creamy_sdk::{
     ProtocolId, Sender,
     api::{Panic, Plugin},
     message::Metadata,
+    state::PluginState,
     stream::ReaderError,
 };
 use smol_str::SmolStr;
 
-use crate::generated::{
-    dispatcher::{Dispatcher, MessageHandler},
-    system::{
-        ConsumerAppeared, ConsumerDisappeared, Log, LogType, ProtocolDeclared, ProtocolUndeclared,
+use crate::{
+    generated::{
+        dispatcher::{Dispatcher, MessageHandler},
+        system::{
+            ConsumerAppeared, ConsumerDisappeared, Log, LogType, ProtocolDeclared,
+            ProtocolUndeclared,
+        },
     },
+    plugin::{PluginData, PluginType},
 };
+
+impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MS: usize> KeyName<PluginData<R, P, MM, MS>>
+    for System<MS>
+{
+    type Output = PluginState<System<MS>>;
+    type Value = (Package, Self::Output);
+
+    fn wrap(value: Self::Value) -> PluginData<R, P, MM, MS> {
+        PluginData {
+            manifest: value.0,
+            kind: PluginType::System(value.1),
+        }
+    }
+
+    #[inline]
+    unsafe fn extract(input: PluginData<R, P, MM, MS>) -> Self::Output {
+        unsafe {
+            match input.kind {
+                PluginType::System(system) => system,
+                _ => unreachable_unchecked(),
+            }
+        }
+    }
+
+    #[inline]
+    unsafe fn extract_ref(input: &PluginData<R, P, MM, MS>) -> &Self::Output {
+        unsafe {
+            match &input.kind {
+                PluginType::System(system) => system,
+                _ => unreachable_unchecked(),
+            }
+        }
+    }
+
+    #[inline]
+    unsafe fn extract_mut(input: &mut PluginData<R, P, MM, MS>) -> &mut Self::Output {
+        unsafe {
+            match &mut input.kind {
+                PluginType::System(system) => system,
+                _ => unreachable_unchecked(),
+            }
+        }
+    }
+}
 
 pub struct System<const MS: usize> {
     // TODO: Maybe don't using it?

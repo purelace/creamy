@@ -11,6 +11,7 @@ use creamy_engine_core::{
             SubscriberId,
             buffer::{IncBuf, OutBuf},
         },
+        key::{Key, Unnamed},
         permissions::{ProtocolConsumer, ProtocolDirection, ProtocolToken, ProvidedProtocol},
     },
     manifest::{Package, Version},
@@ -28,6 +29,15 @@ use crate::{
     scanner::{Api, CheckedProtocolApi, PluginApi},
     system::System,
 };
+
+pub struct PluginKey(Key<Unnamed>);
+
+impl PluginKey {
+    #[must_use]
+    pub const fn id(&self) -> SubscriberId {
+        self.0.id()
+    }
+}
 
 const SYSTEM_PLUGIN: SubscriberId = SubscriberId::new(NonZeroU8::new(1).unwrap());
 pub const SYSTEM_PROTOCOL: ProtocolId = ProtocolId::new_u8(1).unwrap();
@@ -106,6 +116,7 @@ pub struct PluginEngine<
     pending: Option<ModuleToken>,
     id_to_id: HashMap<String, SubscriberId, FxBuildHasher>,
 
+    system: Key<System<MS>>,
     system_protocol: ProtocolToken,
 }
 
@@ -114,38 +125,38 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
 {
     fn setup_system_plugin(
         bus: &mut FrameBus<MM, MG, MS, PluginData<R, P, MM, MS>>,
-    ) -> ProtocolToken {
+    ) -> (Key<System<MS>>, ProtocolToken) {
         let inc = IncBuf::default();
         let out = OutBuf::default();
 
-        let system = bus
-            .add_subscriber_with(
+        let key = bus
+            .add_named_subscriber_with::<System<MS>>(
                 inc.clone(),
                 out.clone(),
-                PluginData {
-                    manifest: Package::new("", "", Version::new(0, 0, 0), "", "", alloc::vec![]),
-                    kind: PluginType::System(
-                        PluginState::new(inc.as_dyn_buf(), out.as_dyn_buf(), out.as_dyn_buf())
-                            .unwrap(),
-                    ),
-                },
+                (
+                    Package::new("", "", Version::new(0, 0, 0), "", "", alloc::vec![]),
+                    PluginState::new(inc.as_dyn_buf(), out.as_dyn_buf(), out.as_dyn_buf()).unwrap(),
+                ),
             )
             .unwrap_or_else(|_| unreachable!("Maximum subscribers cannot be zero."));
 
-        debug_assert_eq!(system.as_u8(), 1);
+        debug_assert_eq!(key.id().as_u8(), 1);
 
-        bus.permissions()
+        let token = bus
+            .permissions()
             .create_protocol(ProvidedProtocol {
-                provider: system,
+                provider: key.id(),
                 local_protocol: SYSTEM_PROTOCOL,
                 direction: ProtocolDirection::Both,
             })
-            .unwrap_or_else(|| unreachable!("Maximum protocols cannot be zero"))
+            .unwrap_or_else(|| unreachable!("Maximum protocols cannot be zero"));
+
+        (key, token)
     }
 
     pub fn new(runtime: R) -> Self {
         let mut bus = FrameBus::default();
-        let system_protocol = Self::setup_system_plugin(&mut bus);
+        let (key, system_protocol) = Self::setup_system_plugin(&mut bus);
 
         Self {
             bus,
@@ -155,38 +166,17 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             data: Box::new(core::array::from_fn(|_| PluginProtocolList::default())),
             pending: None,
             id_to_id: HashMap::default(),
+            system: key,
             system_protocol,
         }
     }
 
     fn get_system(&self) -> &System<MS> {
-        const UNREACHABLE: &str =
-            "System plugin is registered when the engine instance is created.";
-
-        let plugin = self
-            .bus
-            .get_subscriber(SYSTEM_PLUGIN)
-            .unwrap_or_else(|| unreachable!("{UNREACHABLE}"));
-
-        match &plugin.kind {
-            PluginType::System(s) => s,
-            PluginType::Custom(_) | PluginType::Module(_) => unreachable!("{UNREACHABLE}"),
-        }
+        self.bus.get_named_subscriber(&self.system)
     }
 
     fn get_system_mut(&mut self) -> &mut System<MS> {
-        const UNREACHABLE: &str =
-            "System plugin is registered when the engine instance is created.";
-
-        let plugin = self
-            .bus
-            .get_subscriber_mut(SYSTEM_PLUGIN)
-            .unwrap_or_else(|| unreachable!("{UNREACHABLE}"));
-
-        match &mut plugin.kind {
-            PluginType::System(s) => s,
-            PluginType::Custom(_) | PluginType::Module(_) => unreachable!("{UNREACHABLE}"),
-        }
+        self.bus.get_named_subscriber_mut(&self.system)
     }
 
     fn provide_system_protocol(&mut self, id: SubscriberId) {
@@ -405,7 +395,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
     fn register_plugin(
         &mut self,
         context: ValidationContext<R, P, MM, MS>,
-    ) -> Result<SubscriberId, PluginError> {
+    ) -> Result<PluginKey, PluginError> {
         let (data, queue) = match self.resolve_dependencies(context.list, context.id.get()) {
             Ok(data) => data,
             Err(error) => {
@@ -418,7 +408,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         self.send_system_messages(queue, id, context.package.name());
         self.data[id.as_usize()] = data;
 
-        let id = match context.module {
+        let key = match context.module {
             ModuleType::Plugin { data } => {
                 self.bus
                     .insert_subscriber(context.id, |inc, out| PluginData {
@@ -443,15 +433,16 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             }
         };
 
-        Ok(id)
+        Ok(PluginKey(key))
     }
 
-    pub fn unregister_plugin(&mut self, id: SubscriberId) -> Result<(), Error> {
+    pub fn unregister_plugin(&mut self, key: PluginKey) -> Result<(), Error> {
         let mut to_send_disappeared = Vec::new();
         let mut to_send_undeclared = Vec::new();
 
+        let id = key.0.id();
         self.get_system_mut().remove_plugin_name(id);
-        self.bus.remove_subscriber(id)?;
+        self.bus.remove_subscriber(key.0)?;
         let PluginProtocolList {
             protocols: models, ..
         } = core::mem::take(&mut self.data[id.as_usize()]);
@@ -507,7 +498,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
     fn setup_plugin(
         &mut self,
         api: impl FnOnce() -> Option<(Api, ModuleType<R, P, MM, MS>)>,
-    ) -> Option<SubscriberId> {
+    ) -> Option<PluginKey> {
         let (api, module) = api()?;
 
         //if self.id_to_id.contains_key(&api.manifest.id) {
@@ -523,7 +514,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         };
 
         match self.register_plugin(context) {
-            Ok(id) => Some(id),
+            Ok(key) => Some(key),
             Err(error) => {
                 self.errors.push(error);
                 None
@@ -532,7 +523,8 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
     }
 
     fn handle_ready_plugin(&mut self, mut module: R::Module) {
-        self.setup_plugin(|| {
+        //TODO
+        let _ = self.setup_plugin(|| {
             let mut scanner = <R::Module as Module<MM>>::ApiScanner::default();
             match Api::scan(&mut module, &mut scanner) {
                 Ok(api) => Some((api, ModuleType::Module { module })),
@@ -547,7 +539,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
     pub fn register_host_plugin<S: ApiScanner<Module = ()>>(
         &mut self,
         data: P::CustomData,
-    ) -> Option<SubscriberId> {
+    ) -> Option<PluginKey> {
         self.setup_plugin(|| match Api::scan(&mut (), &mut S::default()) {
             Ok(api) => Some((api, ModuleType::Plugin { data })),
             Err(error) => {

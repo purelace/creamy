@@ -1,7 +1,7 @@
 use alloc::boxed::Box;
 
 use framebus_core::{
-    SubscriberId,
+    KeyName, SubscriberId,
     buffer::{
         IncBuf, OutBuf,
         reference::{RefBuf, RefMutBuf},
@@ -13,6 +13,7 @@ use crate::{
     BusError,
     core::Subscriber,
     cpu::{MemoryPools, MessagePipeline, PipelineData},
+    key::{Key, Unnamed},
     permissions::PermissionTable,
     sys::{FramePool, SubscriberRange},
 };
@@ -158,11 +159,11 @@ where
     ///     let mut bus = FrameBus::<Sub>::new();
     ///
     ///     let allocated_id = bus.alloc_id().unwrap();
-    ///     let id0 = bus.add_subscriber(Sub::new).unwrap();
-    ///     let id1 = bus.insert_subscriber(allocated_id, Sub::new);
+    ///     let key0 = bus.add_subscriber(Sub::new).unwrap();
+    ///     let key1 = bus.insert_subscriber(allocated_id, Sub::new);
     ///
-    ///     assert_eq!(id0.as_u8(), 2);
-    ///     assert_eq!(id1.as_u8(), 1);
+    ///     assert_eq!(key0.id().as_u8(), 2);
+    ///     assert_eq!(key1.id().as_u8(), 1);
     /// }
     /// ```
     pub fn alloc_id(&mut self) -> Result<AllocatedId, BusError> {
@@ -180,16 +181,16 @@ where
     ///
     ///     let allocated_id = bus.alloc_id().unwrap();
     ///
-    ///     let id0 = bus.add_subscriber(Sub::new).unwrap();
-    ///     let id1 = bus.add_subscriber(Sub::new).unwrap();
+    ///     let key0 = bus.add_subscriber(Sub::new).unwrap();
+    ///     let key1 = bus.add_subscriber(Sub::new).unwrap();
     ///
     ///     bus.dealloc_id(allocated_id);
     ///
-    ///     let id2 = bus.add_subscriber(Sub::new).unwrap();
+    ///     let key2 = bus.add_subscriber(Sub::new).unwrap();
     ///
-    ///     assert_eq!(id0.as_u8(), 2);
-    ///     assert_eq!(id1.as_u8(), 3);
-    ///     assert_eq!(id2.as_u8(), 1);
+    ///     assert_eq!(key0.id().as_u8(), 2);
+    ///     assert_eq!(key1.id().as_u8(), 3);
+    ///     assert_eq!(key2.id().as_u8(), 1);
     /// }
     /// ```
     #[allow(clippy::needless_pass_by_value)]
@@ -208,8 +209,6 @@ where
         data.incoming = inc;
         data.outgoing = out;
         data.sub = Some(sub);
-
-        //self.driver.on_subscribe(id);
     }
 
     /// Adds a new subscriber with an allocated id and specified buffers.
@@ -223,26 +222,25 @@ where
     ///
     ///     let inc = IncBuf::new();
     ///     let out = OutBuf::default();
-    ///     let id = bus.insert_subscriber_with(
+    ///     let key = bus.insert_subscriber_with(
     ///         inc.clone(),
     ///         out.clone(),
     ///         allocated_id,
     ///         Sub::new(inc, out)
     ///     );
     ///
-    ///     assert_eq!(id.as_u8(), 1);
+    ///     assert_eq!(key.id().as_u8(), 1);
     /// }
     /// ```
-    #[allow(clippy::needless_pass_by_value)]
     pub fn insert_subscriber_with<R: Into<S>>(
         &mut self,
         inc: IncBuf<MM>,
         out: OutBuf<MM>,
         id: AllocatedId,
         sub: R,
-    ) -> SubscriberId {
+    ) -> Key<Unnamed> {
         self.add_subscriber_unchecked(id.0, inc, out, sub.into());
-        id.0
+        Key::new(id.0)
     }
 
     /// Adds a new subscriber with an allocated id
@@ -254,24 +252,21 @@ where
     ///     let mut bus = FrameBus::<Sub>::new();
     ///     let allocated_id = bus.alloc_id().unwrap();
     ///
-    ///     let id = bus.insert_subscriber(allocated_id, Sub::new);
+    ///     let key = bus.insert_subscriber(allocated_id, Sub::new);
     ///
-    ///     assert_eq!(id.as_u8(), 1);
+    ///     assert_eq!(key.id().as_u8(), 1);
     /// }
     /// ```
-    #[allow(clippy::needless_pass_by_value)]
     pub fn insert_subscriber<R: Into<S>>(
         &mut self,
         id: AllocatedId,
         sub: impl FnOnce(IncBuf<MM>, OutBuf<MM>) -> R,
-    ) -> SubscriberId {
+    ) -> Key<Unnamed> {
         let inc = IncBuf::default();
         let out = OutBuf::default();
-
         let sub = sub(inc.clone(), out.clone()).into();
-
         self.add_subscriber_unchecked(id.0, inc, out, sub);
-        id.0
+        Key::new(id.0)
     }
 
     /// Adds a new subscriber with specified buffers
@@ -283,10 +278,10 @@ where
         inc: IncBuf<MM>,
         out: OutBuf<MM>,
         sub: R,
-    ) -> Result<SubscriberId, BusError> {
+    ) -> Result<Key<Unnamed>, BusError> {
         let id = self.new_id()?;
         self.add_subscriber_unchecked(id, inc, out, sub.into());
-        Ok(id)
+        Ok(Key::new(id))
     }
 
     /// Adds a new subscriber
@@ -296,39 +291,15 @@ where
     pub fn add_subscriber<R: Into<S>>(
         &mut self,
         sub: impl FnOnce(IncBuf<MM>, OutBuf<MM>) -> R,
-    ) -> Result<SubscriberId, BusError> {
+    ) -> Result<Key<Unnamed>, BusError> {
         let id = self.new_id()?;
 
         let inc = IncBuf::default();
         let out = OutBuf::default();
-
         let sub = sub(inc.clone(), out.clone()).into();
-
         self.add_subscriber_unchecked(id, inc, out, sub);
 
-        Ok(id)
-    }
-
-    /// # Errors
-    ///
-    /// This function will return an error if the subscriber is not registered
-    pub fn remove_subscriber(&mut self, id: SubscriberId) -> Result<S, BusError> {
-        let Some(data) = self.subscribers.get_mut(id.as_usize()) else {
-            return Err(BusError::InvalidSubscriberId);
-        };
-
-        let Some(sub) = data.sub.take() else {
-            return Err(BusError::SubscriberNotRegistered);
-        };
-
-        // TODO: fix
-        data.incoming = IncBuf::default();
-        data.outgoing = OutBuf::default();
-
-        self.permissions.reset_permissions(id);
-        self.mint.recycle(id);
-
-        Ok(sub)
+        Ok(Key::new(id))
     }
 
     #[must_use]
@@ -394,6 +365,106 @@ where
     pub fn full_tick(&mut self) {
         self.tick();
         self.tick();
+    }
+}
+
+// Named
+impl<const MM: usize, const MG: usize, const MS: usize, S> FrameBus<MM, MG, MS, S>
+where
+    S: Subscriber,
+{
+    pub fn insert_named_subscriber_with<N: KeyName<S>>(
+        &mut self,
+        inc: IncBuf<MM>,
+        out: OutBuf<MM>,
+        id: AllocatedId,
+        sub: N::Value,
+    ) -> Key<N> {
+        self.insert_subscriber_with(inc, out, id, N::wrap(sub))
+            .into_named()
+    }
+
+    pub fn insert_named_subscriber<N: KeyName<S>>(
+        &mut self,
+        id: AllocatedId,
+        sub: impl FnOnce(IncBuf<MM>, OutBuf<MM>) -> N::Value,
+    ) -> Key<N> {
+        let inc = IncBuf::default();
+        let out = OutBuf::default();
+        let sub = N::wrap(sub(inc.clone(), out.clone()));
+        self.add_subscriber_unchecked(id.0, inc, out, sub);
+        Key::new(id.0)
+    }
+
+    /// Adds a new named subscriber with specified buffers
+    ///
+    /// # Errors
+    /// Returns an error if the pool is exhausted.
+    pub fn add_named_subscriber_with<N: KeyName<S>>(
+        &mut self,
+        inc: IncBuf<MM>,
+        out: OutBuf<MM>,
+        sub: N::Value,
+    ) -> Result<Key<N>, BusError> {
+        let key = self.add_subscriber_with(inc, out, N::wrap(sub))?;
+        Ok(key.into_named())
+    }
+
+    /// Adds a new named subscriber
+    ///
+    /// # Errors
+    /// Returns an error if the pool is exhausted.
+    pub fn add_named_subscriber<N: KeyName<S>>(
+        &mut self,
+        sub: impl FnOnce(IncBuf<MM>, OutBuf<MM>) -> N::Value,
+    ) -> Result<Key<N>, BusError> {
+        let id = self.new_id()?;
+
+        let inc = IncBuf::default();
+        let out = OutBuf::default();
+        let sub = N::wrap(sub(inc.clone(), out.clone()));
+        self.add_subscriber_unchecked(id, inc, out, sub);
+
+        Ok(Key::new(id))
+    }
+
+    /// # Errors
+    ///
+    /// This function will return an error if the subscriber is not registered
+    pub fn remove_subscriber<N: KeyName<S>>(&mut self, key: Key<N>) -> Result<N::Output, BusError> {
+        let id = key.id();
+
+        unsafe {
+            let data = self.subscribers.get_unchecked_mut(id.as_usize());
+            let sub = data.sub.take().unwrap_unchecked();
+
+            // TODO: fix
+            data.incoming = IncBuf::default();
+            data.outgoing = OutBuf::default();
+
+            self.permissions.reset_permissions(id);
+            self.mint.recycle(id);
+            Ok(N::extract(sub))
+        }
+    }
+
+    #[must_use]
+    pub fn get_named_subscriber<N: KeyName<S>>(&self, key: &Key<N>) -> &N::Output {
+        unsafe {
+            let data = self.subscribers.get_unchecked(key.id().as_usize());
+            debug_assert!(data.sub.is_some());
+            let sub = data.sub.as_ref().unwrap_unchecked();
+            N::extract_ref(sub)
+        }
+    }
+
+    pub fn get_named_subscriber_mut<N: KeyName<S>>(&mut self, key: &Key<N>) -> &mut N::Output {
+        unsafe {
+            let data = self.subscribers.get_unchecked_mut(key.id().as_usize());
+            debug_assert!(data.sub.is_some());
+            let sub = data.sub.as_mut().unwrap_unchecked();
+            N::extract_mut(sub)
+        }
     }
 }
 

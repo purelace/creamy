@@ -157,7 +157,7 @@ pub fn send_1_message() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = Bus::<TSubs1>::new();
     let sender_id = bus.add_subscriber(TestSender::new)?;
     let listener_id = bus.add_subscriber(TestListener::new)?;
-    set_permission(&mut bus, sender_id, listener_id);
+    set_permission(&mut bus, sender_id.id(), listener_id.id());
     bus.tick();
     bus.tick();
 
@@ -169,7 +169,7 @@ pub fn send_13_messages() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = Bus::<TSubs13>::new();
     let sender_id = bus.add_subscriber(TestSender::new)?;
     let listener_id = bus.add_subscriber(TestListener::new)?;
-    set_permission(&mut bus, sender_id, listener_id);
+    set_permission(&mut bus, sender_id.id(), listener_id.id());
     bus.tick();
     bus.tick();
 
@@ -181,7 +181,7 @@ pub fn send_100_messages() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = Bus::<TSubs100>::new();
     let sender_id = bus.add_subscriber(TestSender::new)?;
     let listener_id = bus.add_subscriber(TestListener::new)?;
-    set_permission(&mut bus, sender_id, listener_id);
+    set_permission(&mut bus, sender_id.id(), listener_id.id());
     bus.tick();
     bus.tick();
 
@@ -193,7 +193,7 @@ pub fn send_1k_messages() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = Bus::<TSubs1000>::new();
     let sender_id = bus.add_subscriber(TestSender::new)?;
     let listener_id = bus.add_subscriber(TestListener::new)?;
-    set_permission(&mut bus, sender_id, listener_id);
+    set_permission(&mut bus, sender_id.id(), listener_id.id());
     bus.tick();
     bus.tick();
 
@@ -205,7 +205,7 @@ pub fn send_10k_messages() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = Bus::<TSubs10000>::new();
     let sender_id = bus.add_subscriber(TestSender::new)?;
     let listener_id = bus.add_subscriber(TestListener::new)?;
-    set_permission(&mut bus, sender_id, listener_id);
+    set_permission(&mut bus, sender_id.id(), listener_id.id());
     bus.tick();
     bus.tick();
 

@@ -148,12 +148,12 @@ const ONE: ProtocolId = ProtocolId::new_u8(1).unwrap();
 #[test]
 fn register_and_unregister() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = FrameBus::<Subscribers>::new();
-    let dns_id = bus.add_subscriber(DnsSubscriber::new)?;
+    let dns_key = bus.add_subscriber(DnsSubscriber::new)?;
 
     let protocol = bus
         .permissions()
         .create_protocol(ProvidedProtocol {
-            provider: dns_id,
+            provider: dns_key.id(),
             local_protocol: ONE,
             direction: ProtocolDirection::ProviderToConsumer,
         })
@@ -161,51 +161,51 @@ fn register_and_unregister() -> Result<(), Box<dyn std::error::Error>> {
 
     macro_rules! add {
         ($ident: expr) => {{
-            let id = bus.add_subscriber(|inc, out| {
+            let key = bus.add_subscriber(|inc, out| {
                 Subscribers::Resolver(Resolver::new(inc, out, $ident))
             })?;
 
             bus.permissions().create_permission(
                 &protocol,
                 ProtocolConsumer {
-                    consumer: id,
+                    consumer: key.id(),
                     local_protocol: ONE,
                 },
             );
 
-            id
+            key
         }};
     }
 
-    let id0 = add!("protocol_0");
-    let id1 = add!("protocol_1");
-    let id2 = add!("protocol_2");
-    let id3 = add!("protocol_3");
-    let id4 = add!("protocol_4");
-    let id5 = add!("protocol_5");
-    let id6 = add!("protocol_6");
-    let id7 = add!("protocol_7");
+    let key0 = add!("protocol_0");
+    let key1 = add!("protocol_1");
+    let key2 = add!("protocol_2");
+    let key3 = add!("protocol_3");
+    let key4 = add!("protocol_4");
+    let key5 = add!("protocol_5");
+    let key6 = add!("protocol_6");
+    let key7 = add!("protocol_7");
 
-    let dns = bus.get_subscriber_mut(dns_id).unwrap().dns_mut();
-    dns.send_to(id0);
-    dns.send_to(id1);
-    dns.send_to(id2);
-    dns.send_to(id3);
-    dns.send_to(id4);
-    dns.send_to(id5);
-    dns.send_to(id6);
-    dns.send_to(id7);
+    let dns = bus.get_named_subscriber_mut(&dns_key).dns_mut();
+    dns.send_to(key0.id());
+    dns.send_to(key1.id());
+    dns.send_to(key2.id());
+    dns.send_to(key3.id());
+    dns.send_to(key4.id());
+    dns.send_to(key5.id());
+    dns.send_to(key6.id());
+    dns.send_to(key7.id());
 
     bus.full_tick();
 
-    assert!(bus.remove_subscriber(id0)?.resolver().get_ident);
-    assert!(bus.remove_subscriber(id1)?.resolver().get_ident);
-    assert!(bus.remove_subscriber(id2)?.resolver().get_ident);
-    assert!(bus.remove_subscriber(id3)?.resolver().get_ident);
-    assert!(bus.remove_subscriber(id4)?.resolver().get_ident);
-    assert!(bus.remove_subscriber(id5)?.resolver().get_ident);
-    assert!(bus.remove_subscriber(id6)?.resolver().get_ident);
-    assert!(bus.remove_subscriber(id7)?.resolver().get_ident);
+    assert!(bus.remove_subscriber(key0)?.resolver().get_ident);
+    assert!(bus.remove_subscriber(key1)?.resolver().get_ident);
+    assert!(bus.remove_subscriber(key2)?.resolver().get_ident);
+    assert!(bus.remove_subscriber(key3)?.resolver().get_ident);
+    assert!(bus.remove_subscriber(key4)?.resolver().get_ident);
+    assert!(bus.remove_subscriber(key5)?.resolver().get_ident);
+    assert!(bus.remove_subscriber(key6)?.resolver().get_ident);
+    assert!(bus.remove_subscriber(key7)?.resolver().get_ident);
 
     assert_eq!(bus.subscribers(), 1);
 
@@ -218,12 +218,12 @@ fn bus_exceed_error() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(bus.subscribers(), 0);
 
     for _ in 1..MAX_SUBSCRIBERS {
-        bus.add_subscriber(EmptySubscriber::new)?;
+        let _ = bus.add_subscriber(EmptySubscriber::new)?;
     }
     assert_eq!(bus.subscribers(), MAX_SUBSCRIBERS as u8 - 1);
 
     assert_eq!(
-        bus.add_subscriber(EmptySubscriber::new),
+        bus.add_subscriber(EmptySubscriber::new).map(|key| key.id()),
         Err(BusError::PoolExhausted {
             max: MAX_SUBSCRIBERS as u8
         })
@@ -247,29 +247,4 @@ fn subscriber_remove() {
     }
 
     assert_eq!(bus.subscribers(), 0);
-}
-
-/*
-#[test]
-fn send_remove_request_twice() -> Result<(), Box<dyn std::error::Error>> {
-    let mut bus =
-        FrameBus::<Legacy, EmptyDriver, MAX_MESSAGES, EmptySubscriber>::new(EmptyDriver);
-    let id = bus.add_subscriber(IncBuf::new(), OutBuf::new(), EmptySubscriber)?;
-
-    assert!(bus.remove_subscriber(id).is_ok());
-    let result = bus.remove_subscriber(id);
-    assert!(result.is_err());
-    assert_eq!(result.err().unwrap(), BusError::RequestAlreadySent);
-
-    Ok(())
-}*/
-
-#[test]
-fn remove_subscriber_with_incorrect_id() {
-    let mut bus = FrameBus::<EmptySubscriber<MAX_MESSAGES>>::new();
-    let result = bus.remove_subscriber(
-        // SAFETY: 31 != 0
-        unsafe { SubscriberId::new_unchecked(31) },
-    );
-    assert_eq!(result, Err(BusError::SubscriberNotRegistered));
 }

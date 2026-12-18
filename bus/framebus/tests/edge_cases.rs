@@ -33,29 +33,26 @@ impl Subscriber for Reader {
     }
 }
 
-fn init() -> (FrameBus, OutBuf) {
+fn init() -> Result<(FrameBus, OutBuf), Box<dyn core::error::Error>> {
     let mut bus = FrameBus::new();
     let inc = IncBuf::default();
     let out = OutBuf::default();
-    let fuzzer_id = bus
-        .add_subscriber_with(
-            inc.clone(),
-            out.clone(),
-            Box::new(Fuzzer {
-                inc,
-                out: out.clone(),
-            }) as Box<dyn Subscriber>,
-        )
-        .unwrap();
+    let fuzzer_id = bus.add_subscriber_with(
+        inc.clone(),
+        out.clone(),
+        Box::new(Fuzzer {
+            inc,
+            out: out.clone(),
+        }) as Box<dyn Subscriber>,
+    )?;
 
-    let reader_id = bus
-        .add_subscriber(|inc, out| Box::new(Reader { inc, _out: out }) as Box<dyn Subscriber>)
-        .unwrap();
+    let reader_id =
+        bus.add_subscriber(|inc, out| Box::new(Reader { inc, _out: out }) as Box<dyn Subscriber>)?;
 
     let permissions = bus.permissions();
     let protocol = permissions
         .create_protocol(ProvidedProtocol {
-            provider: fuzzer_id,
+            provider: fuzzer_id.id(),
             local_protocol: ProtocolId::new_u8(1).unwrap(),
             direction: ProtocolDirection::ProviderToConsumer,
         })
@@ -64,17 +61,17 @@ fn init() -> (FrameBus, OutBuf) {
     permissions.create_permission(
         &protocol,
         ProtocolConsumer {
-            consumer: reader_id,
+            consumer: reader_id.id(),
             local_protocol: ProtocolId::new_u8(10).unwrap(),
         },
     );
 
-    (bus, out)
+    Ok((bus, out))
 }
 
 #[test]
-fn dst_is_more_than_max_possible() {
-    let (mut bus, mut out) = init();
+fn dst_is_more_than_max_possible() -> Result<(), Box<dyn core::error::Error>> {
+    let (mut bus, mut out) = init()?;
     assert!(out.send_many_iter_exact([
         UntypedMessage {
             dst: 238,
@@ -92,11 +89,12 @@ fn dst_is_more_than_max_possible() {
         },
     ]));
     bus.full_tick();
+    Ok(())
 }
 
 #[test]
-fn inactive_buffer_overflow() {
-    let (mut bus, mut out) = init();
+fn inactive_buffer_overflow() -> Result<(), Box<dyn core::error::Error>> {
+    let (mut bus, mut out) = init()?;
 
     for _ in 0..3 {
         let messages = core::iter::repeat_n(
@@ -115,6 +113,8 @@ fn inactive_buffer_overflow() {
         }
         bus.full_tick();
     }
+
+    Ok(())
 }
 
 struct Sender {
@@ -129,19 +129,20 @@ impl Subscriber for Sender {
 }
 
 #[test]
-fn self_send() {
+fn self_send() -> Result<(), Box<dyn core::error::Error>> {
     let mut bus = FrameBus::<Box<dyn Subscriber>>::new();
     let inc = IncBuf::default();
     let mut out = OutBuf::default();
-    bus.add_subscriber_with(
-        inc.clone(),
-        out.clone(),
-        Box::new(Sender {
-            inc,
-            _out: out.clone(),
-        }) as Box<dyn Subscriber>,
-    )
-    .unwrap();
+    let key = bus
+        .add_subscriber_with(
+            inc.clone(),
+            out.clone(),
+            Box::new(Sender {
+                inc,
+                _out: out.clone(),
+            }) as Box<dyn Subscriber>,
+        )
+        .unwrap();
 
     out.send_many_iter_exact(core::iter::repeat_n(
         UntypedMessage {
@@ -154,4 +155,6 @@ fn self_send() {
         1020,
     ));
     bus.full_tick();
+    bus.remove_subscriber(key)?;
+    Ok(())
 }

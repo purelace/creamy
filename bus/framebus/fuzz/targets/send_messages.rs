@@ -6,7 +6,7 @@ use framebus::{
     define_bus,
     permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
 };
-use framebus_core::{ProtocolId, Subscriber, SubscriberId, UntypedMessage};
+use framebus_core::{ProtocolId, Subscriber, UntypedMessage};
 use libfuzzer_sys::fuzz_target;
 
 define_bus! {
@@ -53,7 +53,7 @@ fn init() -> Mutex<Wrapper> {
     let mut bus = FrameBus::default();
     let inc = IncBuf::default();
     let out = OutBuf::default();
-    let fuzzer_id = bus
+    let fuzzer_key = bus
         .add_subscriber_with(
             inc.clone(),
             out.clone(),
@@ -64,25 +64,25 @@ fn init() -> Mutex<Wrapper> {
         )
         .unwrap();
 
-    assert_eq!(fuzzer_id.as_u8(), 1);
+    assert_eq!(fuzzer_key.id().as_u8(), 1);
 
-    let reader_id1 = bus
+    let reader_key1 = bus
         .add_subscriber(|inc, out| Box::new(Reader { inc, _out: out }) as Box<dyn Subscriber>)
         .unwrap();
-    assert_eq!(reader_id1.as_u8(), 2);
+    assert_eq!(reader_key1.id().as_u8(), 2);
 
-    let reader_id2 = bus
+    let reader_key2 = bus
         .add_subscriber(|inc, out| Box::new(Reader { inc, _out: out }) as Box<dyn Subscriber>)
         .unwrap();
-    assert_eq!(reader_id2.as_u8(), 2);
+    assert_eq!(reader_key2.id().as_u8(), 3);
 
-    let result = bus.remove_subscriber(SubscriberId::new_u8(2).unwrap());
+    let result = bus.remove_subscriber(reader_key1);
     assert!(result.is_ok());
 
     let protocol = bus
         .permissions()
         .create_protocol(ProvidedProtocol {
-            provider: fuzzer_id,
+            provider: fuzzer_key.id(),
             local_protocol: ONE,
             direction: ProtocolDirection::ProviderToConsumer,
         })
@@ -91,7 +91,7 @@ fn init() -> Mutex<Wrapper> {
     bus.permissions().create_permission(
         &protocol,
         ProtocolConsumer {
-            consumer: reader_id2,
+            consumer: reader_key2.id(),
             local_protocol: ONE,
         },
     );

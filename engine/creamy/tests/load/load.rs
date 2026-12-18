@@ -1,10 +1,9 @@
 use core::num::NonZeroU8;
 
-use creamy::define_engine;
+use creamy::{define_engine, engine::PluginKey};
 use creamy_engine_core::{
     EngineEvent, InEvent, ModuleEvent, ModuleToken, PollStatus, Runtime, TokenGenerator,
 };
-use creamy_sdk::SubscriberId;
 use tracing_subscriber::filter::LevelFilter;
 
 use self::{executor::math::Operation, plugin::Executor, provider::Calculator};
@@ -281,7 +280,7 @@ fn init_logs() {
         .try_init();
 }
 
-fn init_calculator(engine: &mut Engine) -> SubscriberId {
+fn init_calculator(engine: &mut Engine) -> PluginKey {
     engine
         .register_host_plugin::<calculator::metadata::Scanner<()>>(())
         .unwrap()
@@ -291,9 +290,9 @@ fn init_executor(engine: &mut Engine, operation: Operation) {
     engine.runtime_mut().queue.push(Executor::new(operation));
 }
 
-fn get_calc_mut(engine: &mut Engine, id: SubscriberId) -> &mut Calculator {
+fn get_calc_mut<'a>(engine: &'a mut Engine, key: &PluginKey) -> &'a mut Calculator {
     engine
-        .get_plugin_mut(id)
+        .get_plugin_mut(key.id())
         .unwrap()
         .inner_mut()
         .as_custom_mut()
@@ -314,15 +313,15 @@ fn init_in_one_frame_and_execute() {
     init_logs();
     let mut engine = Engine::new(Solver::default());
 
-    let calc_id = init_calculator(&mut engine);
+    let calc_key = init_calculator(&mut engine);
     init_executor(&mut engine, Operation::Div);
 
     tick(&mut engine);
 
-    get_calc_mut(&mut engine, calc_id).divide(100, 10);
+    get_calc_mut(&mut engine, &calc_key).divide(100, 10);
     tick(&mut engine);
 
-    let calc = get_calc_mut(&mut engine, calc_id);
+    let calc = get_calc_mut(&mut engine, &calc_key);
     assert_eq!(calc.result, Some(10));
 }
 
@@ -331,16 +330,16 @@ fn init_in_multiple_frames_and_execute() {
     init_logs();
     let mut engine = Engine::new(Solver::default());
 
-    let calc_id = init_calculator(&mut engine);
+    let calc_key = init_calculator(&mut engine);
     tick(&mut engine);
 
     init_executor(&mut engine, Operation::Div);
     tick(&mut engine);
 
-    get_calc_mut(&mut engine, calc_id).divide(100, 10);
+    get_calc_mut(&mut engine, &calc_key).divide(100, 10);
     tick(&mut engine);
 
-    let calc = get_calc_mut(&mut engine, calc_id);
+    let calc = get_calc_mut(&mut engine, &calc_key);
     assert_eq!(calc.result, Some(10));
 }
 
@@ -350,14 +349,14 @@ fn init_reverse_in_one_frame_and_execute() {
     let mut engine = Engine::new(Solver::default());
 
     init_executor(&mut engine, Operation::Mul);
-    let calc_id = init_calculator(&mut engine);
+    let calc_key = init_calculator(&mut engine);
 
     tick(&mut engine);
 
-    get_calc_mut(&mut engine, calc_id).multiply(25, 4);
+    get_calc_mut(&mut engine, &calc_key).multiply(25, 4);
     tick(&mut engine);
 
-    let calc = get_calc_mut(&mut engine, calc_id);
+    let calc = get_calc_mut(&mut engine, &calc_key);
     assert_eq!(calc.result, Some(100));
 }
 
@@ -369,13 +368,13 @@ fn init_reverse_in_multiple_frames_and_execute() {
     init_executor(&mut engine, Operation::Add);
     tick(&mut engine);
 
-    let calc_id = init_calculator(&mut engine);
+    let calc_key = init_calculator(&mut engine);
     tick(&mut engine);
 
-    get_calc_mut(&mut engine, calc_id).add(1000, 337);
+    get_calc_mut(&mut engine, &calc_key).add(1000, 337);
     tick(&mut engine);
 
-    let calc = get_calc_mut(&mut engine, calc_id);
+    let calc = get_calc_mut(&mut engine, &calc_key);
     assert_eq!(calc.result, Some(1337));
 }
 
@@ -388,7 +387,7 @@ fn init_multiple_reverse_and_execute() {
     init_executor(&mut engine, Operation::Sub);
     init_executor(&mut engine, Operation::Div);
     init_executor(&mut engine, Operation::Mul);
-    let calc_id = init_calculator(&mut engine);
+    let calc_key = init_calculator(&mut engine);
 
     // One plugin/tick
     tick(&mut engine); // 2
@@ -396,9 +395,9 @@ fn init_multiple_reverse_and_execute() {
     tick(&mut engine); // 5
     tick(&mut engine); // run
 
-    get_calc_mut(&mut engine, calc_id).subtract(1, 1);
+    get_calc_mut(&mut engine, &calc_key).subtract(1, 1);
     tick(&mut engine);
 
-    let calc = get_calc_mut(&mut engine, calc_id);
+    let calc = get_calc_mut(&mut engine, &calc_key);
     assert_eq!(calc.result, Some(0));
 }

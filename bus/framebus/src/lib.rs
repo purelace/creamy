@@ -8,6 +8,7 @@
 #![deny(clippy::unwrap_used)]
 #![deny(clippy::expect_used)]
 #![deny(clippy::unreachable)]
+#![allow(clippy::needless_pass_by_value)]
 #![allow(clippy::inline_always)]
 #![allow(clippy::cast_ptr_alignment)]
 
@@ -16,6 +17,7 @@ extern crate alloc;
 mod bus;
 mod cpu;
 mod error;
+pub mod key;
 pub mod permissions;
 mod sys;
 
