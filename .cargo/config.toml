@@ -1,18 +1,3 @@
-#[build]
-#rustflags = ["-C", "target-cpu=native"]
-
-#[target.'cfg(all())']
-#rustflags = ["-C", "target-cpu=native"]
-
-#[target.'cfg(all())']
-#rustflags = ["-C", "target-feature=+sse4.1"]
-
-#[target.'cfg(all())']
-#rustflags = ["-C", "target-feature=+avx2"]
-
-#[target.'cfg(all())']
-#rustflags = ["-C", "target-feature=+avx512f"]
-
 [env]
 RUST_BACKTRACE="1"
 
