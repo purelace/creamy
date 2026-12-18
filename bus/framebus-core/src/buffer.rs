@@ -21,7 +21,7 @@ pub use outgoing::{DynOutBuf, OutBuf};
 use crate::{
     UntypedFrame,
     defines::{FRAME_SIZE, METADATA, TARGET_ALIGN},
-    frame::{TypedFrame, cast_frame},
+    frame::{Frame, cast_frame},
 };
 
 const DANGLING_LAYOUT: Layout = match Layout::from_size_align(FRAME_SIZE + METADATA, TARGET_ALIGN) {

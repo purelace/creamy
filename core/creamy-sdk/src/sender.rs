@@ -1,7 +1,7 @@
 use framebus_core::{
     SubscriberId,
     buffer::DynOutBuf,
-    frame::{TypedFrame, cast_frame},
+    frame::{Frame, cast_frame},
 };
 
 use crate::{

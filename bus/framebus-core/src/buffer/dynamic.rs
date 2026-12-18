@@ -7,7 +7,7 @@ use super::shared::SharedBufFlags;
 use crate::{
     UntypedFrame,
     defines::{FRAME_SIZE, METADATA, TARGET_ALIGN},
-    frame::{TypedFrame, cast_frame},
+    frame::{Frame, cast_frame},
 };
 
 pub(super) struct RefMutDynBuf<'a> {

@@ -9,7 +9,7 @@ use super::{
 };
 use crate::{
     UntypedFrame,
-    frame::{TypedFrame, cast_frame},
+    frame::{Frame, cast_frame},
 };
 
 #[repr(C)]
@@ -43,7 +43,7 @@ impl<const M: usize> OutBuf<M> {
     #[inline]
     pub fn send_many_iter_with_count<T, I>(&mut self, iter: I, count: usize) -> bool
     where
-        T: TypedFrame,
+        T: Frame,
         I: IntoIterator<Item = T>,
         <I as IntoIterator>::IntoIter: DoubleEndedIterator,
     {
@@ -79,7 +79,7 @@ impl<const M: usize> OutBuf<M> {
     #[inline]
     pub fn send_many_iter_exact<T, I>(&mut self, iter: I) -> bool
     where
-        T: TypedFrame,
+        T: Frame,
         I: IntoIterator<Item = T>,
         I::IntoIter: ExactSizeIterator,
         <I as IntoIterator>::IntoIter: DoubleEndedIterator,
@@ -94,7 +94,7 @@ impl<const M: usize> OutBuf<M> {
     /// # Returns
     ///
     /// Возвращает bool которое указывает на то, хватает ли места в буфере.
-    pub fn send(&mut self, frame: impl TypedFrame) -> bool {
+    pub fn send(&mut self, frame: impl Frame) -> bool {
         self.send_many_iter_exact(core::iter::once(frame))
     }
 }
@@ -213,7 +213,7 @@ impl DynOutBuf {
     #[inline]
     pub fn send_many_iter_with_count<T, I>(&mut self, iter: I, count: usize) -> bool
     where
-        T: TypedFrame,
+        T: Frame,
         I: IntoIterator<Item = T>,
         <I as IntoIterator>::IntoIter: DoubleEndedIterator,
     {
@@ -246,7 +246,7 @@ impl DynOutBuf {
     #[inline]
     pub fn send_many_iter_exact<T, I>(&mut self, iter: I) -> bool
     where
-        T: TypedFrame,
+        T: Frame,
         I: IntoIterator<Item = T>,
         I::IntoIter: ExactSizeIterator,
         <I as IntoIterator>::IntoIter: DoubleEndedIterator,
@@ -258,7 +258,7 @@ impl DynOutBuf {
 
     /// Returns `false` if the buffer is full
     #[must_use]
-    pub fn send<M: TypedFrame>(&mut self, frame: &M) -> bool {
+    pub fn send<M: Frame>(&mut self, frame: &M) -> bool {
         self.send_internal_typed(frame)
     }
 
@@ -270,7 +270,7 @@ impl DynOutBuf {
     }
 
     #[must_use]
-    pub(crate) fn send_internal_typed<M: TypedFrame>(&mut self, frame: &M) -> bool {
+    pub(crate) fn send_internal_typed<M: Frame>(&mut self, frame: &M) -> bool {
         self.send_internal_untyped(&frame.init())
     }
 

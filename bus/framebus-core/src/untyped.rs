@@ -5,7 +5,7 @@ use static_assertions::assert_eq_size;
 use crate::{
     ProtocolId, SubscriberId,
     defines::FRAME_SIZE,
-    frame::{InitPads, TypedFrame, Zeroed},
+    frame::{Frame, InitPads, Zeroed},
 };
 
 assert_eq_size!(UntypedFrame, [u8; FRAME_SIZE]);
@@ -31,7 +31,7 @@ unsafe impl InitPads for UntypedFrame {
 }
 
 #[cfg_attr(coverage_nightly, coverage(off))]
-unsafe impl TypedFrame for UntypedFrame {
+unsafe impl Frame for UntypedFrame {
     fn dst(&self) -> u8 {
         self.dst
     }

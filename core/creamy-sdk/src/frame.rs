@@ -1,13 +1,13 @@
 use framebus_core::{ProtocolId, SubscriberId};
 pub use framebus_core::{
     UntypedFrame,
-    frame::{InitPads, TypedFrame, Zeroed, cast_frame},
+    frame::{InitPads, Frame, Zeroed, cast_frame},
 };
 
 use crate::{Sender, api::OverflowHandler, stream::FrameStream};
 
 pub trait AtomicFrame: FrameMetadata {
-    type Raw: TypedFrame;
+    type Raw: Frame;
     fn to_raw(self) -> Self::Raw;
 }
 
