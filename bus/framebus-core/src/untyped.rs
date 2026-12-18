@@ -31,7 +31,7 @@ unsafe impl InitPads for UntypedFrame {
 }
 
 #[cfg_attr(coverage_nightly, coverage(off))]
-impl TypedFrame for UntypedFrame {
+unsafe impl TypedFrame for UntypedFrame {
     fn dst(&self) -> u8 {
         self.dst
     }

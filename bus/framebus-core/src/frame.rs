@@ -47,7 +47,7 @@ unsafe impl<const N: usize> InitPads for [u8; N] {
     }
 }
 
-pub trait TypedFrame: Debug + Copy + Clone + InitPads<Output = UntypedFrame> {
+pub unsafe trait TypedFrame: Debug + Copy + Clone + InitPads<Output = UntypedFrame> {
     fn dst(&self) -> u8;
     fn with_dst(&mut self, dst: SubscriberId) -> &mut Self;
     fn src(&self) -> u8;
@@ -126,7 +126,7 @@ macro_rules! impl_typed_frame {
             }
         }
 
-        impl $crate::frame::TypedFrame for $target {
+        unsafe impl $crate::frame::TypedFrame for $target {
             fn dst(&self) -> u8 {
                 self.dst.as_u8()
             }
