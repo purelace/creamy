@@ -1,10 +1,10 @@
 use alloc::{boxed::Box, vec};
 
-use crate::core::UntypedMessage;
+use crate::core::UntypedFrame;
 
 #[derive(Debug)]
 pub struct FramePool<const MM: usize, const MS: usize> {
-    data: Box<[UntypedMessage]>,
+    data: Box<[UntypedFrame]>,
     count: usize,
 }
 
@@ -12,20 +12,20 @@ impl<const MM: usize, const MS: usize> FramePool<MM, MS> {
     pub fn new() -> Self {
         let capacity = MM * MS;
         Self {
-            data: vec![UntypedMessage::default(); capacity].into_boxed_slice(),
+            data: vec![UntypedFrame::default(); capacity].into_boxed_slice(),
             count: 0,
         }
     }
 
-    pub fn as_slice(&self) -> &[UntypedMessage] {
+    pub fn as_slice(&self) -> &[UntypedFrame] {
         &self.data[..self.count]
     }
 
-    pub fn as_mut_slice(&mut self) -> &mut [UntypedMessage] {
+    pub fn as_mut_slice(&mut self) -> &mut [UntypedFrame] {
         &mut self.data[..self.count]
     }
 
-    pub fn reserve_slice(&mut self, count: usize) -> &mut [UntypedMessage] {
+    pub fn reserve_slice(&mut self, count: usize) -> &mut [UntypedFrame] {
         let slice = &mut self.data[self.count..self.count + count];
         self.count += count;
         slice
@@ -35,7 +35,7 @@ impl<const MM: usize, const MS: usize> FramePool<MM, MS> {
         self.count = 0;
     }
 
-    pub fn slice(&mut self, len: u16, offset: u16) -> &[UntypedMessage] {
+    pub fn slice(&mut self, len: u16, offset: u16) -> &[UntypedFrame] {
         &self.data[offset as usize..offset as usize + len as usize]
     }
 }

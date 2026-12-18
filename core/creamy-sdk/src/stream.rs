@@ -1,5 +1,5 @@
 mod array;
-mod message;
+mod frame;
 mod pool;
 mod reader;
 mod writer;
@@ -14,11 +14,11 @@ pub use pool::StreamPool;
 pub use reader::ReaderError;
 pub use writer::StreamWriter;
 
-use crate::message::Message;
+use crate::frame::FrameMetadata;
 
 pub const MAX_STREAM_PAYLOAD: usize = 27;
 
-pub trait StreamMessage: Message + BinaryWriter + BinaryReader {
+pub trait FrameStream: FrameMetadata + BinaryWriter + BinaryReader {
     /// Calculates the size of messsage in `bytes`.
     ///
     /// Returns `None` if `size > u32`

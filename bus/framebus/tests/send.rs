@@ -2,7 +2,7 @@
 #![allow(clippy::many_single_char_names)]
 
 use framebus::{
-    core::{Subscriber, UntypedMessage, subscribers},
+    core::{Subscriber, UntypedFrame, subscribers},
     define_bus,
     permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
 };
@@ -20,7 +20,7 @@ type Bus<S> = FrameBus<S>;
 struct TestListener<const A: usize> {
     incoming: IncBuf,
     _outgoing: OutBuf,
-    total_messages: usize,
+    total_frames: usize,
 }
 
 impl<const A: usize> TestListener<A> {
@@ -28,37 +28,37 @@ impl<const A: usize> TestListener<A> {
         Self {
             incoming,
             _outgoing: outgoing,
-            total_messages: 0,
+            total_frames: 0,
         }
     }
 }
 
 impl<const A: usize> Subscriber for TestListener<A> {
     fn notify(&mut self) {
-        while let Some(message) = self.incoming.pop() {
-            assert_eq!(message.dst, 2);
-            assert_eq!(message.src, 1);
-            assert_eq!(message.protocol, 10);
-            assert_eq!(message.kind, 1);
+        while let Some(frame) = self.incoming.pop() {
+            assert_eq!(frame.dst, 2);
+            assert_eq!(frame.src, 1);
+            assert_eq!(frame.protocol, 10);
+            assert_eq!(frame.kind, 1);
 
-            let [a, b, c, d] = message.payload[0..4].try_into().unwrap();
-            let zeros: [u8; 20] = message.payload[4..24].try_into().unwrap();
-            let [e, f, g, h] = message.payload[24..28].try_into().unwrap();
+            let [a, b, c, d] = frame.payload[0..4].try_into().unwrap();
+            let zeros: [u8; 20] = frame.payload[4..24].try_into().unwrap();
+            let [e, f, g, h] = frame.payload[24..28].try_into().unwrap();
 
             assert_eq!(zeros, [0; 20]);
             assert_eq!(
                 usize::from_le_bytes([a, b, c, d, e, f, g, h]),
-                self.total_messages
+                self.total_frames
             );
 
-            self.total_messages += 1;
+            self.total_frames += 1;
         }
     }
 }
 
 impl<const A: usize> Drop for TestListener<A> {
     fn drop(&mut self) {
-        assert_eq!(self.total_messages, A);
+        assert_eq!(self.total_frames, A);
     }
 }
 
@@ -79,7 +79,7 @@ impl<const A: usize> TestSender<A> {
 
 impl<const A: usize> Subscriber for TestSender<A> {
     fn notify(&mut self) {
-        let iter = (0..A).map(|i| UntypedMessage {
+        let iter = (0..A).map(|i| UntypedFrame {
             dst: 2,
             protocol: 10,
             src: 0,
@@ -153,7 +153,7 @@ fn set_permission<S: Subscriber>(
 }
 
 #[test]
-pub fn send_1_message() -> Result<(), Box<dyn std::error::Error>> {
+pub fn send_1_frame() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = Bus::<TSubs1>::new();
     let sender_id = bus.add_subscriber(TestSender::new)?;
     let listener_id = bus.add_subscriber(TestListener::new)?;
@@ -165,7 +165,7 @@ pub fn send_1_message() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-pub fn send_13_messages() -> Result<(), Box<dyn std::error::Error>> {
+pub fn send_13_frames() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = Bus::<TSubs13>::new();
     let sender_id = bus.add_subscriber(TestSender::new)?;
     let listener_id = bus.add_subscriber(TestListener::new)?;
@@ -177,7 +177,7 @@ pub fn send_13_messages() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-pub fn send_100_messages() -> Result<(), Box<dyn std::error::Error>> {
+pub fn send_100_frames() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = Bus::<TSubs100>::new();
     let sender_id = bus.add_subscriber(TestSender::new)?;
     let listener_id = bus.add_subscriber(TestListener::new)?;
@@ -189,7 +189,7 @@ pub fn send_100_messages() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-pub fn send_1k_messages() -> Result<(), Box<dyn std::error::Error>> {
+pub fn send_1k_frames() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = Bus::<TSubs1000>::new();
     let sender_id = bus.add_subscriber(TestSender::new)?;
     let listener_id = bus.add_subscriber(TestListener::new)?;
@@ -201,7 +201,7 @@ pub fn send_1k_messages() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-pub fn send_10k_messages() -> Result<(), Box<dyn std::error::Error>> {
+pub fn send_10k_frames() -> Result<(), Box<dyn std::error::Error>> {
     let mut bus = Bus::<TSubs10000>::new();
     let sender_id = bus.add_subscriber(TestSender::new)?;
     let listener_id = bus.add_subscriber(TestListener::new)?;

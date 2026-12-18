@@ -6,8 +6,8 @@ use super::{
     reference::{RawBuf, RefBuf, RefMutBuf},
 };
 use crate::{
-    UntypedMessage,
-    defines::{MESSAGE_SIZE, METADATA, TARGET_ALIGN},
+    UntypedFrame,
+    defines::{FRAME_SIZE, METADATA, TARGET_ALIGN},
 };
 
 bitflags::bitflags! {
@@ -25,7 +25,7 @@ pub(super) struct SharedBuf<const M: usize> {
     /// `[Refs: 4-bytes]`
     /// `[Flags: 1-byte]`
     /// `[Padding: 55-bytes]`
-    /// `[Data: M * MESSAGE_SIZE(32-bytes)]`
+    /// `[Data: M * FRAME_SIZE(32-bytes)]`
     ptr: NonNull<u8>,
     is_should_be_dropped: bool,
 }
@@ -64,7 +64,7 @@ impl<const M: usize> SharedBuf<M> {
 impl<const M: usize> SharedBuf<M> {
     const _ASSERT_SIZE: () = const { assert!(M != 0, "generic parameter cannot be zero") };
 
-    const SIZE: usize = M * MESSAGE_SIZE + METADATA;
+    const SIZE: usize = M * FRAME_SIZE + METADATA;
     const LAYOUT: Layout = {
         match Layout::from_size_align(Self::SIZE, TARGET_ALIGN) {
             Ok(layout) => layout,
@@ -109,7 +109,7 @@ impl<const M: usize> SharedBuf<M> {
         unsafe { self.get_reference_ptr().add(1).cast() }
     }
 
-    pub const fn get_slice_ptr(&self) -> NonNull<UntypedMessage> {
+    pub const fn get_slice_ptr(&self) -> NonNull<UntypedFrame> {
         unsafe { self.ptr.add(METADATA).cast() }
     }
 
@@ -166,8 +166,8 @@ impl<const M: usize> SharedBuf<M> {
     }
 
     pub const fn as_mut_buf(&mut self) -> RefMutBuf<'_, M> {
-        let data: &mut [UntypedMessage; M] = unsafe {
-            let array_ptr = self.get_slice_ptr().as_ptr().cast::<[UntypedMessage; M]>();
+        let data: &mut [UntypedFrame; M] = unsafe {
+            let array_ptr = self.get_slice_ptr().as_ptr().cast::<[UntypedFrame; M]>();
             &mut *array_ptr
         };
 
@@ -184,7 +184,7 @@ impl<const M: usize> SharedBuf<M> {
         unsafe {
             RefBuf {
                 count: self.get_count_ptr().as_ref(),
-                _data: self.messages(),
+                _data: self.frames(),
             }
         }
     }
@@ -204,16 +204,16 @@ impl<const M: usize> SharedBuf<M> {
     }
 
     #[must_use]
-    pub const fn messages(&self) -> &[UntypedMessage; M] {
+    pub const fn frames(&self) -> &[UntypedFrame; M] {
         unsafe {
-            let array_ptr = self.get_slice_ptr().as_ptr() as *const [UntypedMessage; M];
+            let array_ptr = self.get_slice_ptr().as_ptr() as *const [UntypedFrame; M];
             &*array_ptr
         }
     }
 
-    pub const fn messages_mut(&mut self) -> &mut [UntypedMessage; M] {
+    pub const fn frames_mut(&mut self) -> &mut [UntypedFrame; M] {
         unsafe {
-            let array_ptr = self.get_slice_ptr().as_ptr().cast::<[UntypedMessage; M]>();
+            let array_ptr = self.get_slice_ptr().as_ptr().cast::<[UntypedFrame; M]>();
             &mut *array_ptr
         }
     }
@@ -264,9 +264,9 @@ mod tests {
     use core::ptr::NonNull;
 
     use crate::{
-        UntypedMessage,
+        UntypedFrame,
         buffer::shared::SharedBuf,
-        defines::{MESSAGE_SIZE, METADATA},
+        defines::{FRAME_SIZE, METADATA},
     };
 
     #[test]
@@ -301,22 +301,22 @@ mod tests {
         core::hint::black_box(&vec0);
     }
 
-    const fn cast(array: [u8; MESSAGE_SIZE]) -> UntypedMessage {
+    const fn cast(array: [u8; FRAME_SIZE]) -> UntypedFrame {
         unsafe { core::mem::transmute(array) }
     }
 
     #[test]
     fn shared_ref_from_slice() {
-        const A: UntypedMessage = cast([0; MESSAGE_SIZE]);
-        const B: UntypedMessage = cast([1; MESSAGE_SIZE]);
-        const C: UntypedMessage = cast([2; MESSAGE_SIZE]);
-        const D: UntypedMessage = cast([3; MESSAGE_SIZE]);
+        const A: UntypedFrame = cast([0; FRAME_SIZE]);
+        const B: UntypedFrame = cast([1; FRAME_SIZE]);
+        const C: UntypedFrame = cast([2; FRAME_SIZE]);
+        const D: UntypedFrame = cast([3; FRAME_SIZE]);
 
         #[repr(align(64))]
         struct FixedBuffer([u8; SIZE]);
 
         const M: usize = 4;
-        const SIZE: usize = MESSAGE_SIZE * M + METADATA;
+        const SIZE: usize = FRAME_SIZE * M + METADATA;
         let mut fixed_buf = FixedBuffer([0; SIZE]);
         let mut buf = unsafe {
             let ptr = NonNull::new_unchecked(fixed_buf.0.as_mut_ptr());

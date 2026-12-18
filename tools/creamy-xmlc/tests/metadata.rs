@@ -1,6 +1,6 @@
 use creamy_xmlc::{
     CompilationResult, SemanticModel,
-    symbols::{MessageSymbol, MessageSymbolType, StructSymbol, Type},
+    symbols::{FrameSymbol, FrameSymbolType, StructSymbol, Type},
 };
 
 const SAMPLE: &str = include_str!("samples/metadata.cmp");
@@ -22,13 +22,13 @@ fn find_struct<'a>(protocol: &'a SemanticModel, object: &'static str) -> &'a Str
         .map_or_else(|| panic!("struct `{object}` not found"), get_struct)
 }
 
-fn find_message<'a>(protocol: &'a SemanticModel, message: &'static str) -> &'a MessageSymbol {
-    let ident = protocol.pool().get_id(message);
+fn find_frame<'a>(protocol: &'a SemanticModel, frame: &'static str) -> &'a FrameSymbol {
+    let ident = protocol.pool().get_id(frame);
     protocol
         .stable()
         .iter()
         .find(|t| t.ident.value == ident)
-        .unwrap_or_else(|| panic!("message `{message}` not found"))
+        .unwrap_or_else(|| panic!("frame `{frame}` not found"))
 }
 
 #[test]
@@ -56,35 +56,35 @@ fn heap_ref_propagation() {
     assert!(!person.fields[1].metadata.heap_ref);
 
     {
-        let message = find_message(&model, "SendFullPersonData");
-        let MessageSymbolType::Stream { metadata, .. } = &message.message_type else {
+        let frame = find_frame(&model, "SendFullPersonData");
+        let FrameSymbolType::Stream { metadata, .. } = &frame.frame_type else {
             panic!("invalid type");
         };
 
         assert!(metadata.heap_ref);
-        assert_eq!(message.fields.len(), 1);
-        assert!(message.fields[0].metadata.heap_ref);
+        assert_eq!(frame.fields.len(), 1);
+        assert!(frame.fields[0].metadata.heap_ref);
     }
 
     {
-        let message = find_message(&model, "SendPersonParams");
-        let MessageSymbolType::Stream { metadata, .. } = &message.message_type else {
+        let frame = find_frame(&model, "SendPersonParams");
+        let FrameSymbolType::Stream { metadata, .. } = &frame.frame_type else {
             panic!("invalid type");
         };
 
         assert!(!metadata.heap_ref);
-        assert_eq!(message.fields.len(), 1);
-        assert!(!message.fields[0].metadata.heap_ref);
+        assert_eq!(frame.fields.len(), 1);
+        assert!(!frame.fields[0].metadata.heap_ref);
     }
 
     {
-        let message = find_message(&model, "GetBytes");
-        let MessageSymbolType::Stream { metadata, .. } = &message.message_type else {
+        let frame = find_frame(&model, "GetBytes");
+        let FrameSymbolType::Stream { metadata, .. } = &frame.frame_type else {
             panic!("invalid type");
         };
 
         assert!(metadata.heap_ref);
-        assert_eq!(message.fields.len(), 1);
-        assert!(message.fields[0].metadata.heap_ref);
+        assert_eq!(frame.fields.len(), 1);
+        assert!(frame.fields[0].metadata.heap_ref);
     }
 }

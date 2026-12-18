@@ -3,8 +3,8 @@ use framebus::{
     permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
 };
 use framebus_core::{
-    ProtocolId, Subscriber, SubscriberId, UntypedMessage, impl_named_key, impl_typed_message,
-    message::cast_message, subscribers,
+    ProtocolId, Subscriber, SubscriberId, UntypedFrame, frame::cast_frame, impl_named_key,
+    impl_typed_frame, subscribers,
 };
 
 define_bus! {
@@ -13,7 +13,7 @@ define_bus! {
     max_subscribers: 32,
 }
 
-impl_typed_message!(SecretMessage {
+impl_typed_frame!(SecretData {
     /* padding: [u8; 4] */
     password: u64,
     /* padding: [u8; 16] */
@@ -32,11 +32,11 @@ impl Journal {
 
 impl Subscriber for Journal {
     fn notify(&mut self) {
-        while let Some(message) = self.inc.pop() {
-            if message.kind != 42 {
+        while let Some(frame) = self.inc.pop() {
+            if frame.kind != 42 {
                 continue;
             }
-            let secret: SecretMessage = cast_message(message);
+            let secret: SecretData = cast_frame(frame);
             println!("Secret password from {} is {}", secret.src, secret.password);
         }
     }
@@ -59,7 +59,7 @@ const ONE: SubscriberId = SubscriberId::new_u8(1).unwrap();
 impl Subscriber for Daemon {
     fn notify(&mut self) {
         assert_eq!(self.inc.count(), 0);
-        self.out.send(SecretMessage {
+        self.out.send(SecretData {
             dst: SubscriberId::new_u8(2).unwrap(),
             protocol: ProtocolId::new_u8(1).unwrap(),
             src: ONE,
@@ -87,7 +87,7 @@ impl Malware {
 
     fn spam(&mut self) {
         self.out.send_many_iter_exact(core::iter::repeat_n(
-            UntypedMessage {
+            UntypedFrame {
                 dst: 1,
                 protocol: 1,
                 src: 0,
@@ -101,11 +101,11 @@ impl Malware {
 
 impl Subscriber for Malware {
     fn notify(&mut self) {
-        while let Some(message) = self.inc.pop() {
-            if message.kind != 42 {
+        while let Some(frame) = self.inc.pop() {
+            if frame.kind != 42 {
                 continue;
             }
-            let secret: SecretMessage = cast_message(message);
+            let secret: SecretData = cast_frame(frame);
             println!(
                 "Secret password from {} is ox{:x}",
                 secret.src, secret.password

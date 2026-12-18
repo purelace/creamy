@@ -4,81 +4,81 @@ use creamy_binary::{ErrorType, Write, WriteError};
 use framebus_core::{SubscriberId, buffer::DynOutBuf};
 
 use super::{
-    ChunkType, MAX_STREAM_PAYLOAD, StreamId, StreamMessage,
-    message::{HandshakeStreamMessage, UntypedStreamMessage},
+    ChunkType, FrameStream, MAX_STREAM_PAYLOAD, StreamId,
+    frame::{HandshakeStreamFrame, UntypedStreamFrame},
 };
 
 #[derive(Debug, thiserror::Error)]
 pub enum WriterError {
-    #[error("stream violation: too big message size")]
-    TooBigMessageSize,
+    #[error("stream violation: too big frame size")]
+    TooBigFrameSize,
     #[error("{0}")]
     Write(#[from] WriteError<!>),
 }
 
-pub struct StreamWriter<W: StreamMessage> {
+pub struct StreamWriter<W: FrameStream> {
     buffer: DynOutBuf,
-    message: UntypedStreamMessage,
-    frame: u8,
+    frame: UntypedStreamFrame,
+    elapsed_frames: u8,
     bytes_written: usize,
     _phantom: PhantomData<W>,
 }
 
-impl<W: StreamMessage> ErrorType for StreamWriter<W> {
+impl<W: FrameStream> ErrorType for StreamWriter<W> {
     type Error = !;
 }
 
-impl<W: StreamMessage> StreamWriter<W> {
+impl<W: FrameStream> StreamWriter<W> {
     #[must_use]
     pub const fn new(buffer: DynOutBuf, dst: SubscriberId, stream_id: StreamId) -> Self {
-        let mut message = UntypedStreamMessage::DEFAULT;
-        message.dst = dst;
-        message.protocol = W::PROTOCOL;
-        message.kind = W::KIND;
-        message.with_stream_id(stream_id);
+        let mut frame = UntypedStreamFrame::DEFAULT;
+        frame.dst = dst;
+        frame.protocol = W::PROTOCOL;
+        frame.kind = W::KIND;
+        frame.with_stream_id(stream_id);
         Self {
             buffer,
-            message,
-            frame: 0,
+            frame,
+            elapsed_frames: 0,
             bytes_written: 0,
             _phantom: PhantomData,
         }
     }
 
-    fn send_handshake_message(&mut self, size: u32) {
-        self.message.with_chunk_type(ChunkType::Handshake);
-        let message = HandshakeStreamMessage {
-            dst: self.message.dst,
-            protocol: self.message.protocol,
-            src: self.message.src,
-            kind: self.message.kind,
-            meta: self.message.meta,
+    fn send_handshake_frame(&mut self, size: u32) {
+        self.frame.with_chunk_type(ChunkType::Handshake);
+        let frame = HandshakeStreamFrame {
+            dst: self.frame.dst,
+            protocol: self.frame.protocol,
+            src: self.frame.src,
+            kind: self.frame.kind,
+            meta: self.frame.meta,
             timeout: 4,
             size,
             data: [0; 20],
         };
-        assert!(self.buffer.send(&message));
+        assert!(self.buffer.send(&frame));
     }
 
     /// # Errors
     ///
     /// This function will return an error if
-    /// - Message too big
+    /// - Frame too big
     /// - The underlying writer fails to write data.
     /// - Can't write the specified type.
     pub fn send(&mut self, content: &W) -> Result<(), WriterError> {
         let Some(size) = content.size_in_bytes() else {
-            return Err(WriterError::TooBigMessageSize);
+            return Err(WriterError::TooBigFrameSize);
         };
-        self.send_handshake_message(size);
+        self.send_handshake_frame(size);
 
         content.write_ne(self)?;
         self.flush_packet();
         Ok(())
     }
 
-    fn send_message(&mut self) {
-        assert!(self.buffer.send(&self.message));
+    fn send_frame(&mut self) {
+        assert!(self.buffer.send(&self.frame));
     }
 
     fn flush_packet(&mut self) {
@@ -86,12 +86,12 @@ impl<W: StreamMessage> StreamWriter<W> {
             return;
         }
 
-        self.send_message();
+        self.send_frame();
         self.bytes_written = 0;
     }
 
     pub const fn tick(&mut self) {
-        self.frame = self.frame.saturating_add(1);
+        self.elapsed_frames = self.elapsed_frames.saturating_add(1);
     }
 
     //pub const fn is_timed_out(&self) -> bool {
@@ -99,19 +99,19 @@ impl<W: StreamMessage> StreamWriter<W> {
     //}
 
     pub const fn reset_frame_timer(&mut self) {
-        self.frame = 0;
+        self.elapsed_frames = 0;
     }
 }
 
-impl<W: StreamMessage> Write for StreamWriter<W> {
+impl<W: FrameStream> Write for StreamWriter<W> {
     fn write(&mut self, buf: &[u8]) -> Result<usize, Self::Error> {
-        self.message.with_chunk_type(ChunkType::Chunk);
+        self.frame.with_chunk_type(ChunkType::Chunk);
         for &byte in buf {
-            self.message.data[self.bytes_written] = byte;
+            self.frame.data[self.bytes_written] = byte;
             self.bytes_written += 1;
 
             if self.bytes_written == MAX_STREAM_PAYLOAD {
-                self.send_message();
+                self.send_frame();
                 self.bytes_written = 0;
             }
         }

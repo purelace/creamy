@@ -6,7 +6,7 @@ use framebus::{
     define_bus,
     permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
 };
-use framebus_core::{ProtocolId, Subscriber, UntypedMessage};
+use framebus_core::{ProtocolId, Subscriber, UntypedFrame};
 use libfuzzer_sys::fuzz_target;
 
 define_bus! {
@@ -99,9 +99,9 @@ fn init() -> Mutex<Wrapper> {
     Mutex::new(Wrapper { bus, out })
 }
 
-fuzz_target!(|messages: Vec<UntypedMessage>| {
+fuzz_target!(|frames: Vec<UntypedFrame>| {
     let mutex = BUS.get_or_init(init);
     let data = &mut mutex.lock().unwrap();
-    data.out.send_many_iter_exact(messages.into_iter());
+    data.out.send_many_iter_exact(frames.into_iter());
     data.bus.full_tick();
 });

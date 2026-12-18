@@ -39,16 +39,16 @@ fn ast_errors() {
 }
 
 #[test]
-fn too_many_messages() {
-    const MAX_MESSAGES: usize = 256;
+fn too_many_frames() {
+    const MAX_FRAMES: usize = 256;
     const HEADER: &str = r#"
     #name    "name"
     #version "0.0.1"
     #access  "Private""#;
 
     let generator = CMPGeneratorBuilder::default()
-        .messages(MAX_MESSAGES + 1)
-        .fields_per_message(1)
+        .frames(MAX_FRAMES + 1)
+        .fields_per_frame(1)
         .build();
 
     let content = core::iter::once(HEADER.to_string())
@@ -57,6 +57,6 @@ fn too_many_messages() {
 
     assert_matches!(
         compile(&content).unwrap_err()[0],
-        ProtocolError::SemanticError(SemanticError::TooManyMessages)
+        ProtocolError::SemanticError(SemanticError::TooManyFrames)
     );
 }

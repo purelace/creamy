@@ -4,8 +4,8 @@ use framebus::{
     permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
 };
 use framebus_core::{
-    ProtocolId, Subscriber, SubscriberId, impl_named_key, impl_typed_message,
-    message::cast_message, subscribers,
+    ProtocolId, Subscriber, SubscriberId, frame::cast_frame, impl_named_key, impl_typed_frame,
+    subscribers,
 };
 
 define_bus! {
@@ -14,8 +14,8 @@ define_bus! {
     max_subscribers: 32,
 }
 
-impl_typed_message!(Ping { serial: u32 });
-impl_typed_message!(Pong { serial: u32 });
+impl_typed_frame!(Ping { serial: u32 });
+impl_typed_frame!(Pong { serial: u32 });
 
 const ONE: SubscriberId = SubscriberId::new_u8(1).unwrap();
 const PROTOCOL: ProtocolId = ProtocolId::new_u8(30).unwrap();
@@ -35,11 +35,11 @@ impl Server {
 
 impl Subscriber for Server {
     fn notify(&mut self) {
-        while let Some(message) = self.inc.pop() {
-            assert_eq!(message.kind, PING);
-            assert_eq!(message.protocol, PROTOCOL.as_u8());
+        while let Some(frame) = self.inc.pop() {
+            assert_eq!(frame.kind, PING);
+            assert_eq!(frame.protocol, PROTOCOL.as_u8());
 
-            let ping: Ping = cast_message(message);
+            let ping: Ping = cast_frame(frame);
             self.out.send(Pong {
                 dst: ping.src,
                 protocol: PROTOCOL,
@@ -83,12 +83,12 @@ impl Client {
 
 impl Subscriber for Client {
     fn notify(&mut self) {
-        while let Some(message) = self.inc.pop() {
-            assert_eq!(message.src, 1);
-            assert_eq!(message.kind, PING);
-            assert_eq!(message.protocol, PROTOCOL.as_u8());
+        while let Some(frame) = self.inc.pop() {
+            assert_eq!(frame.src, 1);
+            assert_eq!(frame.kind, PING);
+            assert_eq!(frame.protocol, PROTOCOL.as_u8());
 
-            let pong: Pong = cast_message(message);
+            let pong: Pong = cast_frame(frame);
             println!("[Client {}] Ping-Pong {}", pong.dst, pong.serial);
             self.last_pong = Some(pong);
         }

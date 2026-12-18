@@ -70,13 +70,13 @@ struct Slice {
 }
 
 #[derive(Debug)]
-pub struct MessagePipeline<S: Subscriber, const MM: usize, const MG: usize, const MS: usize> {
+pub struct Pipeline<S: Subscriber, const MM: usize, const MG: usize, const MS: usize> {
     plan: PipelinePlan,
     batch: [Slice; MS],
     _phantom: PhantomData<S>,
 }
 
-impl<S, const MM: usize, const MG: usize, const MS: usize> MessagePipeline<S, MM, MG, MS>
+impl<S, const MM: usize, const MG: usize, const MS: usize> Pipeline<S, MM, MG, MS>
 where
     S: Subscriber,
 {
@@ -90,15 +90,15 @@ where
 
     #[cfg_attr(
         feature = "tracing",
-        tracing::instrument(skip_all, name = "bus::dispatch_messages", level = "trace")
+        tracing::instrument(skip_all, name = "bus::dispatch_frames", level = "trace")
     )]
-    pub(crate) fn dispatch_messages(&mut self, data: &mut PipelineData<S, MM, MG, MS>) {
+    pub(crate) fn dispatch_frames(&mut self, data: &mut PipelineData<S, MM, MG, MS>) {
         self.plan.prepare::<S, MM, MG, MS>(data);
         Batching::run(self, data);
     }
 
     #[inline(always)]
-    fn sort_messages(data: &mut PipelineData<S, MM, MG, MS>) {
+    fn sort_frames(data: &mut PipelineData<S, MM, MG, MS>) {
         data.memory
             .frames
             .as_mut_slice()
@@ -106,8 +106,8 @@ where
     }
 
     #[inline(always)]
-    pub(crate) fn batch_messages(&mut self, data: &mut PipelineData<S, MM, MG, MS>) {
-        Self::sort_messages(data);
+    pub(crate) fn batch_frames(&mut self, data: &mut PipelineData<S, MM, MG, MS>) {
+        Self::sort_frames(data);
         let mut ptr_location = 0;
         let pool_slice = data.memory.frames.as_slice();
 

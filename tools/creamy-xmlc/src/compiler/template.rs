@@ -62,6 +62,6 @@ pub fn kind(context: &mut Context) -> FieldSymbol {
     }
 }
 
-pub fn message_header(context: &mut Context) -> [FieldSymbol; 4] {
+pub fn frame_header(context: &mut Context) -> [FieldSymbol; 4] {
     [dst(context), protocol(context), src(context), kind(context)]
 }

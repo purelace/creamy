@@ -15,20 +15,20 @@ use semver::Version;
 
 use self::{
     directives::{DirectiveSymbol, resolve_directive_list},
-    template::message_header,
+    template::frame_header,
 };
 use crate::{
     Diagnostics,
     ast::{
-        ComplexType, EnumNode, FieldNode, FlagsNode, IdentifierNode, MessageNode, MessageNodeType,
+        ComplexType, EnumNode, FieldNode, FlagsNode, FrameNode, FrameNodeType, IdentifierNode,
         Node, NumberNode, OptionNode, Parsed, StructNode, SyntaxTree, SyntaxTreeBuilder,
         TypeRefNode, VariantNode,
     },
     error::{ProtocolErrorExt, SemanticError, SyntaxError},
     symbols::{
         ApiStatus, ArraySymbol, BOOL_ID, EnumSymbol, F32_ID, F64_ID, FieldMetadata, FieldSymbol,
-        FieldType, FlagsSymbol, HeapArraySymbol, I8_ID, I16_ID, I32_ID, I64_ID, I128_ID,
-        IdentifierSymbol, MessageSymbol, MessageSymbolType, Number, OptionSymbol, PrimitiveRepr,
+        FieldType, FlagsSymbol, FrameSymbol, FrameSymbolType, HeapArraySymbol, I8_ID, I16_ID,
+        I32_ID, I64_ID, I128_ID, IdentifierSymbol, Number, OptionSymbol, PrimitiveRepr,
         StreamMetadata, StructMetadata, StructSymbol, T_U8_ID, Type, TypeSymbol, U8_ID, U16_ID,
         U32_ID, U64_ID, U128_ID, VariantSymbol,
     },
@@ -113,9 +113,9 @@ pub struct Context<'s> {
     diag: Diagnostics,
     pool: StringPool,
     table: SymbolTable,
-    messages: Vec<MessageSymbol>,
+    frames: Vec<FrameSymbol>,
     kind: Option<u8>,
-    too_many_messages_reported: bool,
+    too_many_frames_reported: bool,
 }
 
 impl<'a> Context<'a> {
@@ -143,9 +143,9 @@ impl<'a> Context<'a> {
             diag,
             pool,
             table: SymbolTable::new(types),
-            messages: vec![],
+            frames: vec![],
             kind: Some(0),
-            too_many_messages_reported: false,
+            too_many_frames_reported: false,
         }
     }
 
@@ -154,9 +154,9 @@ impl<'a> Context<'a> {
             self.kind = current.checked_add(1);
             current
         } else {
-            if !self.too_many_messages_reported {
-                self.diag.report_err::<()>(SemanticError::TooManyMessages);
-                self.too_many_messages_reported = true;
+            if !self.too_many_frames_reported {
+                self.diag.report_err::<()>(SemanticError::TooManyFrames);
+                self.too_many_frames_reported = true;
             }
             0
         }
@@ -646,7 +646,7 @@ pub fn get_meta(max_size: Option<u8>, fields: &[FieldSymbol]) -> Option<TypeMeta
     ))
 }
 
-const MESSAGE_SIZE: u64 = 32;
+const FRAME_SIZE: u64 = 32;
 
 fn collect_stream_metadata(
     context: &mut Context,
@@ -681,30 +681,30 @@ fn collect_stream_metadata(
     metadata
 }
 
-fn resolve_message(context: &mut Context, node: &MessageNode) {
+fn resolve_frame(context: &mut Context, node: &FrameNode) {
     let ident = get_ident_or!(&node.ident, context.diag, return);
     //let attributes = resolve_attribute_list(context, &node.attributes);
-    let header = message_header(context);
+    let header = frame_header(context);
     let list = resolve_fields(Some(32), context, &header, &node.fields);
-    let meta = get_meta(Some(MESSAGE_SIZE as u8), &list.inner).expect("unreachable!");
+    let meta = get_meta(Some(FRAME_SIZE as u8), &list.inner).expect("unreachable!");
     //let api = attributes.get_api_status(context);
 
     let direction = match node.kind {
-        MessageNodeType::Out => Direction::Outgoing,
-        MessageNodeType::Inc => Direction::Incoming,
-        MessageNodeType::Dup => Direction::Duplex,
+        FrameNodeType::Out => Direction::Outgoing,
+        FrameNodeType::Inc => Direction::Incoming,
+        FrameNodeType::Dup => Direction::Duplex,
     };
 
-    let (message_type, fields) = if meta.size().value() <= MESSAGE_SIZE && !list.heap_ref {
-        (MessageSymbolType::Single, list.inner)
+    let (frame_type, fields) = if meta.size().value() <= FRAME_SIZE && !list.heap_ref {
+        (FrameSymbolType::Single, list.inner)
     } else {
         let list = resolve_fields(None, context, &[], &node.fields);
         let metadata = collect_stream_metadata(context, &list.inner /* , &attributes*/);
-        (MessageSymbolType::Stream { metadata }, list.inner)
+        (FrameSymbolType::Stream { metadata }, list.inner)
     };
 
     let ident = resolve_ident(context, ident);
-    context.messages.push(MessageSymbol {
+    context.frames.push(FrameSymbol {
         full_span: node.full_span,
         keyword_span: node.keyword_span,
         docs: collect_docs(&node.docs, context),
@@ -713,7 +713,7 @@ fn resolve_message(context: &mut Context, node: &MessageNode) {
         direction,
         kind: 0,
         api: ApiStatus::Stable,
-        message_type,
+        frame_type,
     });
 }
 
@@ -742,7 +742,7 @@ fn resolve_complex_types(tree: &SyntaxTree, context: &mut Context) {
         {
             match ty {
                 ComplexType::Struct(node) => resolve_struct(context, node),
-                ComplexType::Message(node) => resolve_message(context, node),
+                ComplexType::Frame(node) => resolve_frame(context, node),
             }
         }
     } else {
@@ -781,9 +781,9 @@ pub struct SemanticModel {
     version: DirectiveSymbol<Version>,
     access: DirectiveSymbol<Access>,
     table: FinishedSymbolTable,
-    stable: Vec<MessageSymbol>,
-    extension: Vec<MessageSymbol>,
-    experimental: Vec<MessageSymbol>,
+    stable: Vec<FrameSymbol>,
+    extension: Vec<FrameSymbol>,
+    experimental: Vec<FrameSymbol>,
     pool: StringPool,
 }
 
@@ -800,7 +800,7 @@ impl SemanticModel {
         resolve_complex_types(&tree, &mut context);
 
         // Sort by name and API type
-        context.messages.sort_by(|a, b| {
+        context.frames.sort_by(|a, b| {
             a.ident
                 .value
                 .resolve(&context.pool)
@@ -812,12 +812,12 @@ impl SemanticModel {
         let mut extension = vec![];
         let mut experimental = vec![];
 
-        for mut message in core::mem::take(&mut context.messages) {
-            message.kind = context.issue_kind();
-            match message.api {
-                ApiStatus::Stable => stable.push(message),
-                ApiStatus::Extension => extension.push(message),
-                ApiStatus::Experimental => experimental.push(message),
+        for mut frame in core::mem::take(&mut context.frames) {
+            frame.kind = context.issue_kind();
+            match frame.api {
+                ApiStatus::Stable => stable.push(frame),
+                ApiStatus::Extension => extension.push(frame),
+                ApiStatus::Experimental => experimental.push(frame),
             }
         }
 
@@ -854,17 +854,17 @@ impl SemanticModel {
     }
 
     #[must_use]
-    pub const fn stable(&self) -> &[MessageSymbol] {
+    pub const fn stable(&self) -> &[FrameSymbol] {
         self.stable.as_slice()
     }
 
     #[must_use]
-    pub const fn extension(&self) -> &[MessageSymbol] {
+    pub const fn extension(&self) -> &[FrameSymbol] {
         self.extension.as_slice()
     }
 
     #[must_use]
-    pub const fn experimental(&self) -> &[MessageSymbol] {
+    pub const fn experimental(&self) -> &[FrameSymbol] {
         self.experimental.as_slice()
     }
 

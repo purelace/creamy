@@ -9,7 +9,7 @@ include!(concat!(env!("OUT_DIR"), "/system.rs"));
 
 extern crate alloc;
 pub mod api;
-pub mod message;
+pub mod frame;
 mod sender;
 pub mod state;
 pub mod stream;
@@ -28,5 +28,5 @@ pub mod system {
     pub use crate::generated::system::*;
 }
 
-pub use framebus_core::impl_typed_message;
+pub use framebus_core::impl_typed_frame;
 pub use sender::Sender;

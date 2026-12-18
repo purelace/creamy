@@ -47,13 +47,13 @@ pub struct StreamMetadata {
 
 #[derive(BinWrite, Debug, Clone)]
 #[repr(u8)]
-pub enum MessageSymbolType {
+pub enum FrameSymbolType {
     Single = 0,
     Stream { metadata: StreamMetadata } = 1,
 }
 
 #[derive(BinWrite, Debug)]
-pub struct MessageSymbol {
+pub struct FrameSymbol {
     pub full_span: Span,
     pub keyword_span: Span,
     pub docs: Box<[String]>,
@@ -62,5 +62,5 @@ pub struct MessageSymbol {
     pub direction: Direction,
     pub kind: u8,
     pub api: ApiStatus,
-    pub message_type: MessageSymbolType,
+    pub frame_type: FrameSymbolType,
 }

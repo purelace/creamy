@@ -1,13 +1,13 @@
-use creamy_libgen::{Message, Path};
+use creamy_libgen::{Frame, Path};
 use genco::{lang::rust::Tokens, quote};
 use heck::ToSnakeCase;
 
 use crate::{Args, path_to_string};
 
-pub fn generate_dispatcher<P, M>(args: &Args, protocols: P, messages: M) -> Tokens
+pub fn generate_dispatcher<P, M>(args: &Args, protocols: P, frames: M) -> Tokens
 where
     P: Iterator<Item = Path>,
-    M: Iterator<Item = Message>,
+    M: Iterator<Item = Frame>,
 {
     let mut trait_functions = vec![];
     let mut match_branches = vec![];
@@ -18,7 +18,7 @@ where
     let mut fields = vec![];
     let mut fields_default = vec![];
 
-    let metadata = &args.message_metadata_path();
+    let metadata = &args.frame_metadata_path();
 
     for path in protocols {
         let postfix = &match &path {
@@ -46,12 +46,12 @@ where
     }
 
     let mut index = 0;
-    for Message { path, is_stream } in messages {
+    for Frame { path, is_stream } in frames {
         let postfix = &match &path {
             Path::Global { name } => name.to_snake_case(),
             Path::Absolute { components } => components.last().unwrap().to_snake_case(),
         };
-        let cast_message = args.cast_message_fn_path();
+        let cast_frame = args.cast_frame_fn_path();
 
         if is_stream {
             let pool = &args.stream_pool_path();
@@ -64,23 +64,23 @@ where
             fields_default.push(quote!(pool$index: $typed_pool::default(),));
 
             trait_functions.push(quote! {
-                fn handle_$postfix(&mut self, message: $(path));
+                fn handle_$postfix(&mut self, frame: $(path));
             });
 
             match_branches.push(quote! {
                 $path::DISPATCH_VALUE => {
-                    let message = $cast_message(message);
-                    let Some(result) = self.pool$index.accept_message(&message) else {
+                    let frame = $cast_frame(frame);
+                    let Some(result) = self.pool$index.accept_frame(&frame) else {
                         return;
                     };
 
                     match result {
                         Ok(mut c) => {
                             handler.store_metadata($metadata {
-                                dst: message.dst,
-                                protocol: message.protocol,
-                                src: message.src,
-                                kind: message.kind,
+                                dst: frame.dst,
+                                protocol: frame.protocol,
+                                src: frame.src,
+                                kind: frame.kind,
                             });
                             handler.handle_$postfix(c);
                         },
@@ -95,7 +95,7 @@ where
         } else {
             let kind = &path_to_string(&args.module_name, &path);
             trait_functions.push(quote! {
-                fn handle_$postfix(&mut self, message: $kind);
+                fn handle_$postfix(&mut self, frame: $kind);
             });
 
             let mut out = path.clone();
@@ -109,30 +109,30 @@ where
 
             match_branches.push(quote! {
                 $kind::DISPATCH_VALUE => {
-                    let (metadata, message) = $cast_message::<$out, _>(message).into_parts();
+                    let (metadata, frame) = $cast_frame::<$out, _>(frame).into_parts();
                     handler.store_metadata(metadata);
-                    handler.handle_$postfix(message);
+                    handler.handle_$postfix(frame);
                 }
             });
         }
     }
 
-    let untyped_message = &args.untyped_message_path();
+    let untyped_frame = &args.untyped_frame_path();
     let delegate_trait = args.dispatch_delegate_trait_path();
     let stream_reader_error = args.stream_reader_error_path();
     quote! {
-        pub trait MessageHandler {
+        pub trait FrameHandler {
             $trait_functions
-            fn handle_unknown_message(&mut self, dispatch_value: u32, message: $untyped_message) {}
+            fn handle_unknown_frame(&mut self, dispatch_value: u32, frame: $untyped_frame) {}
             fn handle_reader_error(&mut self, error: $stream_reader_error) {}
         }
 
-        pub struct Dispatcher<T: MessageHandler> {
+        pub struct Dispatcher<T: FrameHandler> {
             $fields
             _phantom: core::marker::PhantomData<T>,
         }
 
-        impl<T: MessageHandler> Default for Dispatcher<T> {
+        impl<T: FrameHandler> Default for Dispatcher<T> {
             fn default() -> Self {
                 Self {
                     $fields_default
@@ -141,14 +141,14 @@ where
             }
         }
 
-        impl<T: MessageHandler> $delegate_trait for Dispatcher<T> {
+        impl<T: FrameHandler> $delegate_trait for Dispatcher<T> {
             type Handler = T;
 
             #[inline(always)]
-            fn dispatch_message(&mut self, dispatch_value: u32, message: $untyped_message, handler: &mut Self::Handler) {
+            fn dispatch_frame(&mut self, dispatch_value: u32, frame: $untyped_frame, handler: &mut Self::Handler) {
                 match dispatch_value {
                     $match_branches
-                    _ => handler.handle_unknown_message(dispatch_value, message)
+                    _ => handler.handle_unknown_frame(dispatch_value, frame)
                 }
             }
 

@@ -1,13 +1,13 @@
 use framebus_core::{
     SubscriberId,
     buffer::DynOutBuf,
-    message::{TypedMessage, cast_message},
+    frame::{TypedFrame, cast_frame},
 };
 
 use crate::{
     api::OverflowHandler,
-    message::{AtomicMessage, Message},
-    stream::{StreamIdPool, StreamMessage, StreamWriter},
+    frame::{AtomicFrame, FrameMetadata},
+    stream::{FrameStream, StreamIdPool, StreamWriter},
     table::Table,
 };
 
@@ -43,29 +43,29 @@ impl<H: OverflowHandler> Sender<H> {
         }
     }
 
-    pub(crate) fn send_atomic_to<T: AtomicMessage>(&mut self, message: T, list: &[SubscriberId]) {
-        let mut message = message.to_raw();
+    pub(crate) fn send_atomic_to<T: AtomicFrame>(&mut self, frame: T, list: &[SubscriberId]) {
+        let mut frame = frame.to_raw();
         for dst in list {
-            message.with_dst(*dst);
-            message.with_protocol(T::PROTOCOL);
-            message.with_kind(T::KIND);
+            frame.with_dst(*dst);
+            frame.with_protocol(T::PROTOCOL);
+            frame.with_kind(T::KIND);
 
-            if !self.buffer.send(&message) {
-                self.handler.handle(cast_message(message));
+            if !self.buffer.send(&frame) {
+                self.handler.handle(cast_frame(frame));
             }
         }
     }
 
     #[inline(always)]
-    pub(crate) fn send_atomic<T: AtomicMessage>(&mut self, message: T) {
+    pub(crate) fn send_atomic<T: AtomicFrame>(&mut self, frame: T) {
         let slice = Self::get_table(self.table).get(T::PROTOCOL);
-        self.send_atomic_to(message, slice);
+        self.send_atomic_to(frame, slice);
     }
 
     #[inline(always)]
-    pub(crate) fn send_stream_to<M: StreamMessage>(
+    pub(crate) fn send_stream_to<M: FrameStream>(
         &mut self,
-        message: &M,
+        frame: &M,
         list: &[SubscriberId],
     ) -> bool {
         for dst in list {
@@ -74,27 +74,27 @@ impl<H: OverflowHandler> Sender<H> {
                 *dst,
                 self.pool.alloc_id(M::PROTOCOL, M::KIND),
             );
-            writer.send(message).unwrap();
+            writer.send(frame).unwrap();
         }
 
         true
     }
 
     #[inline(always)]
-    pub(crate) fn send_stream<M: StreamMessage>(&mut self, message: &M) {
+    pub(crate) fn send_stream<M: FrameStream>(&mut self, frame: &M) {
         let slice = Self::get_table(self.table).get(M::PROTOCOL);
-        self.send_stream_to(message, slice);
+        self.send_stream_to(frame, slice);
     }
 
     #[inline(always)]
-    pub fn send<M: Message>(&mut self, message: M) {
-        use crate::message::MessageType;
-        M::Type::send(self, message);
+    pub fn send<M: FrameMetadata>(&mut self, frame: M) {
+        use crate::frame::FrameType;
+        M::Type::send(self, frame);
     }
 
     #[inline(always)]
-    pub fn send_to<M: Message>(&mut self, message: M, list: &[SubscriberId]) {
-        use crate::message::MessageType;
-        M::Type::send_to(self, message, list);
+    pub fn send_to<M: FrameMetadata>(&mut self, frame: M, list: &[SubscriberId]) {
+        use crate::frame::FrameType;
+        M::Type::send_to(self, frame, list);
     }
 }

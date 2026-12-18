@@ -5,7 +5,7 @@ use super::{
     reference::{RawBuf, RefBuf, RefMutBuf},
     shared::SharedBuf,
 };
-use crate::UntypedMessage;
+use crate::UntypedFrame;
 
 #[repr(C)]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,7 +36,7 @@ impl<const M: usize> IncBuf<M> {
         self.buf.clear();
     }
 
-    pub const fn pop(&mut self) -> Option<UntypedMessage> {
+    pub const fn pop(&mut self) -> Option<UntypedFrame> {
         if self.count() == 0 {
             return None;
         }
@@ -48,7 +48,7 @@ impl<const M: usize> IncBuf<M> {
         Some(buffer.data[start as usize])
     }
 
-    pub fn pop_all(&mut self) -> core::iter::Rev<core::slice::Iter<'_, UntypedMessage>> {
+    pub fn pop_all(&mut self) -> core::iter::Rev<core::slice::Iter<'_, UntypedFrame>> {
         let count = self.buf.count() as usize;
         let mut buffer = self.buf.as_mut_buf();
         buffer.clear();
@@ -69,7 +69,7 @@ impl<const M: usize> IncBuf<M> {
     }
 
     #[must_use]
-    pub const fn get_ptr(&self) -> NonNull<UntypedMessage> {
+    pub const fn get_ptr(&self) -> NonNull<UntypedFrame> {
         //TODO: fix
         self.buf.get_count_ptr().cast()
     }
@@ -105,23 +105,19 @@ pub struct DynIncBuf {
 
 impl DynIncBuf {
     #[must_use]
-    pub unsafe fn from_ptr(
-        ptr: NonNull<u8>,
-        messages: NonZeroU32,
-        should_be_dropped: bool,
-    ) -> Self {
+    pub unsafe fn from_ptr(ptr: NonNull<u8>, frames: NonZeroU32, should_be_dropped: bool) -> Self {
         unsafe {
             Self {
-                buf: DynSharedBuf::from_ptr(ptr, messages, should_be_dropped),
+                buf: DynSharedBuf::from_ptr(ptr, frames, should_be_dropped),
             }
         }
     }
 
     #[must_use]
-    const unsafe fn from_ptr_only(ptr: NonNull<u8>, messages: NonZeroU32) -> Self {
+    const unsafe fn from_ptr_only(ptr: NonNull<u8>, frames: NonZeroU32) -> Self {
         unsafe {
             Self {
-                buf: DynSharedBuf::from_ptr_only(ptr, messages),
+                buf: DynSharedBuf::from_ptr_only(ptr, frames),
             }
         }
     }
@@ -140,7 +136,7 @@ impl DynIncBuf {
         self.buf.count()
     }
 
-    pub const fn pop(&mut self) -> Option<UntypedMessage> {
+    pub const fn pop(&mut self) -> Option<UntypedFrame> {
         if self.count() == 0 {
             return None;
         }
@@ -152,7 +148,7 @@ impl DynIncBuf {
         Some(buffer.data[start as usize])
     }
 
-    pub fn pop_all(&mut self) -> core::iter::Rev<core::slice::Iter<'_, UntypedMessage>> {
+    pub fn pop_all(&mut self) -> core::iter::Rev<core::slice::Iter<'_, UntypedFrame>> {
         let count = self.buf.count() as usize;
         let mut buffer = self.buf.as_mut_buf();
         buffer.clear();

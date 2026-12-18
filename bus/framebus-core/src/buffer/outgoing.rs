@@ -8,8 +8,8 @@ use super::{
     shared::SharedBuf,
 };
 use crate::{
-    UntypedMessage,
-    message::{TypedMessage, cast_message},
+    UntypedFrame,
+    frame::{TypedFrame, cast_frame},
 };
 
 #[repr(C)]
@@ -26,8 +26,8 @@ impl<const M: usize> OutBuf<M> {
     }
 
     #[must_use]
-    pub const fn messages(&self) -> &[UntypedMessage] {
-        self.buf.messages()
+    pub const fn frames(&self) -> &[UntypedFrame] {
+        self.buf.frames()
     }
 
     #[must_use]
@@ -43,7 +43,7 @@ impl<const M: usize> OutBuf<M> {
     #[inline]
     pub fn send_many_iter_with_count<T, I>(&mut self, iter: I, count: usize) -> bool
     where
-        T: TypedMessage,
+        T: TypedFrame,
         I: IntoIterator<Item = T>,
         <I as IntoIterator>::IntoIter: DoubleEndedIterator,
     {
@@ -79,7 +79,7 @@ impl<const M: usize> OutBuf<M> {
     #[inline]
     pub fn send_many_iter_exact<T, I>(&mut self, iter: I) -> bool
     where
-        T: TypedMessage,
+        T: TypedFrame,
         I: IntoIterator<Item = T>,
         I::IntoIter: ExactSizeIterator,
         <I as IntoIterator>::IntoIter: DoubleEndedIterator,
@@ -94,8 +94,8 @@ impl<const M: usize> OutBuf<M> {
     /// # Returns
     ///
     /// Возвращает bool которое указывает на то, хватает ли места в буфере.
-    pub fn send(&mut self, message: impl TypedMessage) -> bool {
-        self.send_many_iter_exact(core::iter::once(message))
+    pub fn send(&mut self, frame: impl TypedFrame) -> bool {
+        self.send_many_iter_exact(core::iter::once(frame))
     }
 }
 
@@ -112,7 +112,7 @@ impl<const M: usize> OutBuf<M> {
     }
 
     #[must_use]
-    pub const fn get_ptr(&self) -> NonNull<UntypedMessage> {
+    pub const fn get_ptr(&self) -> NonNull<UntypedFrame> {
         //TODO: fix
         self.buf.get_count_ptr().cast()
     }
@@ -142,7 +142,7 @@ impl<const M: usize> OutBuf<M> {
     }
 
     #[inline]
-    const fn write_ptr(&self) -> NonNull<UntypedMessage> {
+    const fn write_ptr(&self) -> NonNull<UntypedFrame> {
         unsafe {
             // Перемещаем указатель на последний слот.
             // Capacity указывает на PADDING, поэтому вычитаем 1.
@@ -163,20 +163,16 @@ pub struct DynOutBuf {
 
 impl DynOutBuf {
     //pub unsafe fn null() -> Result<Self, core::alloc::LayoutError> {
-    //    const MESSAGES: NonZeroU32 = NonZeroU32::new(1).unwrap();
-    //    let buf = DynSharedBuf::new(MESSAGES)?;
+    //    const FRAMES: NonZeroU32 = NonZeroU32::new(1).unwrap();
+    //    let buf = DynSharedBuf::new(FRAMES)?;
     //    Ok(Self { buf })
     //}
 
     #[must_use]
-    pub unsafe fn from_ptr(
-        ptr: NonNull<u8>,
-        messages: NonZeroU32,
-        should_be_dropped: bool,
-    ) -> Self {
+    pub unsafe fn from_ptr(ptr: NonNull<u8>, frames: NonZeroU32, should_be_dropped: bool) -> Self {
         unsafe {
             Self {
-                buf: DynSharedBuf::from_ptr(ptr, messages, should_be_dropped),
+                buf: DynSharedBuf::from_ptr(ptr, frames, should_be_dropped),
             }
         }
     }
@@ -197,12 +193,12 @@ impl DynOutBuf {
     }
 
     #[must_use]
-    pub const fn messages(&self) -> &[UntypedMessage] {
-        self.buf.messages()
+    pub const fn frames(&self) -> &[UntypedFrame] {
+        self.buf.frames()
     }
 
     #[inline]
-    const fn write_ptr(&self) -> NonNull<UntypedMessage> {
+    const fn write_ptr(&self) -> NonNull<UntypedFrame> {
         unsafe {
             // Перемещаем указатель на последний слот.
             // Capacity указывает на PADDING, поэтому вычитаем 1.
@@ -217,7 +213,7 @@ impl DynOutBuf {
     #[inline]
     pub fn send_many_iter_with_count<T, I>(&mut self, iter: I, count: usize) -> bool
     where
-        T: TypedMessage,
+        T: TypedFrame,
         I: IntoIterator<Item = T>,
         <I as IntoIterator>::IntoIter: DoubleEndedIterator,
     {
@@ -250,7 +246,7 @@ impl DynOutBuf {
     #[inline]
     pub fn send_many_iter_exact<T, I>(&mut self, iter: I) -> bool
     where
-        T: TypedMessage,
+        T: TypedFrame,
         I: IntoIterator<Item = T>,
         I::IntoIter: ExactSizeIterator,
         <I as IntoIterator>::IntoIter: DoubleEndedIterator,
@@ -262,44 +258,44 @@ impl DynOutBuf {
 
     /// Returns `false` if the buffer is full
     #[must_use]
-    pub fn send<M: TypedMessage>(&mut self, message: &M) -> bool {
-        self.send_internal_typed(message)
+    pub fn send<M: TypedFrame>(&mut self, frame: &M) -> bool {
+        self.send_internal_typed(frame)
     }
 
     // TODO: fix bugs
     /// Returns `false` if the buffer is full
     #[must_use]
-    pub const fn send_untyped(&mut self, message: &UntypedMessage) -> bool {
-        self.send_internal_untyped(message)
+    pub const fn send_untyped(&mut self, frame: &UntypedFrame) -> bool {
+        self.send_internal_untyped(frame)
     }
 
     #[must_use]
-    pub(crate) fn send_internal_typed<M: TypedMessage>(&mut self, message: &M) -> bool {
-        self.send_internal_untyped(&message.init())
+    pub(crate) fn send_internal_typed<M: TypedFrame>(&mut self, frame: &M) -> bool {
+        self.send_internal_untyped(&frame.init())
     }
 
     #[must_use]
-    pub(crate) const fn send_internal_untyped(&mut self, message: &UntypedMessage) -> bool {
-        let Some(dst_ptr) = self.next_message_ptr() else {
+    pub(crate) const fn send_internal_untyped(&mut self, frame: &UntypedFrame) -> bool {
+        let Some(dst_ptr) = self.next_frame_ptr() else {
             return false;
         };
 
         unsafe {
-            dst_ptr.write(*message);
+            dst_ptr.write(*frame);
         }
 
         true
     }
 
     #[must_use]
-    const fn next_message_ptr(&mut self) -> Option<NonNull<UntypedMessage>> {
+    const fn next_frame_ptr(&mut self) -> Option<NonNull<UntypedFrame>> {
         if self.count() >= self.buf.size().get() {
             return None;
         }
 
-        let message_ptr = self.write_ptr();
+        let frame_ptr = self.write_ptr();
         self.buf.set_count(self.buf.count() + 1);
-        Some(message_ptr)
+        Some(frame_ptr)
     }
 
     #[must_use]

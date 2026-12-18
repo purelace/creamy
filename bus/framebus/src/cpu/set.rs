@@ -2,8 +2,8 @@ use framebus_core::Subscriber;
 
 use super::Slice;
 use crate::{
-    core::UntypedMessage,
-    cpu::{MessagePipeline, PipelineData},
+    core::UntypedFrame,
+    cpu::{Pipeline, PipelineData},
     permissions::PermissionTable,
     sys::SubscriberRange,
 };
@@ -18,18 +18,18 @@ pub trait InstructionSet<
     S: Subscriber,
 {
     /// Пишет сообщения в слайс с заданным размером
-    fn send_exactly(read: &[UntypedMessage; CHUNK_SIZE], write: &mut [UntypedMessage; CHUNK_SIZE]);
+    fn send_exactly(read: &[UntypedFrame; CHUNK_SIZE], write: &mut [UntypedFrame; CHUNK_SIZE]);
 
     /// Пишет остаток сообщений в указанный слайс
-    fn send_remainder(read: &[UntypedMessage], write: &mut [UntypedMessage]);
+    fn send_remainder(read: &[UntypedFrame], write: &mut [UntypedFrame]);
 
     /// Подготавливает сообщения и пишет в слайс с заданным размером
     fn prepare_and_send_exactly(
         permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
-        read: &[UntypedMessage; CHUNK_SIZE],
-        write: &mut [UntypedMessage; CHUNK_SIZE],
+        read: &[UntypedFrame; CHUNK_SIZE],
+        write: &mut [UntypedFrame; CHUNK_SIZE],
     );
 
     /// Подготавливает и пишет остаток сообщений в указанный слайс
@@ -37,8 +37,8 @@ pub trait InstructionSet<
         permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
-        read: &[UntypedMessage],
-        write: &mut [UntypedMessage],
+        read: &[UntypedFrame],
+        write: &mut [UntypedFrame],
     );
 
     /// Подготавливает и пишет остаток сообщений в глобальный буфер
@@ -74,7 +74,7 @@ pub trait InstructionSet<
     )]
     #[inline(always)]
     fn send_batches(
-        pipeline: &mut MessagePipeline<S, MM, MG, MS>,
+        pipeline: &mut Pipeline<S, MM, MG, MS>,
         data: &mut PipelineData<S, MM, MG, MS>,
     ) {
         for id in data.subscriber_range {
@@ -95,7 +95,7 @@ pub trait InstructionSet<
     /// Делит оба слайса на равные чанки и передает их в `InstructionSet::send_exaclty`.
     /// Остаток предается в `InstructionSet::send_remainder`
     #[inline(always)]
-    fn slices_send(read: &[UntypedMessage], write: &mut [UntypedMessage]) {
+    fn slices_send(read: &[UntypedFrame], write: &mut [UntypedFrame]) {
         let (read_chunks, read_remainder) = read.as_chunks::<CHUNK_SIZE>();
         let (write_chunks, write_remainder) = write.as_chunks_mut::<CHUNK_SIZE>();
 
@@ -113,8 +113,8 @@ pub trait InstructionSet<
         permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
         src: u8,
-        read: &[UntypedMessage],
-        write: &mut [UntypedMessage],
+        read: &[UntypedFrame],
+        write: &mut [UntypedFrame],
     ) {
         let (read_chunks, read_remainder) = read.as_chunks::<CHUNK_SIZE>();
         let (write_chunks, write_remainder) = write.as_chunks_mut::<CHUNK_SIZE>();

@@ -1,14 +1,14 @@
 use core::ptr::NonNull;
 
-use crate::UntypedMessage;
+use crate::UntypedFrame;
 
 pub struct RawBuf {
     pub(crate) count: NonNull<u32>,
-    pub(crate) data: NonNull<UntypedMessage>,
+    pub(crate) data: NonNull<UntypedFrame>,
 }
 
 impl RawBuf {
-    pub const fn write_raw_mut_ptr(&mut self) -> *mut UntypedMessage {
+    pub const fn write_raw_mut_ptr(&mut self) -> *mut UntypedFrame {
         unsafe {
             let count = self.count.read() as usize;
             self.data.add(count).as_ptr()
@@ -29,7 +29,7 @@ impl RawBuf {
 
 pub struct RefMutBuf<'a, const SIZE: usize> {
     pub(crate) count: &'a mut u32,
-    pub(crate) data: &'a mut [UntypedMessage; SIZE],
+    pub(crate) data: &'a mut [UntypedFrame; SIZE],
 }
 
 impl<const M: usize> RefMutBuf<'_, M> {
@@ -57,25 +57,25 @@ impl<const M: usize> RefMutBuf<'_, M> {
         *self.count
     }
 
-    pub const fn slice_mut(&mut self) -> &mut [UntypedMessage; M] {
+    pub const fn slice_mut(&mut self) -> &mut [UntypedFrame; M] {
         self.data
     }
 }
 
 impl<const M: usize> RefMutBuf<'_, M> {
     #[must_use]
-    pub fn read_slice(&self) -> &[UntypedMessage] {
+    pub fn read_slice(&self) -> &[UntypedFrame] {
         let count = *self.count as usize;
         &self.data[M - count..M]
     }
 
-    pub fn read_slice_mut(&mut self) -> &mut [UntypedMessage] {
+    pub fn read_slice_mut(&mut self) -> &mut [UntypedFrame] {
         let count = *self.count as usize;
         &mut self.data[M - count..M]
     }
 
     //TODO: non zero u32
-    pub fn write_slice_mut(&mut self, slice_size: u32) -> &mut [UntypedMessage] {
+    pub fn write_slice_mut(&mut self, slice_size: u32) -> &mut [UntypedFrame] {
         let count = *self.count as usize;
         // TODO: possible `out of range`
         &mut self.data[count..count + slice_size as usize]
@@ -84,7 +84,7 @@ impl<const M: usize> RefMutBuf<'_, M> {
 
 pub struct RefBuf<'a, const M: usize> {
     pub(crate) count: &'a u32,
-    pub(crate) _data: &'a [UntypedMessage; M],
+    pub(crate) _data: &'a [UntypedFrame; M],
 }
 
 #[cfg_attr(coverage_nightly, coverage(off))]

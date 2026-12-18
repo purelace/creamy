@@ -48,14 +48,14 @@ pub const SYSTEM_PROTOCOL: ProtocolId = ProtocolId::new_u8(1).unwrap();
  * Init a plugin
  * Add to the bus
  * Resolve dependencies
- * Send system messages
+ * Send system frames
  * Finish the plugin initialization
  */
 
 /*
  * Unload a plugin
  * Remove from the bus
- * Send system messages
+ * Send system frames
  */
 
 enum ModuleType<R, P, const MM: usize, const MS: usize>
@@ -354,7 +354,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         }
     }
 
-    fn send_system_messages(
+    fn send_system_frames(
         &mut self,
         command: Vec<Command>,
         id: SubscriberId,
@@ -405,7 +405,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         };
 
         let id = context.id.get();
-        self.send_system_messages(queue, id, context.package.name());
+        self.send_system_frames(queue, id, context.package.name());
         self.data[id.as_usize()] = data;
 
         let key = match context.module {

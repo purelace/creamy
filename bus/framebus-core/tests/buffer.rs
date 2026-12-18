@@ -1,6 +1,6 @@
-use framebus_core::{UntypedMessage, buffer::IncBuf};
+use framebus_core::{UntypedFrame, buffer::IncBuf};
 
-const SAMPLE: UntypedMessage = UntypedMessage {
+const SAMPLE: UntypedFrame = UntypedFrame {
     dst: 123,
     protocol: 3,
     src: 107,
@@ -8,7 +8,7 @@ const SAMPLE: UntypedMessage = UntypedMessage {
     payload: [1; 28],
 };
 
-fn write_messages<const M: usize>(buf: &mut IncBuf<M>, count: u32) {
+fn write_frames<const M: usize>(buf: &mut IncBuf<M>, count: u32) {
     let mut buf = unsafe { buf.as_mut_buf() };
     let slice = buf.write_slice_mut(count);
     slice.fill(SAMPLE);
@@ -22,33 +22,33 @@ fn write_messages<const M: usize>(buf: &mut IncBuf<M>, count: u32) {
 #[test]
 fn safe_read_write() {
     let mut inc = IncBuf::<1024>::new();
-    write_messages(&mut inc, 128);
+    write_frames(&mut inc, 128);
     assert_eq!(inc.count(), 128);
 
     let mut index = 0;
-    for message in inc.pop_all() {
+    for frame in inc.pop_all() {
         index += 1;
-        assert_eq!(*message, SAMPLE);
+        assert_eq!(*frame, SAMPLE);
     }
     assert_eq!(index, 128);
     assert_eq!(inc.count(), 0);
 
-    write_messages(&mut inc, 128);
+    write_frames(&mut inc, 128);
     assert_eq!(inc.count(), 128);
 
     index = 0;
-    while let Some(message) = inc.pop() {
+    while let Some(frame) = inc.pop() {
         index += 1;
-        assert_eq!(message, SAMPLE);
+        assert_eq!(frame, SAMPLE);
     }
     assert_eq!(index, 128);
     assert_eq!(inc.count(), 0);
 }
 
 #[test]
-fn safe_clear_and_try_get_message() {
+fn safe_clear_and_try_get_frame() {
     let mut inc = IncBuf::<1024>::default();
-    write_messages(&mut inc, 1024);
+    write_frames(&mut inc, 1024);
     assert_eq!(inc.count(), 1024);
 
     inc.clear();
@@ -62,10 +62,10 @@ fn safe_clear_and_try_get_message() {
 #[should_panic(expected = "range end index 1152 out of range for slice of length 1024")]
 fn out_of_bounds() {
     let mut inc = IncBuf::<1024>::default();
-    write_messages(&mut inc, 1024);
+    write_frames(&mut inc, 1024);
     assert_eq!(inc.count(), 1024);
 
-    write_messages(&mut inc, 128);
+    write_frames(&mut inc, 128);
     assert_eq!(inc.count(), 128);
 }
 

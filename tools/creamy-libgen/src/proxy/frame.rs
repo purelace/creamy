@@ -3,12 +3,12 @@ use creamy_xmlc::symbols::StreamMetadata;
 use super::EnrichedFieldSymbol;
 use crate::SymbolIterator;
 
-pub enum MessageType {
+pub enum FrameType {
     Single,
     Stream { metadata: StreamMetadata },
 }
 
-pub struct EnrichedMessageSymbol<'s, I>
+pub struct EnrichedFrameSymbol<'s, I>
 where
     I: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
@@ -20,5 +20,5 @@ where
     pub dispatch_value: u32,
 
     pub fields: I,
-    pub message_type: MessageType,
+    pub frame_type: FrameType,
 }

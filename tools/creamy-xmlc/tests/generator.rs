@@ -1,19 +1,19 @@
 #[derive(Default)]
 pub struct CMPGeneratorBuilder {
-    messages: usize,
-    fields_per_message: usize,
+    frames: usize,
+    fields_per_frame: usize,
 }
 
 impl CMPGeneratorBuilder {
     #[must_use]
-    pub const fn messages(mut self, val: usize) -> Self {
-        self.messages = val;
+    pub const fn frames(mut self, val: usize) -> Self {
+        self.frames = val;
         self
     }
 
     #[must_use]
-    pub const fn fields_per_message(mut self, val: usize) -> Self {
-        self.fields_per_message = val;
+    pub const fn fields_per_frame(mut self, val: usize) -> Self {
+        self.fields_per_frame = val;
         self
     }
 
@@ -21,63 +21,63 @@ impl CMPGeneratorBuilder {
     pub const fn build(self) -> Generator {
         Generator {
             config: self,
-            messages_created: 0,
+            frames_created: 0,
             child_created: 0,
-            state: State::OpenMessage,
+            state: State::OpenFrame,
         }
     }
 }
 
 pub struct Generator {
     config: CMPGeneratorBuilder,
-    messages_created: usize,
+    frames_created: usize,
     child_created: usize,
     state: State,
 }
 
 enum State {
-    OpenMessage,
-    MessageFields,
-    CloseMessage,
+    OpenFrame,
+    FrameFields,
+    CloseFrame,
 }
 
 impl Iterator for Generator {
     type Item = String;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if self.messages_created >= self.config.messages {
+        if self.frames_created >= self.config.frames {
             return None;
         }
 
         match self.state {
-            // --- MESSAGES ---
-            State::OpenMessage => {
-                let limit = self.config.messages;
-                if self.messages_created < limit {
+            // --- FRAMES ---
+            State::OpenFrame => {
+                let limit = self.config.frames;
+                if self.frames_created < limit {
                     self.child_created = 0;
-                    self.state = State::MessageFields;
+                    self.state = State::FrameFields;
                     Some(format!(
-                        "dup Message{value} {{\n",
-                        value = self.messages_created,
+                        "dup Frame{value} {{\n",
+                        value = self.frames_created,
                     ))
                 } else {
-                    self.state = State::CloseMessage;
+                    self.state = State::CloseFrame;
                     self.next()
                 }
             }
-            State::MessageFields => {
-                if self.child_created < self.config.fields_per_message {
+            State::FrameFields => {
+                if self.child_created < self.config.fields_per_frame {
                     let res = format!("f{}: u8,", self.child_created);
                     self.child_created += 1;
                     Some(res)
                 } else {
-                    self.state = State::CloseMessage;
+                    self.state = State::CloseFrame;
                     self.next()
                 }
             }
-            State::CloseMessage => {
-                self.messages_created += 1;
-                self.state = State::OpenMessage;
+            State::CloseFrame => {
+                self.frames_created += 1;
+                self.state = State::OpenFrame;
                 Some("\n}".to_string())
             }
         }

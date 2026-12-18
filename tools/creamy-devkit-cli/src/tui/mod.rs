@@ -24,18 +24,18 @@ fn print_item(kind: u8, name: &str, name_color: (u8, u8, u8)) {
     println!("* [{kind}] {name}");
 }
 
-pub fn show_all_messages(model: &SemanticModel) {
+pub fn show_all_frames(model: &SemanticModel) {
     print_header(model);
-    println!("+ List of messages");
+    println!("+ List of frames");
 
-    for message in model
+    for frame in model
         .stable()
         .iter()
         .chain(model.extension())
         .chain(model.experimental())
     {
-        let name_id = message.ident.value;
-        print_item(message.kind, name_id.resolve(model.pool()), STRUCT_COLOR);
+        let name_id = frame.ident.value;
+        print_item(frame.kind, name_id.resolve(model.pool()), STRUCT_COLOR);
     }
 }
 
@@ -48,15 +48,15 @@ fn get_struct_paddings(fields: &[FieldSymbol]) -> u64 {
 }
 
 pub fn show_memory_layout(model: &SemanticModel, flat: bool, msg: u8) {
-    let mut messages = model
+    let mut frames = model
         .stable()
         .iter()
         .chain(model.extension())
         .chain(model.experimental());
-    let message = messages.find(|s| s.kind == msg).unwrap();
-    let fields = &message.fields;
+    let frame = frames.find(|s| s.kind == msg).unwrap();
+    let fields = &frame.fields;
 
-    let mut report = MemoryReport::new(message.ident.value.resolve(model.pool()));
+    let mut report = MemoryReport::new(frame.ident.value.resolve(model.pool()));
     if flat {
         make_flat_report(model, &mut report, fields);
     } else {

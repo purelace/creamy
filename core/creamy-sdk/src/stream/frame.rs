@@ -1,23 +1,23 @@
-use framebus_core::{ProtocolId, SubscriberId, impl_typed_message};
+use framebus_core::{ProtocolId, SubscriberId, impl_typed_frame};
 
 use super::{ChunkType, StreamId};
 
-impl_typed_message!(HandshakeStreamMessage {
+impl_typed_frame!(HandshakeStreamFrame {
     meta: u8,
     /* padding */
     timeout: u16,
-    // Size of message in bytes
+    // Size of frame in bytes
     size: u32,
     data: [u8; 20],
 });
 
-impl_typed_message!(UntypedStreamMessage {
+impl_typed_frame!(UntypedStreamFrame {
     meta: u8,
     data: [u8; 27],
 });
 
-impl UntypedStreamMessage {
-    pub const DEFAULT: Self = UntypedStreamMessage {
+impl UntypedStreamFrame {
+    pub const DEFAULT: Self = UntypedStreamFrame {
         dst: SubscriberId::new_u8(1).unwrap(),
         protocol: ProtocolId::new_u8(1).unwrap(),
         src: SubscriberId::new_u8(1).unwrap(),

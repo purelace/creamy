@@ -1,12 +1,12 @@
 use std::assert_matches;
 
-use creamy_xmlc::{CompilationResult, SemanticModel, symbols::MessageSymbolType};
+use creamy_xmlc::{CompilationResult, SemanticModel, symbols::FrameSymbolType};
 
-const SAMPLE: &str = include_str!("samples/message.cmp");
-const SAMPLE_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/samples/message.cmp");
+const SAMPLE: &str = include_str!("samples/frame.cmp");
+const SAMPLE_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/samples/frame.cmp");
 
 #[test]
-fn message_layout() {
+fn frame_layout() {
     let CompilationResult { model, diagnostics } = SemanticModel::compile(SAMPLE);
     if diagnostics.has_errors() {
         diagnostics.print(SAMPLE, SAMPLE_PATH);
@@ -14,36 +14,36 @@ fn message_layout() {
     }
 
     let ident = model.pool().get_id("Fields");
-    let message = model
+    let frame = model
         .stable()
         .iter()
         .find(|s| s.ident.value == ident)
-        .expect("message `Fields` not found");
+        .expect("frame `Fields` not found");
 
-    assert_matches!(message.message_type, MessageSymbolType::Single);
+    assert_matches!(frame.frame_type, FrameSymbolType::Single);
 
-    let MessageSymbolType::Single = &message.message_type else {
-        panic!("Invalid message type")
+    let FrameSymbolType::Single = &frame.frame_type else {
+        panic!("Invalid frame type")
     };
 
     let ident = model.pool().get_id("Complex");
-    let message = model
+    let frame = model
         .stable()
         .iter()
         .find(|s| s.ident.value == ident)
-        .expect("message `Complex` not found");
+        .expect("frame `Complex` not found");
 
     assert_matches!(
-        message.message_type,
-        MessageSymbolType::Stream { .. },
-        "invalid message type"
+        frame.frame_type,
+        FrameSymbolType::Stream { .. },
+        "invalid frame type"
     );
 
-    assert_eq!(message.fields.len(), 6);
-    assert!(!message.fields[0].metadata.padding);
-    assert!(message.fields[1].metadata.padding);
-    assert!(!message.fields[2].metadata.padding);
-    assert!(!message.fields[3].metadata.padding);
-    assert!(!message.fields[4].metadata.padding);
-    assert!(!message.fields[5].metadata.padding);
+    assert_eq!(frame.fields.len(), 6);
+    assert!(!frame.fields[0].metadata.padding);
+    assert!(frame.fields[1].metadata.padding);
+    assert!(!frame.fields[2].metadata.padding);
+    assert!(!frame.fields[3].metadata.padding);
+    assert!(!frame.fields[4].metadata.padding);
+    assert!(!frame.fields[5].metadata.padding);
 }

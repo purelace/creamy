@@ -3,7 +3,7 @@
 mod enumeration;
 mod field;
 mod flags;
-mod message;
+mod frame;
 mod numeric;
 mod repr;
 
@@ -11,7 +11,7 @@ use creamy_binary::BinWrite;
 pub use enumeration::{EnumSymbol, Number, VariantSymbol};
 pub use field::*;
 pub use flags::*;
-pub use message::*;
+pub use frame::*;
 pub use numeric::*;
 pub use repr::PrimitiveRepr;
 

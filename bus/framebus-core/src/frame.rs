@@ -1,6 +1,6 @@
 use core::fmt::Debug;
 
-use crate::{ProtocolId, SubscriberId, UntypedMessage};
+use crate::{ProtocolId, SubscriberId, UntypedFrame};
 
 pub unsafe trait Zeroed {}
 pub unsafe trait InitPads {
@@ -47,7 +47,7 @@ unsafe impl<const N: usize> InitPads for [u8; N] {
     }
 }
 
-pub trait TypedMessage: Debug + Copy + Clone + InitPads<Output = UntypedMessage> {
+pub trait TypedFrame: Debug + Copy + Clone + InitPads<Output = UntypedFrame> {
     fn dst(&self) -> u8;
     fn with_dst(&mut self, dst: SubscriberId) -> &mut Self;
     fn src(&self) -> u8;
@@ -58,7 +58,7 @@ pub trait TypedMessage: Debug + Copy + Clone + InitPads<Output = UntypedMessage>
 }
 
 #[macro_export]
-macro_rules! impl_typed_message {
+macro_rules! impl_typed_frame {
     (
         $target: ident {
             $($name:ident: $type:ty),* $(,)?
@@ -83,7 +83,7 @@ macro_rules! impl_typed_message {
             };
 
             #[doc(hidden)]
-            fn __assert_impl<T: $crate::message::InitPads>() {}
+            fn __assert_impl<T: $crate::frame::InitPads>() {}
             const _ASSERT: () = {
                 $(
                     let _ = Self::__assert_impl::<$type>;
@@ -91,8 +91,8 @@ macro_rules! impl_typed_message {
             };
         }
 
-        unsafe impl $crate::message::InitPads for $target {
-            type Output = $crate::UntypedMessage;
+        unsafe impl $crate::frame::InitPads for $target {
+            type Output = $crate::UntypedFrame;
             #[inline(always)]
             fn init(&self) -> Self::Output {
                 let mut buf = [0u8; 32];
@@ -121,12 +121,12 @@ macro_rules! impl_typed_message {
                         copy_field!($name);
                     )*
 
-                    core::mem::transmute::<[u8; 32], $crate::UntypedMessage>(buf)
+                    core::mem::transmute::<[u8; 32], $crate::UntypedFrame>(buf)
                 }
             }
         }
 
-        impl $crate::message::TypedMessage for $target {
+        impl $crate::frame::TypedFrame for $target {
             fn dst(&self) -> u8 {
                 self.dst.as_u8()
             }
@@ -162,15 +162,15 @@ macro_rules! impl_typed_message {
 }
 
 #[inline]
-pub const fn cast_message<T: TypedMessage, F: TypedMessage>(message: F) -> T {
-    *cast_message_ref(&message)
+pub const fn cast_frame<T: TypedFrame, F: TypedFrame>(frame: F) -> T {
+    *cast_frame_ref(&frame)
 }
 
 #[inline]
-pub const fn cast_message_ref<T: TypedMessage, F: TypedMessage>(message: &F) -> &T {
+pub const fn cast_frame_ref<T: TypedFrame, F: TypedFrame>(frame: &F) -> &T {
     const {
         assert!(size_of::<F>() == size_of::<T>());
         assert!(align_of::<F>() == align_of::<T>());
     }
-    unsafe { &*core::ptr::from_ref(message).cast::<T>() }
+    unsafe { &*core::ptr::from_ref(frame).cast::<T>() }
 }

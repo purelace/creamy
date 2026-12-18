@@ -21,9 +21,9 @@ mod plugin {
     };
 
     use crate::{
-        IncBuf, MAX_MESSAGES, OutBuf,
+        IncBuf, MAX_FRAMES, OutBuf,
         executor::{
-            dispatcher::{Dispatcher, MessageHandler},
+            dispatcher::{Dispatcher, FrameHandler},
             math::{Execute, ExecutionResult, Operation, SelectOperation},
             metadata::Scanner,
         },
@@ -62,7 +62,7 @@ mod plugin {
         }
     }
 
-    impl MessageHandler for Operator {
+    impl FrameHandler for Operator {
         fn on_math_protocol_enabled(&mut self) {
             log::info!("Math protocol enabled");
             self.sender.send(SelectOperation {
@@ -70,12 +70,12 @@ mod plugin {
             });
         }
 
-        fn handle_execute(&mut self, message: Execute) {
-            let result = match message.operator {
-                Operation::Add => message.operand_a + message.operand_b,
-                Operation::Sub => message.operand_a - message.operand_b,
-                Operation::Mul => message.operand_a * message.operand_b,
-                Operation::Div => message.operand_a / message.operand_b,
+        fn handle_execute(&mut self, frame: Execute) {
+            let result = match frame.operator {
+                Operation::Add => frame.operand_a + frame.operand_b,
+                Operation::Sub => frame.operand_a - frame.operand_b,
+                Operation::Mul => frame.operand_a * frame.operand_b,
+                Operation::Div => frame.operand_a / frame.operand_b,
             };
 
             self.sender.send(ExecutionResult { result });
@@ -101,7 +101,7 @@ mod plugin {
         }
     }
 
-    impl Module<MAX_MESSAGES> for Executor {
+    impl Module<MAX_FRAMES> for Executor {
         type ApiScanner = Scanner<Self>;
         fn inc_buf(&self) -> IncBuf {
             self.inc.clone()
@@ -123,11 +123,11 @@ mod provider {
     use creamy_sdk::{
         Sender, SubscriberId,
         api::{Panic, Plugin},
-        message::Metadata,
+        frame::Metadata,
     };
 
     use crate::calculator::{
-        dispatcher::{Dispatcher, MessageHandler},
+        dispatcher::{Dispatcher, FrameHandler},
         math::{Execute, ExecutionResult, Operation, SelectOperation},
     };
 
@@ -212,25 +212,25 @@ mod provider {
         }
     }
 
-    impl MessageHandler for Calculator {
+    impl FrameHandler for Calculator {
         fn store_metadata(&mut self, metadata: Metadata) {
             self.metadata = metadata;
         }
 
-        fn handle_execution_result(&mut self, message: ExecutionResult) {
-            self.result = Some(message.result);
-            log::warn!("Result: {}", message.result);
+        fn handle_execution_result(&mut self, frame: ExecutionResult) {
+            self.result = Some(frame.result);
+            log::warn!("Result: {}", frame.result);
         }
 
-        fn handle_select_operation(&mut self, message: SelectOperation) {
-            log::warn!("Operation `{:#?}` registered", message.operation);
-            self.map.insert(message.operation, self.metadata.src);
+        fn handle_select_operation(&mut self, frame: SelectOperation) {
+            log::warn!("Operation `{:#?}` registered", frame.operation);
+            self.map.insert(frame.operation, self.metadata.src);
         }
     }
 }
 
 define_engine! {
-    max_messages: 1024,
+    max_frames: 1024,
     max_protocols: 32,
     max_subscribers: 32,
 }
@@ -241,7 +241,7 @@ struct Solver {
     queue: Vec<Executor>,
 }
 
-impl Runtime<MAX_MESSAGES> for Solver {
+impl Runtime<MAX_FRAMES> for Solver {
     type Error = !;
     type Module = Executor;
 
@@ -263,7 +263,7 @@ impl Runtime<MAX_MESSAGES> for Solver {
     fn poll_module(
         &mut self,
         _: ModuleToken,
-    ) -> Result<PollStatus<Self::Module, MAX_MESSAGES>, Self::Error> {
+    ) -> Result<PollStatus<Self::Module, MAX_FRAMES>, Self::Error> {
         Ok(PollStatus::Ok(self.queue.pop().expect(
             "engine guarantees 1:1 call between take_event and take_module",
         )))

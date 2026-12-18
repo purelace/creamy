@@ -2,11 +2,11 @@ use alloc::vec::Vec;
 use core::marker::PhantomData;
 
 use creamy_binary::ReadError;
-use framebus_core::message::cast_message_ref;
+use framebus_core::frame::cast_frame_ref;
 
 use super::{
-    ChunkType, StreamMessage,
-    message::{HandshakeStreamMessage, UntypedStreamMessage},
+    ChunkType, FrameStream,
+    frame::{HandshakeStreamFrame, UntypedStreamFrame},
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -15,8 +15,8 @@ pub enum ReaderError {
     InvalidChunkOrder,
     #[error("stream violation: broken chunk")]
     BrokenChunk,
-    #[error("stream violation: too big message size {0}")]
-    TooBigMessageSize(usize),
+    #[error("stream violation: too big frame size {0}")]
+    TooBigFrameSize(usize),
 
     #[error("steram reader has finished reading")]
     ReadingFinished,
@@ -34,12 +34,12 @@ enum ReaderState {
     Closed,
 }
 
-pub struct StreamReader<S: StreamMessage> {
+pub struct StreamReader<S: FrameStream> {
     _phantom: PhantomData<S>,
     state: ReaderState,
 }
 
-impl<S: StreamMessage> Default for StreamReader<S> {
+impl<S: FrameStream> Default for StreamReader<S> {
     fn default() -> Self {
         Self {
             _phantom: PhantomData,
@@ -48,17 +48,14 @@ impl<S: StreamMessage> Default for StreamReader<S> {
     }
 }
 
-impl<S: StreamMessage> StreamReader<S> {
-    pub fn accept_message(
-        &mut self,
-        message: &UntypedStreamMessage,
-    ) -> Option<Result<S, ReaderError>> {
+impl<S: FrameStream> StreamReader<S> {
+    pub fn accept_frame(&mut self, frame: &UntypedStreamFrame) -> Option<Result<S, ReaderError>> {
         match &mut self.state {
-            ReaderState::WaitHandshake => match message.chunk_type() {
+            ReaderState::WaitHandshake => match frame.chunk_type() {
                 ChunkType::Handshake => {
-                    let message: &HandshakeStreamMessage = cast_message_ref(message);
+                    let frame: &HandshakeStreamFrame = cast_frame_ref(frame);
                     self.state = ReaderState::WaitChunks {
-                        buffer: Vec::with_capacity(message.size as usize),
+                        buffer: Vec::with_capacity(frame.size as usize),
                     };
                 }
                 ChunkType::Chunk => return Some(Err(ReaderError::InvalidChunkOrder)),
@@ -69,12 +66,12 @@ impl<S: StreamMessage> StreamReader<S> {
                 }
                 ChunkType::Broken => return Some(Err(ReaderError::BrokenChunk)),
             },
-            ReaderState::WaitChunks { buffer } => match message.chunk_type() {
+            ReaderState::WaitChunks { buffer } => match frame.chunk_type() {
                 ChunkType::Handshake => return Some(Err(ReaderError::InvalidChunkOrder)),
                 ChunkType::Chunk => {
                     let empty_space = buffer.capacity() - buffer.len();
-                    let to_write = empty_space.min(message.data.len());
-                    let slice = &message.data[..to_write];
+                    let to_write = empty_space.min(frame.data.len());
+                    let slice = &frame.data[..to_write];
                     buffer.extend_from_slice(slice);
 
                     let expected_size = buffer.capacity();

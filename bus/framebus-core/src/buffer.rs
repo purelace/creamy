@@ -19,13 +19,12 @@ pub use incoming::{DynIncBuf, IncBuf};
 pub use outgoing::{DynOutBuf, OutBuf};
 
 use crate::{
-    UntypedMessage,
-    defines::{MESSAGE_SIZE, METADATA, TARGET_ALIGN},
-    message::{TypedMessage, cast_message},
+    UntypedFrame,
+    defines::{FRAME_SIZE, METADATA, TARGET_ALIGN},
+    frame::{TypedFrame, cast_frame},
 };
 
-const DANGLING_LAYOUT: Layout = match Layout::from_size_align(MESSAGE_SIZE + METADATA, TARGET_ALIGN)
-{
+const DANGLING_LAYOUT: Layout = match Layout::from_size_align(FRAME_SIZE + METADATA, TARGET_ALIGN) {
     Ok(layout) => layout,
     Err(_) => panic!("Failed to generate layout at compile-time"),
 };

@@ -12,7 +12,7 @@ use idmint::IdMint;
 use crate::{
     BusError,
     core::Subscriber,
-    cpu::{MemoryPools, MessagePipeline, PipelineData},
+    cpu::{MemoryPools, Pipeline, PipelineData},
     key::{Key, Unnamed},
     permissions::PermissionTable,
     sys::{FramePool, SubscriberRange},
@@ -77,7 +77,7 @@ const fn is_valid_subscriber_parameter<const MS: usize>() -> bool {
     MS <= u8::MAX as usize && MS != 0
 }
 
-const fn is_valid_message_parameter<const MM: usize>() -> bool {
+const fn is_valid_frame_parameter<const MM: usize>() -> bool {
     // 0 < M <= u16::MAX
     MM <= u16::MAX as usize && MM != 0
 }
@@ -91,7 +91,7 @@ where
     subscribers: Box<[SubscriberData<S, MM>; MS]>,
     mint: IdMint<SubscriberId>,
     permissions: PermissionTable<MG, MS>,
-    pipeline: MessagePipeline<S, MM, MG, MS>,
+    pipeline: Pipeline<S, MM, MG, MS>,
 }
 
 impl<const MM: usize, const MG: usize, const MS: usize, S> Default for FrameBus<MM, MG, MS, S>
@@ -107,13 +107,13 @@ impl<const MM: usize, const MG: usize, const MS: usize, S> FrameBus<MM, MG, MS, 
 where
     S: Subscriber,
 {
-    /// Creates a new message bus with the specified configuration and driver.
+    /// Creates a new frame bus with the specified configuration and driver.
     #[must_use]
     pub fn new() -> Self {
         const {
             assert!(is_valid_u8::<MG>());
             assert!(is_valid_subscriber_parameter::<MS>());
-            assert!(is_valid_message_parameter::<MM>());
+            assert!(is_valid_frame_parameter::<MM>());
         };
 
         let array = core::array::from_fn(|_| unsafe { SubscriberData::null() });
@@ -123,7 +123,7 @@ where
             subscribers: Box::new(array),
             mint: IdMint::default(), // SubscriberId cannot be zero
             permissions: PermissionTable::new(),
-            pipeline: MessagePipeline::new(),
+            pipeline: Pipeline::new(),
         }
     }
 
@@ -344,7 +344,7 @@ where
             subscriber_range: range,
         };
 
-        self.pipeline.dispatch_messages(&mut data);
+        self.pipeline.dispatch_frames(&mut data);
 
         let last = self.last().as_usize();
         self.subscribers[1..=last]

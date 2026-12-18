@@ -1,7 +1,7 @@
 use framebus_core::Subscriber;
 
 use crate::{
-    core::UntypedMessage,
+    core::UntypedFrame,
     cpu::{PipelineData, set::InstructionSet},
 };
 
@@ -17,21 +17,21 @@ pub trait InstructionRunner<
     fn prepare_and_send_chunk_to_unknown(
         data: &mut PipelineData<S, MM, MG, MS>,
         src: u8,
-        chunk: &mut [UntypedMessage; CHUNK_SIZE],
+        chunk: &mut [UntypedFrame; CHUNK_SIZE],
     );
 
     fn prepare_and_send_direct_slice(
         data: &mut PipelineData<S, MM, MG, MS>,
         src: u8,
-        messages: &mut [UntypedMessage],
+        frames: &mut [UntypedFrame],
     );
 
     fn prepare_and_send_direct_all(subscribers: &[u8], data: &mut PipelineData<S, MM, MG, MS>) {
         for src in subscribers.iter().copied() {
             let mut buffer = data.memory.get_mut_out_buf(src);
-            let messages = buffer.read_slice_mut();
+            let frames = buffer.read_slice_mut();
 
-            Self::prepare_and_send_direct_slice(data, src, messages);
+            Self::prepare_and_send_direct_slice(data, src, frames);
 
             buffer.clear();
         }

@@ -21,8 +21,8 @@ path = "../../framebus-core"
 features = ["arbitrary"]
 
 [[bin]]
-name = "send_messages"
-path = "targets/send_messages.rs"
+name = "send_frames"
+path = "targets/send_frames.rs"
 test = false
 doc = false
 bench = false

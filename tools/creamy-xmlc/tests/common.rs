@@ -42,7 +42,7 @@ pub fn zeroize_span(err: &mut ProtocolError) {
             | SemanticError::InvalidDirectiveValue { span, .. }
             | SemanticError::UnknownDirective { span }
             | SemanticError::RecursiveType { span, .. } => *span = zero_span(),
-            SemanticError::MissingDirective { .. } | SemanticError::TooManyMessages => {}
+            SemanticError::MissingDirective { .. } | SemanticError::TooManyFrames => {}
         },
     }
 }

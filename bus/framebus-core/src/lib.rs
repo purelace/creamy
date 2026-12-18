@@ -14,8 +14,8 @@
 extern crate alloc;
 
 pub mod buffer;
+pub mod frame;
 mod key;
-pub mod message;
 mod protocol;
 mod subscriber;
 mod untyped;
@@ -26,13 +26,13 @@ pub mod defines {
     /// Можно использовать и меньшее количество байт, если протокол это позволяет, но это отностится только к пользовательским протоколам.
     pub const LENGTH_SIZE: usize = 4;
 
-    /// Число байт, которое нам доступно для хранения данных в сообщении.
+    /// Число байт, которое нам доступно для хранения данных в кадре.
     /// Ни больше, ни меньше.
     pub const PAYLOAD_SIZE: usize = 28;
 
-    /// Максимальный размер сообщения, который мы можем отправить или получить.
-    /// Сообщение не может быть больше или меньше `MESSAGE_SIZE`.
-    pub const MESSAGE_SIZE: usize = 32;
+    /// Максимальный размер кадра, который мы можем отправить или получить.
+    /// Сообщение не может быть больше или меньше `FRAME_SIZE`.
+    pub const FRAME_SIZE: usize = 32;
 
     pub const METADATA: usize = 64;
     pub const TARGET_ALIGN: usize = 64;
@@ -41,4 +41,4 @@ pub mod defines {
 pub use key::KeyName;
 pub use protocol::ProtocolId;
 pub use subscriber::{Subscriber, SubscriberId};
-pub use untyped::UntypedMessage;
+pub use untyped::UntypedFrame;

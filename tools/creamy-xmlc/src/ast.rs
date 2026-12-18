@@ -264,47 +264,47 @@ pub struct FlagsNode<'src> {
 }
 
 #[derive(Debug)]
-pub enum MessageNodeType {
+pub enum FrameNodeType {
     Inc,
     Out,
     Dup,
 }
 
 #[derive(Debug)]
-pub struct MessageNode<'src> {
+pub struct FrameNode<'src> {
     pub full_span: Span,
     pub keyword_span: Span,
     pub docs: Vec<Span>,
     pub ident: Parsed<IdentifierNode<'src>>,
     pub fields: Vec<FieldNode<'src>>,
-    pub kind: MessageNodeType,
+    pub kind: FrameNodeType,
 }
 
 #[derive(Debug)]
 pub enum ComplexType<'src> {
     Struct(StructNode<'src>),
-    Message(MessageNode<'src>),
+    Frame(FrameNode<'src>),
 }
 
 impl ComplexType<'_> {
     pub fn head_span(&self) -> Span {
         match self {
             ComplexType::Struct(node) => Span::extend(node.keyword_span, node.ident.span()),
-            ComplexType::Message(node) => Span::extend(node.keyword_span, node.ident.span()),
+            ComplexType::Frame(node) => Span::extend(node.keyword_span, node.ident.span()),
         }
     }
 
     pub const fn ident(&self) -> &Parsed<IdentifierNode<'_>> {
         match self {
             ComplexType::Struct(n) => &n.ident,
-            ComplexType::Message(n) => &n.ident,
+            ComplexType::Frame(n) => &n.ident,
         }
     }
 
     pub const fn fields(&self) -> &[FieldNode<'_>] {
         match self {
             ComplexType::Struct(n) => n.fields.as_slice(),
-            ComplexType::Message(n) => n.fields.as_slice(),
+            ComplexType::Frame(n) => n.fields.as_slice(),
         }
     }
 }
@@ -375,21 +375,21 @@ impl<'src> SyntaxTreeBuilder<'src> {
                         "flags" => tree.flags.push(self.consume_flags(span, docs, diag)),
                         "enum" => tree.enums.push(self.consume_enum(span, docs, diag)),
                         "struct" => tree.complex.push(self.consume_struct(span, docs, diag)),
-                        "inc" => tree.complex.push(self.consume_message(
+                        "inc" => tree.complex.push(self.consume_frame(
                             span,
-                            MessageNodeType::Inc,
+                            FrameNodeType::Inc,
                             docs,
                             diag,
                         )),
-                        "out" => tree.complex.push(self.consume_message(
+                        "out" => tree.complex.push(self.consume_frame(
                             span,
-                            MessageNodeType::Out,
+                            FrameNodeType::Out,
                             docs,
                             diag,
                         )),
-                        "dup" => tree.complex.push(self.consume_message(
+                        "dup" => tree.complex.push(self.consume_frame(
                             span,
-                            MessageNodeType::Dup,
+                            FrameNodeType::Dup,
                             docs,
                             diag,
                         )),
@@ -899,10 +899,10 @@ impl<'src> SyntaxTreeBuilder<'src> {
         })
     }
 
-    fn consume_message(
+    fn consume_frame(
         &mut self,
         keyword_span: Span,
-        kind: MessageNodeType,
+        kind: FrameNodeType,
         docs: Vec<Span>,
         diag: &mut Diagnostics,
     ) -> ComplexType<'src> {
@@ -912,7 +912,7 @@ impl<'src> SyntaxTreeBuilder<'src> {
         let rbrace_span =
             self.try_consume_rbrace(fields.last().map_or(lbrace_span, |n| n.span), diag);
 
-        ComplexType::Message(MessageNode {
+        ComplexType::Frame(FrameNode {
             full_span: Span::extend(keyword_span, rbrace_span),
             keyword_span,
             docs,

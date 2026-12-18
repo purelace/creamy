@@ -1,13 +1,13 @@
 use creamy_libgen::{
     SymbolIterator,
     prelude::SpecialType,
-    proxy::{EnrichedFieldSymbol, EnrichedFieldType, EnrichedMessageSymbol},
+    proxy::{EnrichedFieldSymbol, EnrichedFieldType, EnrichedFrameSymbol},
 };
 use genco::{lang::rust::Tokens, quote};
 
 use crate::{args::Args, derive::generate_derive, path_to_string, symbols::generate_docs};
 
-pub fn generate_builder_pattern<'s, I>(args: &Args, symbol: &EnrichedMessageSymbol<'s, I>) -> Tokens
+pub fn generate_builder_pattern<'s, I>(args: &Args, symbol: &EnrichedFrameSymbol<'s, I>) -> Tokens
 where
     I: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
@@ -56,17 +56,17 @@ where
     }
 }
 
-fn generate_message_trait_impl<'s>(
+fn generate_frame_meta_trait_impl<'s>(
     args: &Args,
-    message: &str,
+    frame: &str,
     protocol: u8,
     kind: u8,
     fields: impl Iterator<Item = EnrichedFieldSymbol<'s>>,
 ) -> Tokens {
     let protocol_id = &args.protocol_id_path();
-    let t = args.message_trait_path();
+    let t = args.frame_metadata_trait_path();
     let atomic = args.atomic_impl_path();
-    let atomic_trait = args.atomic_message_trait_path();
+    let atomic_trait = args.atomic_frame_trait_path();
     let subscriber_id = &args.subscriber_id_path();
     let fields = fields
         .filter_map(|f| {
@@ -78,16 +78,16 @@ fn generate_message_trait_impl<'s>(
         })
         .collect::<Vec<_>>();
     quote! {
-        impl $t for $message {
+        impl $t for $frame {
             const PROTOCOL: $protocol_id = $protocol_id::new_u8($protocol).unwrap();
             const KIND: u8 = $kind;
             type Type = $atomic;
         }
 
-        impl $atomic_trait for $message {
-            type Raw = __Raw$message;
+        impl $atomic_trait for $frame {
+            type Raw = __Raw$frame;
             fn to_raw(self) -> Self::Raw {
-                __Raw$message {
+                __Raw$frame {
                     dst: $subscriber_id::new_u8(1).unwrap(),
                     protocol: $protocol_id::new_u8($protocol).unwrap(),
                     kind: $kind,
@@ -137,7 +137,7 @@ pub fn generate_basic_field_list<'s>(
         .collect::<Vec<_>>()
 }
 
-pub fn generate_single_message<'s, I>(args: &Args, symbol: &EnrichedMessageSymbol<'s, I>) -> Tokens
+pub fn generate_single_frame<'s, I>(args: &Args, symbol: &EnrichedFrameSymbol<'s, I>) -> Tokens
 where
     I: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
@@ -166,7 +166,7 @@ where
         .count()
         == 0;
 
-    let message_impl = generate_message_trait_impl(
+    let frame_metadata_impl = generate_frame_meta_trait_impl(
         args,
         name,
         symbol.protocol,
@@ -176,13 +176,13 @@ where
     let builder_impl = generate_builder_pattern(args, symbol);
     let dispatch_value = symbol.dispatch_value;
 
-    let metadata = &args.message_metadata_path();
+    let metadata = &args.frame_metadata_path();
     let protocol_id = &args.protocol_id_path();
     let protocol = symbol.protocol;
     let kind = symbol.kind;
     let sdk_path = args.creamy_sdk_path;
     quote! {
-        $sdk_path::impl_typed_message! {
+        $sdk_path::impl_typed_frame! {
             __Raw$name {
                 $raw_fields
             }
@@ -230,7 +230,7 @@ where
             };
         }
 
-        $message_impl
+        $frame_metadata_impl
         $builder_impl
     }
 }

@@ -6,7 +6,7 @@ use creamy_sdk::{
 };
 use creamy_sdk_wasm::declare_plugin;
 
-use self::generated::dispatcher::{Dispatcher, MessageHandler};
+use self::generated::dispatcher::{Dispatcher, FrameHandler};
 
 include!(concat!(env!("OUT_DIR"), "/empty_consumer.rs"));
 
@@ -27,4 +27,4 @@ impl Plugin for EmptyPlugin {
     }
 }
 
-impl MessageHandler for EmptyPlugin {}
+impl FrameHandler for EmptyPlugin {}

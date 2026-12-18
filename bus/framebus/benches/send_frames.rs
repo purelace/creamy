@@ -7,7 +7,7 @@ use criterion::{criterion_group, criterion_main};
 mod single {
     use criterion::{BatchSize, Criterion};
     use framebus::define_bus;
-    use framebus_core::UntypedMessage;
+    use framebus_core::UntypedFrame;
 
     use crate::general::init_bus_custom;
 
@@ -18,7 +18,7 @@ mod single {
     }
 
     fn send_single(_indices: &[u8], out: &mut OutBuf) {
-        assert!(out.send_many_iter_exact(std::iter::once(UntypedMessage {
+        assert!(out.send_many_iter_exact(std::iter::once(UntypedFrame {
             dst: 2,
             protocol: 1,
             src: 0,
@@ -27,8 +27,8 @@ mod single {
         })));
     }
 
-    pub fn send_single_message(c: &mut Criterion) {
-        c.bench_function("send_single_message", |b| {
+    pub fn send_single_frame(c: &mut Criterion) {
+        c.bench_function("send_single_frame", |b| {
             b.iter_batched_ref(
                 || {
                     init_bus_custom::<_, MAX_FRAMES, MAX_PROTOCOLS, MAX_SUBSCRIBERS>(
@@ -51,7 +51,7 @@ mod single {
 mod multiple {
     use criterion::{BatchSize, Criterion};
     use framebus::define_bus;
-    use framebus_core::UntypedMessage;
+    use framebus_core::UntypedFrame;
 
     use crate::general::init_bus_custom;
 
@@ -64,7 +64,7 @@ mod multiple {
     fn send_multiple(indices: &[u8], out: &mut OutBuf) {
         let total_count: usize = indices.iter().map(|&d| d as usize).sum();
         let iter = indices.iter().flat_map(|&dst| {
-            let msg = UntypedMessage {
+            let msg = UntypedFrame {
                 dst,
                 src: 0,
                 protocol: 1,
@@ -104,7 +104,7 @@ mod multiple {
 mod _4k {
     use criterion::{BatchSize, Criterion};
     use framebus::define_bus;
-    use framebus_core::UntypedMessage;
+    use framebus_core::UntypedFrame;
 
     use crate::general::init_bus_custom;
 
@@ -116,7 +116,7 @@ mod _4k {
 
     fn send_single_4k_sender(_indices: &[u8], out: &mut OutBuf) {
         let iter = std::iter::repeat_n(
-            UntypedMessage {
+            UntypedFrame {
                 dst: 2,
                 src: 0,
                 protocol: 1,
@@ -153,7 +153,7 @@ mod _4k {
 mod _65k {
     use criterion::{BatchSize, Criterion};
     use framebus::define_bus;
-    use framebus_core::UntypedMessage;
+    use framebus_core::UntypedFrame;
 
     use crate::general::init_bus_custom;
 
@@ -166,7 +166,7 @@ mod _65k {
     fn send_mutlitple_65k_sender(indices: &[u8], out: &mut OutBuf) {
         let total_count = indices.len() * 4095;
         let iter = indices.iter().flat_map(|&dst| {
-            let msg = UntypedMessage {
+            let msg = UntypedFrame {
                 dst,
                 src: 0,
                 protocol: 1,
@@ -202,7 +202,7 @@ mod _65k {
 
 criterion_group!(
     benches,
-    single::send_single_message,
+    single::send_single_frame,
     multiple::send_multiple_ordered,
     _4k::send_single_4k,
     _65k::send_multiple_65k,

@@ -1,6 +1,6 @@
 use core::{alloc::Layout, num::NonZeroU32, ptr::NonNull};
 
-use framebus_core::defines::{MESSAGE_SIZE, METADATA, TARGET_ALIGN};
+use framebus_core::defines::{FRAME_SIZE, METADATA, TARGET_ALIGN};
 
 use super::{INCOMING, MAX_HEAP, OUTGOING};
 
@@ -13,7 +13,7 @@ pub extern "C" fn internal__init_plugin(max_heap: u32) -> u32 {
 }
 
 fn alloc_buffer(count: usize) -> NonNull<u8> {
-    let buffer_size = count * MESSAGE_SIZE + METADATA;
+    let buffer_size = count * FRAME_SIZE + METADATA;
     let layout = Layout::from_size_align(buffer_size, TARGET_ALIGN).unwrap();
     unsafe {
         let ptr = alloc::alloc::alloc(layout);

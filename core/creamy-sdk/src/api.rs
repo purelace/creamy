@@ -1,6 +1,6 @@
 use alloc::{boxed::Box, vec::Vec};
 
-use framebus_core::{UntypedMessage, buffer::DynOutBuf};
+use framebus_core::{UntypedFrame, buffer::DynOutBuf};
 
 use crate::Sender;
 
@@ -10,7 +10,7 @@ mod private {
 
 pub trait OverflowHandler: private::Sealed + Default {
     fn flush(&mut self, out: &mut DynOutBuf);
-    fn handle(&mut self, message: UntypedMessage);
+    fn handle(&mut self, frame: UntypedFrame);
 }
 
 #[derive(Default, Clone)]
@@ -20,14 +20,14 @@ impl OverflowHandler for Panic {
     fn flush(&mut self, _: &mut DynOutBuf) {}
     #[cold]
     #[inline(never)]
-    fn handle(&mut self, _: UntypedMessage) {
+    fn handle(&mut self, _: UntypedFrame) {
         panic!("outgoing buffer overflow");
     }
 }
 
 #[derive(Default, Clone)]
 pub struct Cache {
-    inner: Vec<UntypedMessage>,
+    inner: Vec<UntypedFrame>,
 }
 
 impl private::Sealed for Cache {}
@@ -36,8 +36,8 @@ impl OverflowHandler for Cache {
         self.inner.retain(|m| out.send(m));
     }
 
-    fn handle(&mut self, message: UntypedMessage) {
-        self.inner.push(message);
+    fn handle(&mut self, frame: UntypedFrame) {
+        self.inner.push(frame);
     }
 }
 
@@ -46,7 +46,7 @@ pub struct Ignore;
 impl private::Sealed for Ignore {}
 impl OverflowHandler for Ignore {
     fn flush(&mut self, _: &mut DynOutBuf) {}
-    fn handle(&mut self, _: UntypedMessage) {}
+    fn handle(&mut self, _: UntypedFrame) {}
 }
 
 pub trait Plugin: Sized + 'static {
@@ -60,10 +60,10 @@ pub trait Plugin: Sized + 'static {
 
 pub trait DispatchDelegate: Default {
     type Handler;
-    fn dispatch_message(
+    fn dispatch_frame(
         &mut self,
         dispatch_value: u32,
-        message: UntypedMessage,
+        frame: UntypedFrame,
         handler: &mut Self::Handler,
     );
     fn handle_on_protocol_enabled_event(protocol_id: u8, handler: &mut Self::Handler);
@@ -79,14 +79,14 @@ where
 {
     type Handler = Box<T>;
 
-    fn dispatch_message(
+    fn dispatch_frame(
         &mut self,
         dispatch_value: u32,
-        message: UntypedMessage,
+        frame: UntypedFrame,
         handler: &mut Self::Handler,
     ) {
         self.0
-            .dispatch_message(dispatch_value, message, handler.as_mut());
+            .dispatch_frame(dispatch_value, frame, handler.as_mut());
     }
 
     fn handle_on_protocol_enabled_event(protocol_id: u8, handler: &mut Self::Handler) {

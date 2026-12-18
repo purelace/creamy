@@ -4,16 +4,16 @@ use static_assertions::assert_eq_size;
 
 use crate::{
     ProtocolId, SubscriberId,
-    defines::MESSAGE_SIZE,
-    message::{InitPads, TypedMessage, Zeroed},
+    defines::FRAME_SIZE,
+    frame::{InitPads, TypedFrame, Zeroed},
 };
 
-assert_eq_size!(UntypedMessage, [u8; MESSAGE_SIZE]);
+assert_eq_size!(UntypedFrame, [u8; FRAME_SIZE]);
 
 #[repr(C, align(32))]
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
-pub struct UntypedMessage {
+pub struct UntypedFrame {
     pub dst: u8,
     pub protocol: u8,
     pub src: u8,
@@ -21,8 +21,8 @@ pub struct UntypedMessage {
     pub payload: [u8; 28],
 }
 
-unsafe impl Zeroed for UntypedMessage {}
-unsafe impl InitPads for UntypedMessage {
+unsafe impl Zeroed for UntypedFrame {}
+unsafe impl InitPads for UntypedFrame {
     type Output = Self;
     #[inline]
     fn init(&self) -> Self::Output {
@@ -31,7 +31,7 @@ unsafe impl InitPads for UntypedMessage {
 }
 
 #[cfg_attr(coverage_nightly, coverage(off))]
-impl TypedMessage for UntypedMessage {
+impl TypedFrame for UntypedFrame {
     fn dst(&self) -> u8 {
         self.dst
     }

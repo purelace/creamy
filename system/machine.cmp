@@ -6,7 +6,7 @@ machine CommandHandler(key: T) {
     initiator: provider;
     initial state: WaitCommand;
 
-    messages {
+    frames {
         out HandleCommand { ... }
         out Exit { ... }
         out Continue { ... }

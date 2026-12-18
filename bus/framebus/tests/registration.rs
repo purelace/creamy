@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use framebus::{
     BusError,
-    core::{ProtocolId, Subscriber, SubscriberId, UntypedMessage},
+    core::{ProtocolId, Subscriber, SubscriberId, UntypedFrame},
     define_bus,
     permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
 };
@@ -50,7 +50,7 @@ impl DnsSubscriber {
     }
 
     fn send_to(&mut self, id: SubscriberId) {
-        let mut message = UntypedMessage {
+        let mut frame = UntypedFrame {
             dst: id.as_u8(),
             protocol: 1,
             src: 0,
@@ -60,18 +60,18 @@ impl DnsSubscriber {
 
         let ident = self.table.get(&id.as_u8()).unwrap();
         let bytes = ident.as_bytes();
-        message.payload[0] = bytes[0];
-        message.payload[1] = bytes[1];
-        message.payload[2] = bytes[2];
-        message.payload[3] = bytes[3];
-        message.payload[4] = bytes[4];
-        message.payload[5] = bytes[5];
-        message.payload[6] = bytes[6];
-        message.payload[7] = bytes[7];
-        message.payload[8] = bytes[8];
-        message.payload[9] = bytes[9];
+        frame.payload[0] = bytes[0];
+        frame.payload[1] = bytes[1];
+        frame.payload[2] = bytes[2];
+        frame.payload[3] = bytes[3];
+        frame.payload[4] = bytes[4];
+        frame.payload[5] = bytes[5];
+        frame.payload[6] = bytes[6];
+        frame.payload[7] = bytes[7];
+        frame.payload[8] = bytes[8];
+        frame.payload[9] = bytes[9];
 
-        assert!(self.out.send_many_iter_exact(std::iter::once(message)));
+        assert!(self.out.send_many_iter_exact(std::iter::once(frame)));
     }
 }
 
@@ -100,11 +100,11 @@ impl Resolver {
 
 impl Subscriber for Resolver {
     fn notify(&mut self) {
-        let Some(message) = self.inc.pop() else {
+        let Some(frame) = self.inc.pop() else {
             return;
         };
 
-        let ident = str::from_utf8(&message.payload[..10]).unwrap();
+        let ident = str::from_utf8(&frame.payload[..10]).unwrap();
         assert_eq!(ident, self.ident);
 
         self.get_ident = true;

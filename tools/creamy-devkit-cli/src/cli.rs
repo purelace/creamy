@@ -83,18 +83,18 @@ impl FromStr for StringOrNumber {
 
 #[derive(Debug, Subcommand)]
 pub enum ShowCommand {
-    /// Show message structure (use --flat to unfold nested structures)
+    /// Show frame structure (use --flat to unfold nested structures)
     Layout {
         /// Unfold and display nested structures
         #[arg(short, long)]
         flat: bool,
-        /// Message name or ID [0-255]
-        message: StringOrNumber,
+        /// Frame name or ID [0-255]
+        frame: StringOrNumber,
         /// Target CMP file
         file: String,
     },
-    /// List all available messages
-    Messages {
+    /// List all available frames
+    Frames {
         /// Target CMP file
         file: String,
     },

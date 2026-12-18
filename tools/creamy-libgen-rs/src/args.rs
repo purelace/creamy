@@ -9,36 +9,36 @@ pub struct Args {
 }
 
 impl Args {
-    pub(crate) fn untyped_message_path(&self) -> String {
-        format!("{}::message::UntypedMessage", self.creamy_sdk_path)
+    pub(crate) fn untyped_frame_path(&self) -> String {
+        format!("{}::frame::UntypedFrame", self.creamy_sdk_path)
     }
 
-    pub(crate) fn message_trait_path(&self) -> String {
-        format!("{}::message::Message", self.creamy_sdk_path)
+    pub(crate) fn frame_metadata_trait_path(&self) -> String {
+        format!("{}::frame::FrameMetadata", self.creamy_sdk_path)
     }
 
-    pub(crate) fn cast_message_fn_path(&self) -> String {
-        format!("{}::message::cast_message", self.creamy_sdk_path)
+    pub(crate) fn cast_frame_fn_path(&self) -> String {
+        format!("{}::frame::cast_frame", self.creamy_sdk_path)
     }
 
     pub(crate) fn dispatch_delegate_trait_path(&self) -> String {
         format!("{}::api::DispatchDelegate", self.creamy_sdk_path)
     }
 
-    pub(crate) fn stream_message_trait_path(&self) -> String {
-        format!("{}::stream::StreamMessage", self.creamy_sdk_path)
+    pub(crate) fn frame_stream_trait_path(&self) -> String {
+        format!("{}::stream::FrameStream", self.creamy_sdk_path)
     }
 
-    pub(crate) fn atomic_message_trait_path(&self) -> String {
-        format!("{}::message::AtomicMessage", self.creamy_sdk_path)
+    pub(crate) fn atomic_frame_trait_path(&self) -> String {
+        format!("{}::frame::AtomicFrame", self.creamy_sdk_path)
     }
 
     pub(crate) fn atomic_impl_path(&self) -> String {
-        format!("{}::message::Atomic", self.creamy_sdk_path)
+        format!("{}::frame::Atomic", self.creamy_sdk_path)
     }
 
     pub(crate) fn stream_impl_path(&self) -> String {
-        format!("{}::message::Stream", self.creamy_sdk_path)
+        format!("{}::frame::Stream", self.creamy_sdk_path)
     }
 
     pub(crate) fn array_path(&self) -> String {
@@ -65,8 +65,8 @@ impl Args {
         format!("{}::stream::StreamPool", self.creamy_sdk_path)
     }
 
-    pub(crate) fn message_metadata_path(&self) -> String {
-        format!("{}::message::Metadata", self.creamy_sdk_path)
+    pub(crate) fn frame_metadata_path(&self) -> String {
+        format!("{}::frame::Metadata", self.creamy_sdk_path)
     }
 
     pub(crate) fn stream_reader_error_path(&self) -> String {
@@ -94,10 +94,10 @@ impl Args {
     }
 
     pub(crate) fn zeroed_trait_path(&self) -> String {
-        format!("{}::message::Zeroed", self.creamy_sdk_path)
+        format!("{}::frame::Zeroed", self.creamy_sdk_path)
     }
 
     pub(crate) fn init_pads_path(&self) -> String {
-        format!("{}::message::InitPads", self.creamy_sdk_path)
+        format!("{}::frame::InitPads", self.creamy_sdk_path)
     }
 }

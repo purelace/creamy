@@ -1,7 +1,7 @@
 use framebus_core::Subscriber;
 
 use crate::cpu::{
-    MessagePipeline, PipelineData,
+    Pipeline, PipelineData,
     batch::Batch,
     offsets::{MAX_SLICE_SIZE, Offsets},
     runner::InstructionRunner,
@@ -52,7 +52,7 @@ impl Batching {
     )]
     #[inline(always)]
     pub fn run<S: Subscriber, const MM: usize, const MG: usize, const MS: usize>(
-        pipeline: &mut MessagePipeline<S, MM, MG, MS>,
+        pipeline: &mut Pipeline<S, MM, MG, MS>,
         data: &mut PipelineData<S, MM, MG, MS>,
     ) {
         let mut total_offset = 0;
@@ -70,7 +70,7 @@ impl Batching {
         }
         if pipeline.plan.offsets.batch16 != 0 {
             <Batch<16>>::prepare_batches(slice!(batch16), data);
-            pipeline.batch_messages(data);
+            pipeline.batch_frames(data);
             <Batch<16>>::send_batches(pipeline, data);
             data.memory.frames.clear();
         }

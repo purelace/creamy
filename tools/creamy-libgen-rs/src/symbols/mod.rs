@@ -1,6 +1,6 @@
 mod r#enum;
 mod flags;
-mod message;
+mod frame;
 mod stream;
 mod r#struct;
 
@@ -10,8 +10,8 @@ use creamy_libgen::{
 };
 pub use r#enum::generate_enum;
 pub use flags::generate_flags;
+pub use frame::generate_single_frame;
 use genco::{lang::rust::Tokens, quote};
-pub use message::generate_single_message;
 pub use stream::generate_stream_module;
 pub use r#struct::generate_struct;
 

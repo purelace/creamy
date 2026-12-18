@@ -5,15 +5,15 @@ use as_guard::AsGuard;
 
 use super::shared::SharedBufFlags;
 use crate::{
-    UntypedMessage,
-    defines::{MESSAGE_SIZE, METADATA, TARGET_ALIGN},
-    message::{TypedMessage, cast_message},
+    UntypedFrame,
+    defines::{FRAME_SIZE, METADATA, TARGET_ALIGN},
+    frame::{TypedFrame, cast_frame},
 };
 
 pub(super) struct RefMutDynBuf<'a> {
     pub(super) size: NonZeroU32,
     pub(super) count: &'a mut u32,
-    pub(super) data: &'a mut [UntypedMessage],
+    pub(super) data: &'a mut [UntypedFrame],
 }
 
 #[cfg_attr(coverage_nightly, coverage(off))]
@@ -35,25 +35,22 @@ pub(super) struct DynSharedBuf {
     /// `[Refs: 4-bytes]`
     /// `[Flags: 1-byte]`
     /// `[Padding: 55-bytes]`
-    /// `[Data: M * MESSAGE_SIZE(32-bytes)]`
+    /// `[Data: M * FRAME_SIZE(32-bytes)]`
     ptr: NonNull<u8>,
 }
 
 impl DynSharedBuf {
-    fn new(messages: NonZeroU32) -> Result<Self, core::alloc::LayoutError> {
+    fn new(frames: NonZeroU32) -> Result<Self, core::alloc::LayoutError> {
         let instance = unsafe {
             let layout = Layout::from_size_align(
-                messages.get() as usize * MESSAGE_SIZE + METADATA,
+                frames.get() as usize * FRAME_SIZE + METADATA,
                 TARGET_ALIGN,
             )?;
             let raw_ptr = alloc_zeroed(layout);
 
             let ptr =
                 NonNull::new(raw_ptr).unwrap_or_else(|| alloc::alloc::handle_alloc_error(layout));
-            Self {
-                size: messages,
-                ptr,
-            }
+            Self { size: frames, ptr }
         };
 
         instance.add_reference();
@@ -75,13 +72,10 @@ impl DynSharedBuf {
     #[must_use]
     pub(super) unsafe fn from_ptr(
         ptr: NonNull<u8>,
-        messages: NonZeroU32,
+        frames: NonZeroU32,
         should_be_dropped: bool,
     ) -> Self {
-        let mut instance = Self {
-            ptr,
-            size: messages,
-        };
+        let mut instance = Self { ptr, size: frames };
 
         instance.reset_metadata();
         instance.add_reference();
@@ -92,11 +86,8 @@ impl DynSharedBuf {
     }
 
     #[must_use]
-    pub const unsafe fn from_ptr_only(ptr: NonNull<u8>, messages: NonZeroU32) -> Self {
-        let mut instance = Self {
-            ptr,
-            size: messages,
-        };
+    pub const unsafe fn from_ptr_only(ptr: NonNull<u8>, frames: NonZeroU32) -> Self {
+        let mut instance = Self { ptr, size: frames };
         instance.add_reference();
         instance
     }
@@ -113,7 +104,7 @@ impl DynSharedBuf {
         unsafe { self.get_reference_ptr().add(1).cast() }
     }
 
-    pub(super) const fn get_slice_ptr(&self) -> NonNull<UntypedMessage> {
+    pub(super) const fn get_slice_ptr(&self) -> NonNull<UntypedFrame> {
         unsafe { self.ptr.add(METADATA).cast() }
     }
 
@@ -182,7 +173,7 @@ impl DynSharedBuf {
     }
 
     #[must_use]
-    pub const fn messages(&self) -> &[UntypedMessage] {
+    pub const fn frames(&self) -> &[UntypedFrame] {
         unsafe {
             core::slice::from_raw_parts(self.get_slice_ptr().as_ptr(), self.size.get() as usize)
         }
@@ -205,7 +196,7 @@ impl Drop for DynSharedBuf {
         if self.is_should_be_dropped() {
             unsafe {
                 let layout = Layout::from_size_align_unchecked(
-                    self.size.get() as usize * MESSAGE_SIZE + METADATA,
+                    self.size.get() as usize * FRAME_SIZE + METADATA,
                     TARGET_ALIGN,
                 );
                 alloc::alloc::dealloc(self.ptr.as_ptr(), layout);

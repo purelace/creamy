@@ -155,10 +155,10 @@ pub enum SemanticError {
         span: SourceSpan,
     },
 
-    #[error("too many messages in protocol")]
-    #[diagnostic(code(ast::too_many_messages))]
+    #[error("too many frames in protocol")]
+    #[diagnostic(code(ast::too_many_frames))]
     #[diagnostic(help("max 256"))]
-    TooManyMessages,
+    TooManyFrames,
 
     #[error("item with name `{name}` already exist")]
     ItemDefinedMultipleTimes {

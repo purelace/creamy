@@ -2,7 +2,7 @@ use framebus::{
     define_bus,
     permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
 };
-use framebus_core::{ProtocolId, Subscriber, UntypedMessage};
+use framebus_core::{ProtocolId, Subscriber, UntypedFrame};
 
 define_bus! {
     max_frames: 2048,
@@ -73,14 +73,14 @@ fn init() -> Result<(FrameBus, OutBuf), Box<dyn core::error::Error>> {
 fn dst_is_more_than_max_possible() -> Result<(), Box<dyn core::error::Error>> {
     let (mut bus, mut out) = init()?;
     assert!(out.send_many_iter_exact([
-        UntypedMessage {
+        UntypedFrame {
             dst: 238,
             protocol: 1,
             src: 17,
             kind: 0,
             payload: [0; 28],
         },
-        UntypedMessage {
+        UntypedFrame {
             dst: 128,
             protocol: 1,
             src: 0,
@@ -97,8 +97,8 @@ fn inactive_buffer_overflow() -> Result<(), Box<dyn core::error::Error>> {
     let (mut bus, mut out) = init()?;
 
     for _ in 0..3 {
-        let messages = core::iter::repeat_n(
-            UntypedMessage {
+        let frames = core::iter::repeat_n(
+            UntypedFrame {
                 dst: 100, // несуществующий подписчких будет хранить данные без очистки.
                 protocol: 1,
                 src: 1,
@@ -108,8 +108,8 @@ fn inactive_buffer_overflow() -> Result<(), Box<dyn core::error::Error>> {
             1024,
         )
         .collect::<Vec<_>>();
-        for message in messages {
-            out.send(message);
+        for frame in frames {
+            out.send(frame);
         }
         bus.full_tick();
     }
@@ -145,7 +145,7 @@ fn self_send() -> Result<(), Box<dyn core::error::Error>> {
         .unwrap();
 
     out.send_many_iter_exact(core::iter::repeat_n(
-        UntypedMessage {
+        UntypedFrame {
             dst: 1,
             protocol: 10,
             src: 1,

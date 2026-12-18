@@ -34,7 +34,7 @@ pub fn send_log(string: Arguments, log_type: LogType) {
     if let Ok(data) = result {
         // We ignore any result because if the overflow handler is set to
         // - Panic:  'sender.send' panics internally.
-        // - Cache:  the message is queued and delivered later.
+        // - Cache:  the frame is queued and delivered later.
         // - Ignore: dropping logs on overflow is the explicitly requested behavior.
         let _ = stream.send(&Log::new(log_type, data));
     }

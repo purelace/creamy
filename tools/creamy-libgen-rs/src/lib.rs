@@ -17,7 +17,7 @@ use std::{fmt::Display, io::Write as IoWrite};
 
 use creamy_libgen::{
     prelude::*,
-    proxy::{EnrichedMessageSymbol, EnrichedStructSymbol, Flag, MessageType},
+    proxy::{EnrichedFrameSymbol, EnrichedStructSymbol, Flag, FrameType},
 };
 use genco::{lang::rust::Tokens, quote};
 
@@ -106,13 +106,13 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
         });
     }
 
-    fn generate_message<F>(&mut self, symbol: EnrichedMessageSymbol<'s, F>)
+    fn generate_frame<F>(&mut self, symbol: EnrichedFrameSymbol<'s, F>)
     where
         F: SymbolIterator<EnrichedFieldSymbol<'s>>,
     {
-        let tokens = match &symbol.message_type {
-            MessageType::Single => symbols::generate_single_message(&self.args, &symbol),
-            MessageType::Stream { .. } => symbols::generate_stream_module(&self.args, symbol),
+        let tokens = match &symbol.frame_type {
+            FrameType::Single => symbols::generate_single_frame(&self.args, &symbol),
+            FrameType::Stream { .. } => symbols::generate_stream_module(&self.args, symbol),
         };
         self.push_tokens(tokens);
     }
@@ -147,12 +147,12 @@ impl<'s, W: IoWrite> CodeGenerator<'s> for RustGen<W> {
         self.modules.last_mut().unwrap().tokens.push(protocol);
     }
 
-    fn generate_dispatcher<P, M>(&mut self, protocols: P, messages: M)
+    fn generate_dispatcher<P, M>(&mut self, protocols: P, frames: M)
     where
         P: Iterator<Item = Path>,
-        M: Iterator<Item = creamy_libgen::Message>,
+        M: Iterator<Item = creamy_libgen::Frame>,
     {
-        let tokens = dispatcher::generate_dispatcher(&self.args, protocols, messages);
+        let tokens = dispatcher::generate_dispatcher(&self.args, protocols, frames);
         self.push_tokens(tokens);
     }
 

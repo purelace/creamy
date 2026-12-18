@@ -3,14 +3,14 @@
 use creamy_sdk::{
     Sender,
     api::{DispatchDelegate, Ignore},
-    message::UntypedMessage,
+    frame::UntypedFrame,
 };
 
 #[derive(Default)]
 pub struct UnusedDelegate;
 impl DispatchDelegate for UnusedDelegate {
     type Handler = Unused;
-    fn dispatch_message(&mut self, _: u32, _: UntypedMessage, _: &mut Self::Handler) {}
+    fn dispatch_frame(&mut self, _: u32, _: UntypedFrame, _: &mut Self::Handler) {}
     fn handle_on_protocol_enabled_event(_: u8, _: &mut Self::Handler) {}
     fn handle_on_protocol_disabled_event(_: u8, _: &mut Self::Handler) {}
 }

@@ -2,12 +2,12 @@
 
 use creamy_sdk::{
     api::{Panic, Plugin},
-    message::Metadata,
+    frame::Metadata,
 };
 use creamy_sdk_wasm::declare_plugin;
 
 use self::generated::{
-    dispatcher::{Dispatcher, MessageHandler},
+    dispatcher::{Dispatcher, FrameHandler},
     ping::{Ping, Pong},
 };
 
@@ -38,24 +38,24 @@ impl Plugin for PongPlugin {
     }
 }
 
-impl MessageHandler for PongPlugin {
+impl FrameHandler for PongPlugin {
     fn store_metadata(&mut self, metadata: Metadata) {
         self.metadata = metadata;
     }
 
-    fn handle_ping(&mut self, message: Ping) {
+    fn handle_ping(&mut self, frame: Ping) {
         self.sender.send_to(
             Pong {
-                serial: message.serial,
+                serial: frame.serial,
             },
             &[self.metadata.src],
         );
     }
 
-    fn handle_pong(&mut self, message: Pong) {
+    fn handle_pong(&mut self, frame: Pong) {
         self.sender.send_to(
             Ping {
-                serial: message.serial,
+                serial: frame.serial,
             },
             &[self.metadata.src],
         );

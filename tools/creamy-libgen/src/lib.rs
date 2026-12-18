@@ -30,7 +30,7 @@ use std::collections::HashMap;
 use creamy_manifest::Manifest;
 use creamy_xmlc::{
     CompilationResult, SemanticModel,
-    symbols::{MessageSymbolType, Type},
+    symbols::{FrameSymbolType, Type},
     utils::{
         Direction,
         strpool::{StringId, StringPoolResolver},
@@ -41,9 +41,9 @@ pub use utils::{AbsolutePath, Path};
 use self::{
     api::LinkSections,
     proxy::{
-        EnrichedEnumSymbol, EnrichedFieldSymbol, EnrichedFlagsSymbol, EnrichedMessageSymbol,
+        EnrichedEnumSymbol, EnrichedFieldSymbol, EnrichedFlagsSymbol, EnrichedFrameSymbol,
         EnrichedStructSymbol, EnrichedVariantSymbol, FieldList, Flag, FlagUnderlyingType,
-        MessageType, OptionList,
+        FrameType, OptionList,
     },
 };
 
@@ -58,7 +58,7 @@ pub enum Target {
 
 pub type GenResult = anyhow::Result<()>;
 
-pub struct Message {
+pub struct Frame {
     pub path: Path,
     pub is_stream: bool,
 }
@@ -67,7 +67,7 @@ pub trait CodeGenerator<'s> {
     //TODO: start/end namespace
     fn start_protocol(&mut self, protocol: &'s str, id: Option<u8>);
 
-    fn generate_message<F>(&mut self, symbol: EnrichedMessageSymbol<'s, F>)
+    fn generate_frame<F>(&mut self, symbol: EnrichedFrameSymbol<'s, F>)
     where
         F: SymbolIterator<EnrichedFieldSymbol<'s>>;
 
@@ -85,10 +85,10 @@ pub trait CodeGenerator<'s> {
 
     fn end_protocol(&mut self);
 
-    fn generate_dispatcher<P, M>(&mut self, protocols: P, messages: M)
+    fn generate_dispatcher<P, M>(&mut self, protocols: P, frames: M)
     where
         P: Iterator<Item = Path>,
-        M: Iterator<Item = Message>;
+        M: Iterator<Item = Frame>;
 
     fn generate_link_section(&mut self, data: LinkSections);
 
@@ -178,7 +178,7 @@ impl Codegen {
     }
 
     pub fn run<'s, G: CodeGenerator<'s>>(&'s mut self, generator: &mut G) -> anyhow::Result<()> {
-        let mut message_paths = vec![];
+        let mut frame_paths = vec![];
         let mut protocol_paths = vec![];
 
         let ProtocolLibrary { manifest, inner } = &mut self.library;
@@ -187,14 +187,14 @@ impl Codegen {
             manifest,
             inner,
             self.target,
-            &mut message_paths,
+            &mut frame_paths,
             &mut protocol_paths,
             generator,
         );
 
         generator.start_protocol("dispatcher", None);
 
-        generator.generate_dispatcher(protocol_paths.into_iter(), message_paths.into_iter());
+        generator.generate_dispatcher(protocol_paths.into_iter(), frame_paths.into_iter());
 
         generator.end_protocol();
 
@@ -219,7 +219,7 @@ impl Codegen {
         manifest: &'s Manifest,
         library: &'s HashMap<String, SemanticModel>,
         target: Target,
-        message_paths: &mut Vec<Message>,
+        frame_paths: &mut Vec<Frame>,
         protocol_paths: &mut Vec<Path>,
         generator: &mut G,
     ) {
@@ -235,31 +235,31 @@ impl Codegen {
             ])));
 
             let mut dispatch_values: HashMap<StringId, (u8, u32)> = HashMap::new();
-            for message_symbol in model
+            for frame_symbol in model
                 .stable()
                 .iter()
                 .chain(model.extension())
                 .chain(model.experimental())
             {
                 // Valid form of the dispatch value: [0x_00_FF_00_FF]
-                let dispatch_value = u32::from(protocol_id) << 16 | u32::from(message_symbol.kind);
-                dispatch_values.insert(message_symbol.ident.value, (protocol_id, dispatch_value));
+                let dispatch_value = u32::from(protocol_id) << 16 | u32::from(frame_symbol.kind);
+                dispatch_values.insert(frame_symbol.ident.value, (protocol_id, dispatch_value));
 
-                let dir = message_symbol.direction;
+                let dir = frame_symbol.direction;
 
                 let should_add = dir == Direction::Duplex
                     || (protocol.provide() && dir == Direction::Incoming)
                     || (!protocol.provide() && dir == Direction::Outgoing);
 
                 if should_add {
-                    message_paths.push(Message {
+                    frame_paths.push(Frame {
                         path: Path::from_absolute(AbsolutePath::from_iter([
                             name.as_str(),
-                            message_symbol.ident.value.resolve(model.pool()),
+                            frame_symbol.ident.value.resolve(model.pool()),
                         ])),
                         is_stream: matches!(
-                            message_symbol.message_type,
-                            MessageSymbolType::Stream { .. }
+                            frame_symbol.frame_type,
+                            FrameSymbolType::Stream { .. }
                         ),
                     });
                 }
@@ -360,14 +360,14 @@ impl Codegen {
                 .copied()
                 .unwrap();
 
-            let message_type = match &symbol.message_type {
-                MessageSymbolType::Single => MessageType::Single,
-                MessageSymbolType::Stream { metadata } => MessageType::Stream {
+            let frame_type = match &symbol.frame_type {
+                FrameSymbolType::Single => FrameType::Single,
+                FrameSymbolType::Stream { metadata } => FrameType::Stream {
                     metadata: *metadata,
                 },
             };
 
-            let symbol = EnrichedMessageSymbol {
+            let symbol = EnrichedFrameSymbol {
                 docs: &symbol.docs,
                 name: symbol.ident.value.resolve(model.pool()),
                 kind: symbol.kind,
@@ -379,10 +379,10 @@ impl Codegen {
                     model.table(),
                     symbol.fields.iter().cloned(),
                 ),
-                message_type,
+                frame_type,
             };
 
-            generator.generate_message(symbol);
+            generator.generate_frame(symbol);
         }
     }
 }

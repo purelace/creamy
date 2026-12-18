@@ -9,7 +9,7 @@ use creamy_engine_core::{
 use creamy_sdk::{
     ProtocolId, Sender,
     api::{Panic, Plugin},
-    message::Metadata,
+    frame::Metadata,
     state::PluginState,
     stream::ReaderError,
 };
@@ -17,7 +17,7 @@ use smol_str::SmolStr;
 
 use crate::{
     generated::{
-        dispatcher::{Dispatcher, MessageHandler},
+        dispatcher::{Dispatcher, FrameHandler},
         system::{
             ConsumerAppeared, ConsumerDisappeared, Log, LogType, ProtocolDeclared,
             ProtocolUndeclared,
@@ -200,16 +200,16 @@ impl<const MS: usize> System<MS> {
     }
 }
 
-impl<const MS: usize> MessageHandler for System<MS> {
+impl<const MS: usize> FrameHandler for System<MS> {
     fn store_metadata(&mut self, metadata: Metadata) {
         self.metadata = metadata;
     }
 
-    fn handle_log(&mut self, message: Log) {
-        let content = str::from_utf8(message.content.as_slice()).unwrap();
+    fn handle_log(&mut self, frame: Log) {
+        let content = str::from_utf8(frame.content.as_slice()).unwrap();
         let target = &self.names[self.metadata.src.as_usize() - Self::ARRAY_OFFSET];
 
-        match message.kind {
+        match frame.kind {
             LogType::Debug => log::debug!(target: target, "{content}"),
             LogType::Info => log::info!(target: target, "{content}"),
             LogType::Warning => log::warn!(target:target, "{content}"),

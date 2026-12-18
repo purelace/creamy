@@ -14,11 +14,11 @@ use framebus_core::{
 use crate::{
     Sender,
     api::{DispatchDelegate, Plugin},
+    frame::UntypedFrame,
     generated::{
-        dispatcher::{Dispatcher, MessageHandler},
+        dispatcher::{Dispatcher, FrameHandler},
         system::{ConsumerAppeared, ConsumerDisappeared},
     },
-    message::UntypedMessage,
     system::{ProtocolDeclared, ProtocolUndeclared},
     table::Table,
 };
@@ -69,12 +69,12 @@ impl<P: Plugin> PluginState<P> {
     pub fn notify(&mut self) {
         const HEADER_MASK: u32 = 0x00_FF_00_FF;
         self.plugin.sender().flush();
-        while let Some(message) = self.inc.pop() {
+        while let Some(frame) = self.inc.pop() {
             let dispatch_value = {
-                let message: &UntypedMessage = &message;
-                (u32::from(message.protocol) << 16 | u32::from(message.kind)) & HEADER_MASK
+                let frame: &UntypedFrame = &frame;
+                (u32::from(frame.protocol) << 16 | u32::from(frame.kind)) & HEADER_MASK
             };
-            Dispatcher::dispatch_message(&mut Dispatcher::default(), dispatch_value, message, self);
+            Dispatcher::dispatch_frame(&mut Dispatcher::default(), dispatch_value, frame, self);
         }
         self.plugin.notify();
     }
@@ -85,29 +85,28 @@ impl<P: Plugin> PluginState<P> {
     }
 }
 
-impl<P: Plugin> MessageHandler for PluginState<P> {
-    fn handle_protocol_declared(&mut self, message: ProtocolDeclared) {
-        self.table().add(message.protocol_id, message.provider);
-        P::Delegate::handle_on_protocol_enabled_event(message.protocol_id, &mut self.plugin);
+impl<P: Plugin> FrameHandler for PluginState<P> {
+    fn handle_protocol_declared(&mut self, frame: ProtocolDeclared) {
+        self.table().add(frame.protocol_id, frame.provider);
+        P::Delegate::handle_on_protocol_enabled_event(frame.protocol_id, &mut self.plugin);
     }
 
-    fn handle_protocol_undeclared(&mut self, message: ProtocolUndeclared) {
-        self.table().remove(message.protocol_id, message.provider);
-        P::Delegate::handle_on_protocol_disabled_event(message.protocol_id, &mut self.plugin);
+    fn handle_protocol_undeclared(&mut self, frame: ProtocolUndeclared) {
+        self.table().remove(frame.protocol_id, frame.provider);
+        P::Delegate::handle_on_protocol_disabled_event(frame.protocol_id, &mut self.plugin);
     }
 
-    fn handle_consumer_appeared(&mut self, message: ConsumerAppeared) {
-        self.table().add(message.protocol_id, message.consumer_id);
+    fn handle_consumer_appeared(&mut self, frame: ConsumerAppeared) {
+        self.table().add(frame.protocol_id, frame.consumer_id);
     }
 
-    fn handle_consumer_disappeared(&mut self, message: ConsumerDisappeared) {
-        self.table()
-            .remove(message.protocol_id, message.consumer_id);
+    fn handle_consumer_disappeared(&mut self, frame: ConsumerDisappeared) {
+        self.table().remove(frame.protocol_id, frame.consumer_id);
     }
 
-    fn handle_unknown_message(&mut self, dispatch_value: u32, message: UntypedMessage) {
+    fn handle_unknown_frame(&mut self, dispatch_value: u32, frame: UntypedFrame) {
         self.delegate
-            .dispatch_message(dispatch_value, message, &mut self.plugin);
+            .dispatch_frame(dispatch_value, frame, &mut self.plugin);
     }
 }
 

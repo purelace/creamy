@@ -21,7 +21,7 @@ tracing = { workspace = true, optional = true }
 criterion.workspace = true
 
 [[bench]]
-name = "send_messages"
+name = "send_frames"
 harness = false
 
 [[test]]

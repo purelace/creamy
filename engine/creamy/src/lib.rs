@@ -26,12 +26,12 @@ pub mod sdk {
 #[macro_export]
 macro_rules! define_engine {
     (
-        max_messages: $mm: expr,
+        max_frames: $mm: expr,
         max_protocols: $mg: expr,
         max_subscribers: $ms: expr,
     ) => {
         extern crate alloc;
-        pub const MAX_MESSAGES: usize = $mm;
+        pub const MAX_FRAMES: usize = $mm;
         pub const MAX_PROTOCOLS: usize = $mg;
         pub const MAX_SUBSCRIBERS: usize = $ms;
         pub type IncBuf = $crate::core::bus::core::buffer::IncBuf<$mm>;

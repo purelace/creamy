@@ -3,9 +3,9 @@
 use std::{fs::File, io::Write};
 
 use creamy_libgen::{
-    AbsolutePath, Message,
+    AbsolutePath, Frame,
     prelude::*,
-    proxy::{EnrichedMessageSymbol, EnrichedStructSymbol, Flag, MessageType},
+    proxy::{EnrichedFrameSymbol, EnrichedStructSymbol, Flag, FrameType},
 };
 use creamy_xmlc::symbols::{FieldMetadata, Number, T_U8_ID, T_U16_ID, T_U64_ID};
 use pretty_assertions::assert_eq;
@@ -20,7 +20,7 @@ fn header_field(name: &'static str, kind: EnrichedFieldType) -> EnrichedFieldSym
     }
 }
 
-fn assert_message<'s, F>(symbol: EnrichedMessageSymbol<'s, F>)
+fn assert_frame<'s, F>(symbol: EnrichedFrameSymbol<'s, F>)
 where
     F: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
@@ -98,11 +98,11 @@ where
     );
 }
 
-fn assert_stream<'s, F>(symbol: EnrichedMessageSymbol<'s, F>)
+fn assert_stream<'s, F>(symbol: EnrichedFrameSymbol<'s, F>)
 where
     F: SymbolIterator<EnrichedFieldSymbol<'s>>,
 {
-    let MessageType::Stream { .. } = symbol.message_type else {
+    let FrameType::Stream { .. } = symbol.frame_type else {
         unreachable!();
     };
 
@@ -166,14 +166,14 @@ struct Mock;
 impl<'s> CodeGenerator<'s> for Mock {
     fn start_protocol(&mut self, _: &'s str, _: Option<u8>) {}
 
-    fn generate_message<F>(&mut self, symbol: EnrichedMessageSymbol<'s, F>)
+    fn generate_frame<F>(&mut self, symbol: EnrichedFrameSymbol<'s, F>)
     where
         F: SymbolIterator<EnrichedFieldSymbol<'s>>,
     {
         if symbol.name == "Log" {
             assert_stream(symbol);
         } else {
-            assert_message(symbol);
+            assert_frame(symbol);
         }
     }
 
@@ -276,7 +276,7 @@ impl<'s> CodeGenerator<'s> for Mock {
     fn generate_dispatcher<G, M>(&mut self, _: G, _: M)
     where
         G: Iterator<Item = Path>,
-        M: Iterator<Item = Message>,
+        M: Iterator<Item = Frame>,
     {
     }
 

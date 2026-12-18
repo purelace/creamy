@@ -3,30 +3,26 @@ use creamy_xmlc::SemanticModel;
 use crate::{
     cli::{ShowCommand, StringOrNumber},
     compile_protocol,
-    tui::{show_all_messages, show_memory_layout},
+    tui::{show_all_frames, show_memory_layout},
 };
 
 pub fn execute_show_cmd(show: ShowCommand) -> anyhow::Result<()> {
     match show {
-        ShowCommand::Layout {
-            flat,
-            message,
-            file,
-        } => {
+        ShowCommand::Layout { flat, frame, file } => {
             let model = compile_protocol(&file)?;
-            let message_index = get_message_index(&model, message).unwrap();
-            show_memory_layout(&model, flat, message_index);
+            let frame_index = get_frame_index(&model, frame).unwrap();
+            show_memory_layout(&model, flat, frame_index);
         }
-        ShowCommand::Messages { file } => {
+        ShowCommand::Frames { file } => {
             let model = compile_protocol(&file)?;
-            show_all_messages(&model);
+            show_all_frames(&model);
         }
     }
 
     Ok(())
 }
 
-fn get_message_index(model: &SemanticModel, key: StringOrNumber) -> Option<u8> {
+fn get_frame_index(model: &SemanticModel, key: StringOrNumber) -> Option<u8> {
     match key {
         StringOrNumber::String(name) => {
             let name_id = model.pool().try_get_id(&name)?;
