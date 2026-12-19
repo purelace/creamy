@@ -1,6 +1,6 @@
 use framebus::{
     define_bus,
-    permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
+    permissions::{ConsumeRequest, ProtocolDirection, ProvidedProtocol},
 };
 use framebus_core::{
     ProtocolId, Subscriber, SubscriberId, UntypedFrame, frame::cast_frame, impl_named_key,
@@ -143,9 +143,9 @@ fn spoof_subscriber_and_spam() -> Result<(), Box<dyn core::error::Error>> {
         })
         .unwrap();
 
-    permissions.create_permission(
+    let _ = permissions.set_permission(
         &protocol,
-        ProtocolConsumer {
+        ConsumeRequest {
             consumer: daemon_key.id(),
             local_protocol: ONEP,
         },

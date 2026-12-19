@@ -6,7 +6,7 @@ use framebus::{
     BusError,
     core::{ProtocolId, Subscriber, SubscriberId, UntypedFrame},
     define_bus,
-    permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
+    permissions::{ConsumeRequest, ProtocolDirection, ProvidedProtocol},
 };
 
 use crate::general::EmptySubscriber;
@@ -165,9 +165,9 @@ fn register_and_unregister() -> Result<(), Box<dyn std::error::Error>> {
                 Subscribers::Resolver(Resolver::new(inc, out, $ident))
             })?;
 
-            bus.permissions().create_permission(
+            let _ = bus.permissions().set_permission(
                 &protocol,
-                ProtocolConsumer {
+                ConsumeRequest {
                     consumer: key.id(),
                     local_protocol: ONE,
                 },

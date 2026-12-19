@@ -4,7 +4,7 @@ use std::sync::{Mutex, OnceLock};
 
 use framebus::{
     define_bus,
-    permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
+    permissions::{ConsumeRequest, ProtocolDirection, ProvidedProtocol},
 };
 use framebus_core::{ProtocolId, Subscriber, UntypedFrame};
 use libfuzzer_sys::fuzz_target;
@@ -88,9 +88,9 @@ fn init() -> Mutex<Wrapper> {
         })
         .unwrap();
 
-    bus.permissions().create_permission(
+    let _ = bus.permissions().set_permission(
         &protocol,
-        ProtocolConsumer {
+        ConsumeRequest {
             consumer: reader_key2.id(),
             local_protocol: ONE,
         },

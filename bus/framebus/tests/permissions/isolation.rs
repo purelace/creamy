@@ -1,7 +1,7 @@
 use framebus::{
     define_bus,
     key::Key,
-    permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
+    permissions::{ConsumeRequest, ProtocolDirection, ProvidedProtocol},
 };
 use framebus_core::{
     ProtocolId, Subscriber, SubscriberId, frame::cast_frame, impl_named_key, impl_typed_frame,
@@ -152,17 +152,17 @@ fn isolation() -> Result<(), Box<dyn core::error::Error>> {
         })
         .unwrap();
 
-    permissions.create_permission(
+    let _ = permissions.set_permission(
         &protocol,
-        ProtocolConsumer {
+        ConsumeRequest {
             consumer: client0.id(),
             local_protocol: PROTOCOL,
         },
     );
 
-    permissions.create_permission(
+    let _ = permissions.set_permission(
         &protocol,
-        ProtocolConsumer {
+        ConsumeRequest {
             consumer: client1.id(),
             local_protocol: PROTOCOL,
         },
@@ -177,6 +177,57 @@ fn isolation() -> Result<(), Box<dyn core::error::Error>> {
     client.send_ping(client1.id());
     bus.full_tick();
 
+    assert_pong(&bus, &client0, &client1, |p| {
+        p.is_some_and(|p| p.serial == 1 && p.src.as_u8() == 1)
+    });
+
+    Ok(())
+}
+
+#[test]
+fn unset_permission() -> Result<(), Box<dyn core::error::Error>> {
+    let mut bus = FrameBus::<Subscribers>::default();
+    let server = bus.add_named_subscriber::<Server>(Server::new)?;
+    let client0 = bus.add_named_subscriber::<Client0>(Client::new)?;
+    let client1 = bus.add_named_subscriber::<Client1>(Client::new)?;
+
+    send_ping_and_tick(&mut bus, &server, &client0, &client1);
+    assert_pong(&bus, &client0, &client1, |p| p.is_none());
+
+    let permissions = bus.permissions();
+    let protocol = permissions
+        .create_protocol(ProvidedProtocol {
+            provider: server.id(),
+            local_protocol: PROTOCOL,
+            direction: ProtocolDirection::Both,
+        })
+        .unwrap();
+
+    let permission_client0 = permissions.set_permission(
+        &protocol,
+        ConsumeRequest {
+            consumer: client0.id(),
+            local_protocol: PROTOCOL,
+        },
+    );
+
+    let permission_client1 = permissions.set_permission(
+        &protocol,
+        ConsumeRequest {
+            consumer: client1.id(),
+            local_protocol: PROTOCOL,
+        },
+    );
+
+    send_ping_and_tick(&mut bus, &server, &client0, &client1);
+    assert_pong(&bus, &client0, &client1, |p| {
+        p.is_some_and(|p| p.serial == 1 && p.src.as_u8() == 1)
+    });
+
+    bus.permissions().unset_permission(permission_client0);
+    bus.permissions().unset_permission(permission_client1);
+
+    send_ping_and_tick(&mut bus, &server, &client0, &client1);
     assert_pong(&bus, &client0, &client1, |p| {
         p.is_some_and(|p| p.serial == 1 && p.src.as_u8() == 1)
     });

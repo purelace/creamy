@@ -4,7 +4,7 @@
 use framebus::{
     FrameBus,
     core::Subscriber,
-    permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
+    permissions::{ConsumeRequest, ProtocolDirection, ProvidedProtocol},
 };
 use framebus_core::{
     ProtocolId,
@@ -133,9 +133,9 @@ pub fn init_bus_custom<F: SenderFn<MM>, const MM: usize, const MG: usize, const 
 
     for _ in 0..subs {
         let listener_key = bus.add_subscriber(SimpleSubscriber::new)?;
-        bus.permissions().create_permission(
+        let _ = bus.permissions().set_permission(
             &global_protocol,
-            ProtocolConsumer {
+            ConsumeRequest {
                 consumer: listener_key.id(),
                 local_protocol: ONE,
             },

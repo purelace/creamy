@@ -4,7 +4,7 @@
 use framebus::{
     core::{Subscriber, UntypedFrame, subscribers},
     define_bus,
-    permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
+    permissions::{ConsumeRequest, PermissionToken, ProtocolDirection, ProvidedProtocol},
 };
 use framebus_core::{ProtocolId, SubscriberId};
 
@@ -129,85 +129,64 @@ subscribers! {
     Listener => TestListener<10000>,
 }
 
+const PROTOCOL: ProtocolId = ProtocolId::new_u8(10).unwrap();
+
 fn set_permission<S: Subscriber>(
     bus: &mut Bus<S>,
     sender_id: SubscriberId,
     listener_id: SubscriberId,
-) {
+) -> PermissionToken {
     let protocol = bus
         .permissions()
         .create_protocol(ProvidedProtocol {
             provider: sender_id,
-            local_protocol: ProtocolId::new_u8(10).unwrap(),
+            local_protocol: PROTOCOL,
             direction: ProtocolDirection::ProviderToConsumer,
         })
         .unwrap();
 
-    bus.permissions().create_permission(
+    bus.permissions().set_permission(
         &protocol,
-        ProtocolConsumer {
+        ConsumeRequest {
             consumer: listener_id,
             local_protocol: ProtocolId::new_u8(10).unwrap(),
         },
-    );
+    )
+}
+
+fn send<const A: usize, T: Subscriber + From<TestSender<A>> + From<TestListener<A>>>()
+-> Result<(), Box<dyn core::error::Error>> {
+    let mut bus = Bus::<T>::new();
+    let sender_id = bus.add_subscriber(TestSender::new)?;
+    let listener_id = bus.add_subscriber(TestListener::new)?;
+    let permission = set_permission(&mut bus, sender_id.id(), listener_id.id());
+    bus.tick();
+    bus.tick();
+    bus.permissions().unset_permission(permission);
+    Ok(())
 }
 
 #[test]
 pub fn send_1_frame() -> Result<(), Box<dyn std::error::Error>> {
-    let mut bus = Bus::<TSubs1>::new();
-    let sender_id = bus.add_subscriber(TestSender::new)?;
-    let listener_id = bus.add_subscriber(TestListener::new)?;
-    set_permission(&mut bus, sender_id.id(), listener_id.id());
-    bus.tick();
-    bus.tick();
-
-    Ok(())
+    send::<1, TSubs1>()
 }
 
 #[test]
 pub fn send_13_frames() -> Result<(), Box<dyn std::error::Error>> {
-    let mut bus = Bus::<TSubs13>::new();
-    let sender_id = bus.add_subscriber(TestSender::new)?;
-    let listener_id = bus.add_subscriber(TestListener::new)?;
-    set_permission(&mut bus, sender_id.id(), listener_id.id());
-    bus.tick();
-    bus.tick();
-
-    Ok(())
+    send::<13, TSubs13>()
 }
 
 #[test]
 pub fn send_100_frames() -> Result<(), Box<dyn std::error::Error>> {
-    let mut bus = Bus::<TSubs100>::new();
-    let sender_id = bus.add_subscriber(TestSender::new)?;
-    let listener_id = bus.add_subscriber(TestListener::new)?;
-    set_permission(&mut bus, sender_id.id(), listener_id.id());
-    bus.tick();
-    bus.tick();
-
-    Ok(())
+    send::<100, TSubs100>()
 }
 
 #[test]
 pub fn send_1k_frames() -> Result<(), Box<dyn std::error::Error>> {
-    let mut bus = Bus::<TSubs1000>::new();
-    let sender_id = bus.add_subscriber(TestSender::new)?;
-    let listener_id = bus.add_subscriber(TestListener::new)?;
-    set_permission(&mut bus, sender_id.id(), listener_id.id());
-    bus.tick();
-    bus.tick();
-
-    Ok(())
+    send::<1000, TSubs1000>()
 }
 
 #[test]
 pub fn send_10k_frames() -> Result<(), Box<dyn std::error::Error>> {
-    let mut bus = Bus::<TSubs10000>::new();
-    let sender_id = bus.add_subscriber(TestSender::new)?;
-    let listener_id = bus.add_subscriber(TestListener::new)?;
-    set_permission(&mut bus, sender_id.id(), listener_id.id());
-    bus.tick();
-    bus.tick();
-
-    Ok(())
+    send::<10000, TSubs10000>()
 }

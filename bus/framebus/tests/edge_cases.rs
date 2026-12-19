@@ -1,6 +1,6 @@
 use framebus::{
     define_bus,
-    permissions::{ProtocolConsumer, ProtocolDirection, ProvidedProtocol},
+    permissions::{ConsumeRequest, ProtocolDirection, ProvidedProtocol},
 };
 use framebus_core::{ProtocolId, Subscriber, UntypedFrame};
 
@@ -58,9 +58,9 @@ fn init() -> Result<(FrameBus, OutBuf), Box<dyn core::error::Error>> {
         })
         .unwrap();
 
-    permissions.create_permission(
+    let _ = permissions.set_permission(
         &protocol,
-        ProtocolConsumer {
+        ConsumeRequest {
             consumer: reader_id.id(),
             local_protocol: ProtocolId::new_u8(10).unwrap(),
         },

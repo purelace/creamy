@@ -12,7 +12,9 @@ use creamy_engine_core::{
             buffer::{IncBuf, OutBuf},
         },
         key::{Key, Unnamed},
-        permissions::{ProtocolConsumer, ProtocolDirection, ProtocolToken, ProvidedProtocol},
+        permissions::{
+            ConsumeRequest, PermissionToken, ProtocolDirection, ProtocolToken, ProvidedProtocol,
+        },
     },
     manifest::{Package, Version},
     scanner::ApiScanner,
@@ -78,9 +80,14 @@ where
     list: Vec<PluginApi>,
 }
 
-struct Protocol {
-    id: GlobalProtocolId,
-    provide: bool,
+enum Protocol {
+    Consumed {
+        id: GlobalProtocolId,
+        token: Option<PermissionToken>,
+    },
+    Provided {
+        id: GlobalProtocolId,
+    },
 }
 
 #[derive(Default)]
@@ -180,9 +187,9 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
     }
 
     fn provide_system_protocol(&mut self, id: SubscriberId) {
-        self.bus.permissions().create_permission(
+        let _ = self.bus.permissions().set_permission(
             &self.system_protocol,
-            ProtocolConsumer {
+            ConsumeRequest {
                 consumer: id,
                 local_protocol: SYSTEM_PROTOCOL,
             },
@@ -195,14 +202,15 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         consumer: SubscriberId,
         local_protocol: ProtocolId,
         token: &ProtocolToken,
-    ) {
-        bus.permissions().create_permission(
+    ) -> PermissionToken {
+        let permission_token = bus.permissions().set_permission(
             token,
-            ProtocolConsumer {
+            ConsumeRequest {
                 consumer,
                 local_protocol,
             },
         );
+
         queue.push(Command::ProtocolDeclared {
             provider: token.provider(),
             protocol: token.local_id(),
@@ -213,6 +221,8 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             protocol: token.local_id(),
             consumer,
         });
+
+        permission_token
     }
 
     fn provide_protocol(
@@ -257,13 +267,19 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         };
 
         for (consumer, local_protocol) in context.consumer_list() {
-            Self::push_consume_commands(
+            let permission_token = Self::push_consume_commands(
                 &mut self.bus,
                 queue,
                 consumer,
                 local_protocol,
                 context.token(),
             );
+            self.data[consumer.as_usize()]
+                .protocols
+                .push(Protocol::Consumed {
+                    id: GlobalProtocolId(context.token().id()),
+                    token: Some(permission_token),
+                });
         }
 
         queue.push(Command::ProtocolDeclared {
@@ -285,7 +301,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         plugin_id: SubscriberId,
         protocol_id: ProtocolId,
         api: CheckedProtocolApi,
-    ) -> Result<GlobalProtocolId, PluginError> {
+    ) -> Result<(GlobalProtocolId, Option<PermissionToken>), PluginError> {
         let state = self.registry.get_state_mut(&api);
         match state {
             Some(State::None) | None => {
@@ -298,13 +314,13 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
                 self.registry
                     .set_state(&api, State::Allocated { access, token });
                 log::debug!("Wait protocol provider");
-                Ok(GlobalProtocolId(id))
+                Ok((GlobalProtocolId(id), None))
             }
 
             Some(State::Allocated { access, token }) => {
                 if access.try_add_consumer(plugin_id, protocol_id) {
                     log::debug!("Wait protocol provider");
-                    return Ok(GlobalProtocolId(token.id()));
+                    return Ok((GlobalProtocolId(token.id()), None));
                 }
 
                 Err(PluginError::ProtocolIsBusy {
@@ -313,7 +329,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             }
             Some(State::Used(context)) => {
                 if context.try_add_consumer(plugin_id, protocol_id) {
-                    Self::push_consume_commands(
+                    let permission_token = Self::push_consume_commands(
                         &mut self.bus,
                         queue,
                         plugin_id,
@@ -321,7 +337,10 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
                         context.token(),
                     );
 
-                    return Ok(GlobalProtocolId(context.token().id()));
+                    return Ok((
+                        GlobalProtocolId(context.token().id()),
+                        Some(permission_token),
+                    ));
                 }
 
                 Err(PluginError::ProtocolIsBusy {
@@ -377,16 +396,15 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         let mut data = PluginProtocolList::default();
 
         for api in list {
-            let global_id = if api.provide {
-                self.provide_protocol(&mut queue, id, api.id, api.protocol)
+            let protocol = if api.provide {
+                let id = self.provide_protocol(&mut queue, id, api.id, api.protocol)?;
+                Protocol::Provided { id }
             } else {
-                self.consume_protocol(&mut queue, id, api.id, api.protocol)
-            }?;
+                let (id, token) = self.consume_protocol(&mut queue, id, api.id, api.protocol)?;
+                Protocol::Consumed { id, token }
+            };
 
-            data.protocols.push(Protocol {
-                id: global_id,
-                provide: api.provide,
-            });
+            data.protocols.push(protocol);
         }
 
         Ok((data, queue))
@@ -443,22 +461,24 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         let id = key.0.id();
         self.get_system_mut().remove_plugin_name(id);
         self.bus.remove_subscriber(key.0)?;
-        let PluginProtocolList {
-            protocols: models, ..
-        } = core::mem::take(&mut self.data[id.as_usize()]);
-        for Protocol {
-            id: global_id,
-            provide,
-        } in models
-        {
-            if provide {
-                let context = self.registry.undeclare_protocol(global_id);
-                to_send_undeclared.push(context);
-            } else {
-                let protocol = self.registry.get_context_mut(global_id);
-                protocol.remove_consumer(id);
-                to_send_disappeared
-                    .push((protocol.token().provider(), protocol.token().local_id()));
+
+        let PluginProtocolList { protocols } = core::mem::take(&mut self.data[id.as_usize()]);
+
+        for protocol in protocols {
+            match protocol {
+                Protocol::Consumed {
+                    id: global_id,
+                    token: _,
+                } => {
+                    let protocol = self.registry.get_context_mut(global_id);
+                    protocol.remove_consumer(id);
+                    to_send_disappeared
+                        .push((protocol.token().provider(), protocol.token().local_id()));
+                }
+                Protocol::Provided { id } => {
+                    let context = self.registry.undeclare_protocol(id);
+                    to_send_undeclared.push(context);
+                }
             }
         }
 
@@ -470,12 +490,33 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         for context in to_send_undeclared {
             let token = context.token();
             for (consumer, _) in context.consumer_list() {
-                // TODO: unset permission
                 self.get_system_mut().send_protocol_undeclared(
                     token.provider(),
                     token.local_id(),
                     consumer,
                 );
+
+                let index = self.data[consumer.as_usize()]
+                    .protocols
+                    .iter()
+                    .enumerate()
+                    .find_map(|(i, p)| match p {
+                        Protocol::Consumed { id, .. } => {
+                            if id.0 == token.id() {
+                                Some(i)
+                            } else {
+                                None
+                            }
+                        }
+                        Protocol::Provided { .. } => unreachable!(),
+                    })
+                    .unwrap();
+
+                let protocol = self.data[consumer.as_usize()].protocols.swap_remove(index);
+                let Protocol::Consumed { token, .. } = protocol else {
+                    unreachable!();
+                };
+                self.bus.permissions().unset_permission(token.unwrap());
             }
             self.bus.permissions().remove_protocol(context.take_token());
         }
