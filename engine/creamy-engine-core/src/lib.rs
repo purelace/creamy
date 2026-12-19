@@ -25,7 +25,7 @@ pub enum PollStatus<T: Module<M>, const M: usize> {
 
 #[allow(clippy::missing_errors_doc)]
 pub trait Runtime<const M: usize>: 'static {
-    type Error: core::error::Error;
+    type Error: core::error::Error + Send + Sync + 'static;
     type Module: Module<M>;
 
     fn tick(&mut self);

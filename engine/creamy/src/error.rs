@@ -23,5 +23,5 @@ pub enum Error {
     Bus(#[from] creamy_engine_core::bus::BusError),
 
     #[error("{0}")]
-    Other(Box<dyn core::error::Error>),
+    Other(Box<dyn core::error::Error + Send + Sync + 'static>),
 }

@@ -31,7 +31,7 @@ pub struct ProtocolApi {
 }
 
 pub trait ApiScanner: Default {
-    type Error: core::error::Error;
+    type Error: core::error::Error + Send + Sync + 'static;
 
     /// The underlying module representation inspected by this scanner
     type Module;
