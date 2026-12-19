@@ -21,7 +21,7 @@ fn load_and_wait(engine: &mut PluginEngine<Wasm, Unused>, plugin: &str) -> anyho
         .runtime_mut()
         .loader_mut()
         .load_manually(read_plugin(plugin)?);
-    engine.tick(ROUNDTRIP);
+    engine.tick(ROUNDTRIP)?;
     println!("Loaded plugins: {}", engine.loaded_plugins());
     Ok(())
 }
@@ -38,10 +38,6 @@ fn protocol_provided_runner() -> anyhow::Result<()> {
     load_and_wait(&mut engine, "empty.cmy")?;
     load_and_wait(&mut engine, "empty.cmy")?;
 
-    if let Some(e) = engine.errors().drain(..).next() {
-        panic!("{e}");
-    }
-
     panic!("no error occurred")
 }
 
@@ -57,10 +53,6 @@ fn protocol_busy_runner() -> anyhow::Result<()> {
     load_and_wait(&mut engine, "empty.cmy")?;
     load_and_wait(&mut engine, "empty_consumer.cmy")?;
     load_and_wait(&mut engine, "empty_consumer.cmy")?;
-
-    if let Some(e) = engine.errors().drain(..).next() {
-        panic!("{e}");
-    }
 
     panic!("no error occurred")
 }

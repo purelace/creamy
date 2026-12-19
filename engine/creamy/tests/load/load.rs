@@ -1,6 +1,6 @@
 use core::num::NonZeroU8;
 
-use creamy::{define_engine, engine::PluginKey};
+use creamy::{define_engine, engine::PluginKey, error::Error};
 use creamy_engine_core::{
     EngineEvent, InEvent, ModuleEvent, ModuleToken, PollStatus, Runtime, TokenGenerator,
 };
@@ -298,88 +298,88 @@ fn get_calc_mut<'a>(engine: &'a mut Engine, key: &PluginKey) -> &'a mut Calculat
         .as_custom_mut()
 }
 
-fn tick(engine: &mut Engine) {
-    engine.tick(ROUNDTRIP);
-    if !engine.errors().is_empty() {
-        for error in engine.errors().drain(..) {
-            eprintln!("{error}");
-        }
-        panic!();
-    }
+fn tick(engine: &mut Engine) -> Result<(), Error> {
+    engine.tick(ROUNDTRIP)
 }
 
 #[test]
-fn init_in_one_frame_and_execute() {
+fn init_in_one_frame_and_execute() -> Result<(), Error> {
     init_logs();
     let mut engine = Engine::new(Solver::default());
 
     let calc_key = init_calculator(&mut engine);
     init_executor(&mut engine, Operation::Div);
 
-    tick(&mut engine);
+    tick(&mut engine)?;
 
     get_calc_mut(&mut engine, &calc_key).divide(100, 10);
-    tick(&mut engine);
+    tick(&mut engine)?;
 
     let calc = get_calc_mut(&mut engine, &calc_key);
     assert_eq!(calc.result, Some(10));
+    Ok(())
 }
 
 #[test]
-fn init_in_multiple_frames_and_execute() {
+fn init_in_multiple_frames_and_execute() -> Result<(), Error> {
     init_logs();
     let mut engine = Engine::new(Solver::default());
 
     let calc_key = init_calculator(&mut engine);
-    tick(&mut engine);
+    tick(&mut engine)?;
 
     init_executor(&mut engine, Operation::Div);
-    tick(&mut engine);
+    tick(&mut engine)?;
 
     get_calc_mut(&mut engine, &calc_key).divide(100, 10);
-    tick(&mut engine);
+    tick(&mut engine)?;
 
     let calc = get_calc_mut(&mut engine, &calc_key);
     assert_eq!(calc.result, Some(10));
+    Ok(())
 }
 
 #[test]
-fn init_reverse_in_one_frame_and_execute() {
+fn init_reverse_in_one_frame_and_execute() -> Result<(), Error> {
     init_logs();
     let mut engine = Engine::new(Solver::default());
 
     init_executor(&mut engine, Operation::Mul);
     let calc_key = init_calculator(&mut engine);
 
-    tick(&mut engine);
+    tick(&mut engine)?;
 
     get_calc_mut(&mut engine, &calc_key).multiply(25, 4);
-    tick(&mut engine);
+    tick(&mut engine)?;
 
     let calc = get_calc_mut(&mut engine, &calc_key);
     assert_eq!(calc.result, Some(100));
+
+    Ok(())
 }
 
 #[test]
-fn init_reverse_in_multiple_frames_and_execute() {
+fn init_reverse_in_multiple_frames_and_execute() -> Result<(), Error> {
     init_logs();
     let mut engine = Engine::new(Solver::default());
 
     init_executor(&mut engine, Operation::Add);
-    tick(&mut engine);
+    tick(&mut engine)?;
 
     let calc_key = init_calculator(&mut engine);
-    tick(&mut engine);
+    tick(&mut engine)?;
 
     get_calc_mut(&mut engine, &calc_key).add(1000, 337);
-    tick(&mut engine);
+    tick(&mut engine)?;
 
     let calc = get_calc_mut(&mut engine, &calc_key);
     assert_eq!(calc.result, Some(1337));
+
+    Ok(())
 }
 
 #[test]
-fn init_multiple_reverse_and_execute() {
+fn init_multiple_reverse_and_execute() -> Result<(), Error> {
     init_logs();
     let mut engine = Engine::new(Solver::default());
 
@@ -390,14 +390,15 @@ fn init_multiple_reverse_and_execute() {
     let calc_key = init_calculator(&mut engine);
 
     // One plugin/tick
-    tick(&mut engine); // 2
-    tick(&mut engine); // 4
-    tick(&mut engine); // 5
-    tick(&mut engine); // run
+    tick(&mut engine)?; // 2
+    tick(&mut engine)?; // 4
+    tick(&mut engine)?; // 5
+    tick(&mut engine)?; // run
 
     get_calc_mut(&mut engine, &calc_key).subtract(1, 1);
-    tick(&mut engine);
+    tick(&mut engine)?;
 
     let calc = get_calc_mut(&mut engine, &calc_key);
     assert_eq!(calc.result, Some(0));
+    Ok(())
 }

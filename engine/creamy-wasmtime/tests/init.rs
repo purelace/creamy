@@ -14,7 +14,7 @@ fn preload_plugin() -> anyhow::Result<()> {
     let mut engine = init_engine(context.tempdir.path().to_string_lossy())?;
 
     loop {
-        engine.tick(ROUNDTRIP);
+        engine.tick(ROUNDTRIP)?;
         if engine.loaded_plugins() == 2 {
             break;
         }
@@ -32,7 +32,7 @@ fn load_plugin() -> anyhow::Result<()> {
     let mut loaded = false;
 
     loop {
-        engine.tick(ROUNDTRIP);
+        engine.tick(ROUNDTRIP)?;
         if engine.loaded_plugins() == 2 {
             break;
         }

@@ -25,7 +25,7 @@ use rustc_hash::FxBuildHasher;
 
 use crate::{
     GlobalProtocolId,
-    error::{Error, PluginError},
+    error::{Error, ResolutionError},
     plugin::{PluginData, PluginType},
     registry::{AccessPolicy, ProtocolContext, ProtocolRegistry, State},
     scanner::{Api, CheckedProtocolApi, PluginApi},
@@ -118,7 +118,6 @@ pub struct PluginEngine<
     runtime: R,
     bus: FrameBus<MM, MG, MS, PluginData<R, P, MM, MS>>,
     registry: ProtocolRegistry<MG>,
-    errors: Vec<PluginError>,
     data: Box<[PluginProtocolList; MS]>,
     pending: Option<ModuleToken>,
     id_to_id: HashMap<String, SubscriberId, FxBuildHasher>,
@@ -169,7 +168,6 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             bus,
             runtime,
             registry: ProtocolRegistry::default(),
-            errors: Vec::with_capacity(32),
             data: Box::new(core::array::from_fn(|_| PluginProtocolList::default())),
             pending: None,
             id_to_id: HashMap::default(),
@@ -231,7 +229,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         provider: SubscriberId,
         protocol_id: ProtocolId,
         api: CheckedProtocolApi,
-    ) -> Result<GlobalProtocolId, PluginError> {
+    ) -> Result<GlobalProtocolId, Error> {
         let request = ProvidedProtocol {
             provider,
             local_protocol: protocol_id,
@@ -254,7 +252,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
                 access,
             ),
             Some(State::Used(context)) => {
-                let error = PluginError::ProtocolAlreadyProvided {
+                let error = ResolutionError::ProtocolAlreadyProvided {
                     protocol: context.protocol().name.clone().into_boxed_str(),
                     provider: self
                         .get_system()
@@ -262,7 +260,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
                         .into(),
                 };
                 self.registry.set_state(&api, State::Used(context));
-                return Err(error);
+                return Err(error.into());
             }
         };
 
@@ -301,7 +299,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         plugin_id: SubscriberId,
         protocol_id: ProtocolId,
         api: CheckedProtocolApi,
-    ) -> Result<(GlobalProtocolId, Option<PermissionToken>), PluginError> {
+    ) -> Result<(GlobalProtocolId, Option<PermissionToken>), Error> {
         let state = self.registry.get_state_mut(&api);
         match state {
             Some(State::None) | None => {
@@ -323,9 +321,10 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
                     return Ok((GlobalProtocolId(token.id()), None));
                 }
 
-                Err(PluginError::ProtocolIsBusy {
+                Err(ResolutionError::ProtocolIsBusy {
                     protocol: api.name.clone().into_boxed_str(),
-                })
+                }
+                .into())
             }
             Some(State::Used(context)) => {
                 if context.try_add_consumer(plugin_id, protocol_id) {
@@ -343,9 +342,10 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
                     ));
                 }
 
-                Err(PluginError::ProtocolIsBusy {
+                Err(ResolutionError::ProtocolIsBusy {
                     protocol: api.name.clone().into_boxed_str(),
-                })
+                }
+                .into())
             }
         }
     }
@@ -391,7 +391,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         &mut self,
         list: Vec<PluginApi>,
         id: SubscriberId,
-    ) -> Result<(PluginProtocolList, Vec<Command>), PluginError> {
+    ) -> Result<(PluginProtocolList, Vec<Command>), Error> {
         let mut queue = Vec::with_capacity(8);
         let mut data = PluginProtocolList::default();
 
@@ -413,7 +413,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
     fn register_plugin(
         &mut self,
         context: ValidationContext<R, P, MM, MS>,
-    ) -> Result<PluginKey, PluginError> {
+    ) -> Result<PluginKey, Error> {
         let (data, queue) = match self.resolve_dependencies(context.list, context.id.get()) {
             Ok(data) => data,
             Err(error) => {
@@ -526,25 +526,15 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         Ok(())
     }
 
-    fn allocate_id(&mut self) -> Option<AllocatedId> {
-        match self.bus.alloc_id().map_err(Error::Bus) {
-            Ok(id) => Some(id),
-            Err(error) => {
-                log::error!("{error}");
-                None
-            }
-        }
+    fn allocate_id(&mut self) -> Result<AllocatedId, Error> {
+        self.bus.alloc_id().map_err(Error::Bus)
     }
 
     fn setup_plugin(
         &mut self,
-        api: impl FnOnce() -> Option<(Api, ModuleType<R, P, MM, MS>)>,
-    ) -> Option<PluginKey> {
+        api: impl FnOnce() -> Result<(Api, ModuleType<R, P, MM, MS>), Error>,
+    ) -> Result<PluginKey, Error> {
         let (api, module) = api()?;
-
-        //if self.id_to_id.contains_key(&api.manifest.id) {
-        //
-        //}
 
         let id = self.allocate_id()?;
         let context = ValidationContext {
@@ -554,47 +544,42 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             list: api.list,
         };
 
-        match self.register_plugin(context) {
-            Ok(key) => Some(key),
-            Err(error) => {
-                self.errors.push(error);
-                None
-            }
-        }
+        self.register_plugin(context)
     }
 
-    fn handle_ready_plugin(&mut self, mut module: R::Module) {
-        //TODO
-        let _ = self.setup_plugin(|| {
+    fn handle_ready_plugin(&mut self, mut module: R::Module) -> Result<PluginKey, Error> {
+        self.setup_plugin(|| {
             let mut scanner = <R::Module as Module<MM>>::ApiScanner::default();
-            match Api::scan(&mut module, &mut scanner) {
-                Ok(api) => Some((api, ModuleType::Module { module })),
-                Err(error) => {
-                    log::error!("{error}");
-                    None
-                }
-            }
-        });
-    }
-
-    pub fn register_host_plugin<S: ApiScanner<Module = ()>>(
-        &mut self,
-        data: P::CustomData,
-    ) -> Option<PluginKey> {
-        self.setup_plugin(|| match Api::scan(&mut (), &mut S::default()) {
-            Ok(api) => Some((api, ModuleType::Plugin { data })),
-            Err(error) => {
-                log::error!("{error}");
-                None
-            }
+            Api::scan(&mut module, &mut scanner)
+                .map(|a| (a, ModuleType::Module { module }))
+                .map_err(|e| Error::Other(Box::new(e)))
         })
     }
 
-    fn poll_pending_module(&mut self, token: ModuleToken) {
+    /// Attempts to register a native plugin.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if:
+    /// - Plugin dependencies cannot be resolved.
+    /// - The maximum number of plugins has been reached.
+    /// - A [`Runtime`] [`error`](Runtime::Error) occurs.
+    pub fn register_host_plugin<S: ApiScanner<Module = ()>>(
+        &mut self,
+        data: P::CustomData,
+    ) -> Result<PluginKey, Error> {
+        self.setup_plugin(|| {
+            Api::scan(&mut (), &mut S::default())
+                .map(|a| (a, ModuleType::Plugin { data }))
+                .map_err(|e| Error::Other(Box::new(e)))
+        })
+    }
+
+    fn poll_pending_module(&mut self, token: ModuleToken) -> Result<(), Error> {
         match self.runtime.poll_module(token) {
             Ok(PollStatus::Ok(module)) => {
                 self.pending = None;
-                self.handle_ready_plugin(module);
+                self.handle_ready_plugin(module)?;
             }
             Ok(PollStatus::Pending) => {}
             Ok(PollStatus::Drop) => {
@@ -602,37 +587,53 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
             }
             Err(error) => {
                 self.pending = None;
-                log::error!("{error}");
+                return Err(Error::Other(Box::new(error)));
             }
         }
+
+        Ok(())
     }
 
-    fn poll_runtime(&mut self) {
+    fn poll_runtime(&mut self) -> Result<(), Error> {
         self.runtime.tick();
 
         if let Some(token) = self.pending {
-            self.poll_pending_module(token);
-            return;
+            self.poll_pending_module(token)?;
+            return Ok(());
         }
 
         let Some(ModuleEvent { token, event }) = self.runtime.poll_event() else {
-            return;
+            return Ok(());
         };
 
         match event {
             InEvent::Load => {
                 self.pending = Some(token);
-                self.poll_pending_module(token);
+                self.poll_pending_module(token)?;
             }
             InEvent::Unload | InEvent::Reload | InEvent::Panic => {}
         }
+        Ok(())
     }
 
-    pub fn tick(&mut self, roundtrip: NonZeroU8) {
-        self.poll_runtime();
+    /// Advances the engine by polling [`Runtime`] events and ticking the bus
+    /// `roundtrip` times.
+    ///
+    /// Errors are expected during normal operation and do not interrupt
+    /// execution. Callers may log, discard, or handle them as needed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if:
+    /// - Plugin dependencies cannot be resolved.
+    /// - The maximum number of plugins has been reached.
+    /// - A [`Runtime`] [`error`](Runtime::Error) occurs.
+    pub fn tick(&mut self, roundtrip: NonZeroU8) -> Result<(), Error> {
+        let result = self.poll_runtime();
         for _ in 0..roundtrip.get() {
             self.bus.tick();
         }
+        result
     }
 
     pub fn get_plugin(&self, id: SubscriberId) -> Option<&PluginData<R, P, MM, MS>> {
@@ -653,10 +654,6 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
 
     pub const fn protocol_registry(&self) -> &ProtocolRegistry<MG> {
         &self.registry
-    }
-
-    pub const fn errors(&mut self) -> &mut Vec<PluginError> {
-        &mut self.errors
     }
 
     pub const fn runtime(&self) -> &R {
