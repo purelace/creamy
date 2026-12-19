@@ -1,4 +1,3 @@
-use framebus::core::buffer::{IncBuf, OutBuf};
 use idmint::{Coin, impls::U8Mint};
 
 use crate::scanner::ApiScanner;
@@ -50,9 +49,7 @@ pub struct EngineEvent {
     pub event: OutEvent,
 }
 
-pub trait Module<const M: usize> {
+pub trait Module {
     type ApiScanner: ApiScanner<Module = Self>;
-    fn inc_buf(&self) -> IncBuf<M>;
-    fn out_buf(&self) -> OutBuf<M>;
     fn notify(&mut self);
 }

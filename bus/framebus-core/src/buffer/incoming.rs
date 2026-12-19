@@ -91,8 +91,7 @@ impl<const M: usize> IncBuf<M> {
     }
 
     #[must_use]
-    #[doc(hidden)]
-    pub const fn as_dyn_buf(&self) -> DynIncBuf {
+    pub const unsafe fn as_dyn_buf(&self) -> DynIncBuf {
         unsafe { DynIncBuf::from_shared_buf(self.buf.as_dyn_buf()) }
     }
 }
@@ -153,5 +152,12 @@ impl DynIncBuf {
         let mut buffer = self.buf.as_mut_buf();
         buffer.clear();
         buffer.data[..count].iter().rev()
+    }
+
+    #[must_use]
+    pub fn as_inc_buf<const M: usize>(&self) -> Option<IncBuf<M>> {
+        Some(IncBuf {
+            buf: self.buf.as_shared_buf()?,
+        })
     }
 }

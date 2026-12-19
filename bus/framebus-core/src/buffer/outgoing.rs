@@ -130,7 +130,7 @@ impl<const M: usize> OutBuf<M> {
 
     #[must_use]
     #[doc(hidden)]
-    pub const fn as_dyn_buf(&self) -> DynOutBuf {
+    pub const unsafe fn as_dyn_buf(&self) -> DynOutBuf {
         unsafe { DynOutBuf::from_shared_buf(self.buf.as_dyn_buf()) }
     }
 
@@ -301,5 +301,12 @@ impl DynOutBuf {
     #[must_use]
     const unsafe fn from_shared_buf(buf: DynSharedBuf) -> Self {
         Self { buf }
+    }
+
+    #[must_use]
+    pub fn as_dyn_buf<const M: usize>(&self) -> Option<OutBuf<M>> {
+        Some(OutBuf {
+            buf: self.buf.as_shared_buf()?,
+        })
     }
 }

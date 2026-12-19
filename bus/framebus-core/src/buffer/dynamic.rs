@@ -3,7 +3,7 @@ use core::{alloc::Layout, num::NonZeroU32, ptr::NonNull};
 
 use as_guard::AsGuard;
 
-use super::shared::SharedBufFlags;
+use super::shared::{SharedBuf, SharedBufFlags};
 use crate::{
     UntypedFrame,
     defines::{FRAME_SIZE, METADATA, TARGET_ALIGN},
@@ -177,6 +177,14 @@ impl DynSharedBuf {
         unsafe {
             core::slice::from_raw_parts(self.get_slice_ptr().as_ptr(), self.size.get() as usize)
         }
+    }
+
+    pub fn as_shared_buf<const M: usize>(&self) -> Option<SharedBuf<M>> {
+        if M != self.size().get() as usize {
+            return None;
+        }
+
+        unsafe { Some(SharedBuf::from_ptr(self.ptr, self.is_should_be_dropped())) }
     }
 }
 

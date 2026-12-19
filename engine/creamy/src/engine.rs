@@ -1,7 +1,7 @@
 #![allow(clippy::needless_pass_by_value)]
 
 use alloc::{boxed::Box, string::String, vec::Vec};
-use core::num::NonZeroU8;
+use core::num::{NonZeroU8, NonZeroU32};
 
 use creamy_engine_core::{
     InEvent, Module, ModuleEvent, ModuleToken, PollStatus, Runtime,
@@ -60,21 +60,21 @@ pub const SYSTEM_PROTOCOL: ProtocolId = ProtocolId::new_u8(1).unwrap();
  * Send system frames
  */
 
-enum ModuleType<R, P, const MM: usize, const MS: usize>
+enum ModuleType<R, P>
 where
-    R: Runtime<MM>,
+    R: Runtime,
     P: Plugin,
 {
     Module { module: R::Module },
     Plugin { data: P::CustomData },
 }
 
-struct ValidationContext<R, P, const MM: usize, const MS: usize>
+struct ValidationContext<R, P>
 where
-    R: Runtime<MM>,
+    R: Runtime,
     P: Plugin,
 {
-    module: ModuleType<R, P, MM, MS>,
+    module: ModuleType<R, P>,
     id: AllocatedId,
     package: Package,
     list: Vec<PluginApi>,
@@ -108,15 +108,9 @@ enum Command {
     },
 }
 
-pub struct PluginEngine<
-    R: Runtime<MM>,
-    P: Plugin,
-    const MM: usize,
-    const MG: usize,
-    const MS: usize,
-> {
+pub struct PluginEngine<R: Runtime, P: Plugin, const MM: usize, const MG: usize, const MS: usize> {
     runtime: R,
-    bus: FrameBus<MM, MG, MS, PluginData<R, P, MM, MS>>,
+    bus: FrameBus<MM, MG, MS, PluginData<R, P, MS>>,
     registry: ProtocolRegistry<MG>,
     data: Box<[PluginProtocolList; MS]>,
     pending: Option<ModuleToken>,
@@ -126,11 +120,13 @@ pub struct PluginEngine<
     system_protocol: ProtocolToken,
 }
 
-impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usize>
+impl<R: Runtime, P: Plugin, const MM: usize, const MG: usize, const MS: usize>
     PluginEngine<R, P, MM, MG, MS>
 {
+    const FRAMES: NonZeroU32 = NonZeroU32::new(MM as u32).unwrap();
+
     fn setup_system_plugin(
-        bus: &mut FrameBus<MM, MG, MS, PluginData<R, P, MM, MS>>,
+        bus: &mut FrameBus<MM, MG, MS, PluginData<R, P, MS>>,
     ) -> (Key<System<MS>>, ProtocolToken) {
         let inc = IncBuf::default();
         let out = OutBuf::default();
@@ -141,7 +137,10 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
                 out.clone(),
                 (
                     Package::new("", "", Version::new(0, 0, 0), "", "", alloc::vec![]),
-                    PluginState::new(inc.as_dyn_buf(), out.as_dyn_buf(), out.as_dyn_buf()).unwrap(),
+                    unsafe {
+                        PluginState::new(inc.as_dyn_buf(), out.as_dyn_buf(), out.as_dyn_buf())
+                            .unwrap()
+                    },
                 ),
             )
             .unwrap_or_else(|_| unreachable!("Maximum subscribers cannot be zero."));
@@ -195,7 +194,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
     }
 
     fn push_consume_commands(
-        bus: &mut FrameBus<MM, MG, MS, PluginData<R, P, MM, MS>>,
+        bus: &mut FrameBus<MM, MG, MS, PluginData<R, P, MS>>,
         queue: &mut Vec<Command>,
         consumer: SubscriberId,
         local_protocol: ProtocolId,
@@ -410,10 +409,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         Ok((data, queue))
     }
 
-    fn register_plugin(
-        &mut self,
-        context: ValidationContext<R, P, MM, MS>,
-    ) -> Result<PluginKey, Error> {
+    fn register_plugin(&mut self, context: ValidationContext<R, P>) -> Result<PluginKey, Error> {
         let (data, queue) = match self.resolve_dependencies(context.list, context.id.get()) {
             Ok(data) => data,
             Err(error) => {
@@ -431,14 +427,22 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
                 self.bus
                     .insert_subscriber(context.id, |inc, out| PluginData {
                         manifest: context.package,
-                        kind: PluginType::Custom(
-                            PluginState::new(inc.as_dyn_buf(), out.as_dyn_buf(), data).unwrap(),
-                        ),
+                        kind: PluginType::Custom(unsafe {
+                            PluginState::new(inc.as_dyn_buf(), out.as_dyn_buf(), data).unwrap()
+                        }),
                     })
             }
-            ModuleType::Module { module } => {
-                let inc = module.inc_buf();
-                let out = module.out_buf();
+            ModuleType::Module { mut module } => {
+                let (inc, out) = self
+                    .runtime
+                    .get_module_bufferes(Self::FRAMES, &mut module)
+                    .map_err(|e| Error::Other(e.into()))?;
+
+                let inc = inc.as_inc_buf().unwrap();
+                let out = out.as_dyn_buf().unwrap();
+
+                self.runtime.init_module(&mut module).unwrap();
+
                 self.bus.insert_subscriber_with(
                     inc,
                     out,
@@ -532,7 +536,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
 
     fn setup_plugin(
         &mut self,
-        api: impl FnOnce() -> Result<(Api, ModuleType<R, P, MM, MS>), Error>,
+        api: impl FnOnce() -> Result<(Api, ModuleType<R, P>), Error>,
     ) -> Result<PluginKey, Error> {
         let (api, module) = api()?;
 
@@ -549,7 +553,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
 
     fn handle_ready_plugin(&mut self, mut module: R::Module) -> Result<PluginKey, Error> {
         self.setup_plugin(|| {
-            let mut scanner = <R::Module as Module<MM>>::ApiScanner::default();
+            let mut scanner = <R::Module as Module>::ApiScanner::default();
             Api::scan(&mut module, &mut scanner)
                 .map(|a| (a, ModuleType::Module { module }))
                 .map_err(|e| Error::Other(Box::new(e)))
@@ -636,15 +640,15 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MG: usize, const MS: usiz
         result
     }
 
-    pub fn get_plugin(&self, id: SubscriberId) -> Option<&PluginData<R, P, MM, MS>> {
+    pub fn get_plugin(&self, id: SubscriberId) -> Option<&PluginData<R, P, MS>> {
         self.bus.get_subscriber(id)
     }
 
-    pub fn get_plugin_mut(&mut self, id: SubscriberId) -> Option<&mut PluginData<R, P, MM, MS>> {
+    pub fn get_plugin_mut(&mut self, id: SubscriberId) -> Option<&mut PluginData<R, P, MS>> {
         self.bus.get_subscriber_mut(id)
     }
 
-    pub fn plugins(&self) -> impl Iterator<Item = &PluginData<R, P, MM, MS>> {
+    pub fn plugins(&self) -> impl Iterator<Item = &PluginData<R, P, MS>> {
         self.bus.subscriber_list()
     }
 

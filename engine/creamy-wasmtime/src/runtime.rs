@@ -1,6 +1,10 @@
 use core::ptr::NonNull;
+use std::num::NonZeroU32;
 
-use creamy_engine_core::{EngineEvent, ModuleEvent, ModuleToken, OutEvent, PollStatus, Runtime};
+use creamy_engine_core::{
+    EngineEvent, ModuleEvent, ModuleToken, OutEvent, PollStatus, Runtime,
+    bus::core::buffer::{DynIncBuf, DynOutBuf},
+};
 use wasmtime::{Config, Engine, Instance, PoolingAllocationConfig, Store};
 
 use crate::{
@@ -50,12 +54,75 @@ impl Wasm {
     }
 }
 
-impl<const M: usize> Runtime<M> for Wasm {
+impl Runtime for Wasm {
     type Error = RuntimeError;
     type Module = WasmPlugin;
 
+    fn get_module_bufferes(
+        &mut self,
+        frames: NonZeroU32,
+        from: &mut Self::Module,
+    ) -> Result<(DynIncBuf, DynOutBuf), Self::Error> {
+        let memory = from
+            .instance
+            .get_memory(&mut from.store, "memory")
+            .ok_or(wasmtime::format_err!("failed to find `memory` export"))?;
+        let start = memory.data_ptr(&mut from.store) as usize;
+
+        let incoming_ptr = {
+            let export_incoming_buffer = from
+                .instance
+                .get_typed_func::<u32, u32>(&mut from.store, "internal__export_incoming_buffer")?;
+            export_incoming_buffer.call(&mut from.store, frames.get())?
+        };
+
+        let outgoing_ptr = {
+            let export_outgoing_buffer = from
+                .instance
+                .get_typed_func::<u32, u32>(&mut from.store, "internal__export_outgoing_buffer")?;
+            export_outgoing_buffer.call(&mut from.store, frames.get())?
+        };
+
+        log::debug!("iptr: {incoming_ptr}, optr: {outgoing_ptr}");
+
+        let host_inc_ptr = (start + incoming_ptr as usize) as *mut u8;
+        let host_out_ptr = (start + outgoing_ptr as usize) as *mut u8;
+
+        let incoming_ptr = NonNull::new(host_inc_ptr)
+            .ok_or(wasmtime::format_err!("Pointer of incoming buffer is null"))?;
+
+        let outgoing_ptr = NonNull::new(host_out_ptr)
+            .ok_or(wasmtime::format_err!("Pointer of outgoing buffer is null"))?;
+
+        unsafe {
+            Ok((
+                DynIncBuf::from_ptr(incoming_ptr, frames, false),
+                DynOutBuf::from_ptr(outgoing_ptr, frames, false),
+            ))
+        }
+    }
+
+    fn init_module(&mut self, module: &mut Self::Module) -> Result<(), Self::Error> {
+        let init_func = module
+            .instance
+            .get_typed_func::<u32, u32>(&mut module.store, "internal__init_plugin")?;
+        let result = init_func.call(&mut module.store, self.heap_size)?;
+        if result != 0 {
+            return Err(wasmtime::format_err!("plugin init error").into());
+        }
+        Ok(())
+    }
+
     fn tick(&mut self) {
         self.loader.tick();
+    }
+
+    fn handle_event(&mut self, event: EngineEvent) {
+        match event.event {
+            OutEvent::Panic => todo!(),
+            OutEvent::Reload => todo!(),
+            OutEvent::Unload => todo!(),
+        }
     }
 
     //let mut parser = Parser::new(0);
@@ -70,49 +137,16 @@ impl<const M: usize> Runtime<M> for Wasm {
         Some(event)
     }
 
-    fn handle_event(&mut self, event: EngineEvent) {
-        match event.event {
-            OutEvent::Panic => todo!(),
-            OutEvent::Reload => todo!(),
-            OutEvent::Unload => todo!(),
-        }
-    }
-
-    fn poll_module(&mut self, _: ModuleToken) -> Result<PollStatus<Self::Module, M>, Self::Error> {
+    fn poll_module(&mut self, _: ModuleToken) -> Result<PollStatus<Self::Module>, Self::Error> {
         let module = self.wait_response.take().unwrap();
 
         let mut store = Store::new(&self.engine, ());
         let module = wasmtime::Module::from_binary(&self.engine, &module)?;
         let instance = Instance::new(&mut store, &module, &[])?;
 
-        let export_incoming_buffer =
-            instance.get_typed_func::<u32, u32>(&mut store, "internal__export_incoming_buffer")?;
-        let incoming_ptr = export_incoming_buffer.call(&mut store, M as u32)?;
-
-        let export_outgoing_buffer =
-            instance.get_typed_func::<u32, u32>(&mut store, "internal__export_outgoing_buffer")?;
-        let outgoing_ptr = export_outgoing_buffer.call(&mut store, M as u32)?;
-
-        let init_func = instance.get_typed_func::<u32, u32>(&mut store, "internal__init_plugin")?;
-        let result = init_func.call(&mut store, self.heap_size)?;
-        assert_eq!(result, 0, "plugin init error");
-
         let notify_func = instance.get_typed_func::<(), ()>(&mut store, "internal__notify")?;
 
-        log::debug!("iptr: {incoming_ptr}, optr: {outgoing_ptr}");
-
-        let memory = instance
-            .get_memory(&mut store, "memory")
-            .ok_or(wasmtime::format_err!("failed to find `memory` export"))?;
-        let start = memory.data_ptr(&mut store) as usize;
-        let host_inc_ptr = (start + incoming_ptr as usize) as *mut u8;
-        let host_out_ptr = (start + outgoing_ptr as usize) as *mut u8;
-
         Ok(PollStatus::Ok(WasmPlugin {
-            incoming_ptr: NonNull::new(host_inc_ptr)
-                .ok_or(wasmtime::format_err!("Pointer of incoming buffer is null"))?,
-            outgoing_ptr: NonNull::new(host_out_ptr)
-                .ok_or(wasmtime::format_err!("Pointer of outgoing buffer is null"))?,
             notify: notify_func,
             store,
             instance,

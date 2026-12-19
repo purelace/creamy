@@ -3,9 +3,9 @@ use creamy_sdk::{api::Plugin, state::PluginState};
 
 use crate::system::System;
 
-pub enum PluginType<R, P, const MM: usize, const MS: usize>
+pub enum PluginType<R, P, const MS: usize>
 where
-    R: Runtime<MM>,
+    R: Runtime,
     P: Plugin,
 {
     System(PluginState<System<MS>>),
@@ -13,9 +13,9 @@ where
     Module(R::Module),
 }
 
-impl<R, P, const MM: usize, const MS: usize> PluginType<R, P, MM, MS>
+impl<R, P, const MS: usize> PluginType<R, P, MS>
 where
-    R: Runtime<MM>,
+    R: Runtime,
     P: Plugin,
 {
     pub fn as_custom(&self) -> &P {
@@ -43,36 +43,36 @@ where
     }
 }
 
-pub struct PluginData<R, P, const MM: usize, const MS: usize>
+pub struct PluginData<R, P, const MS: usize>
 where
-    R: Runtime<MM>,
+    R: Runtime,
     P: Plugin,
 {
     pub(crate) manifest: Package,
-    pub(crate) kind: PluginType<R, P, MM, MS>,
+    pub(crate) kind: PluginType<R, P, MS>,
 }
 
-impl<R, P, const MM: usize, const MS: usize> PluginData<R, P, MM, MS>
+impl<R, P, const MS: usize> PluginData<R, P, MS>
 where
-    R: Runtime<MM>,
+    R: Runtime,
     P: Plugin,
 {
     pub const fn manifest(&self) -> &Package {
         &self.manifest
     }
 
-    pub const fn inner(&self) -> &PluginType<R, P, MM, MS> {
+    pub const fn inner(&self) -> &PluginType<R, P, MS> {
         &self.kind
     }
 
-    pub const fn inner_mut(&mut self) -> &mut PluginType<R, P, MM, MS> {
+    pub const fn inner_mut(&mut self) -> &mut PluginType<R, P, MS> {
         &mut self.kind
     }
 }
 
-impl<R, P, const MM: usize, const MS: usize> Subscriber for PluginData<R, P, MM, MS>
+impl<R, P, const MS: usize> Subscriber for PluginData<R, P, MS>
 where
-    R: Runtime<MM>,
+    R: Runtime,
     P: Plugin,
 {
     fn notify(&mut self) {

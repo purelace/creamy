@@ -1,8 +1,10 @@
 use core::num::NonZeroU8;
+use std::num::NonZeroU32;
 
 use creamy::{define_engine, engine::PluginKey, error::Error};
 use creamy_engine_core::{
     EngineEvent, InEvent, ModuleEvent, ModuleToken, PollStatus, Runtime, TokenGenerator,
+    bus::core::buffer::{DynIncBuf, DynOutBuf},
 };
 use tracing_subscriber::filter::LevelFilter;
 
@@ -21,7 +23,7 @@ mod plugin {
     };
 
     use crate::{
-        IncBuf, MAX_FRAMES, OutBuf,
+        IncBuf, OutBuf,
         executor::{
             dispatcher::{Dispatcher, FrameHandler},
             math::{Execute, ExecutionResult, Operation, SelectOperation},
@@ -83,8 +85,8 @@ mod plugin {
     }
 
     pub struct Executor {
-        inc: IncBuf,
-        out: OutBuf,
+        pub inc: IncBuf,
+        pub out: OutBuf,
         state: PluginState<Operator>,
     }
 
@@ -96,20 +98,15 @@ mod plugin {
             Self {
                 inc: inc.clone(),
                 out: out.clone(),
-                state: PluginState::new(inc.as_dyn_buf(), out.as_dyn_buf(), operation).unwrap(),
+                state: unsafe {
+                    PluginState::new(inc.as_dyn_buf(), out.as_dyn_buf(), operation).unwrap()
+                },
             }
         }
     }
 
-    impl Module<MAX_FRAMES> for Executor {
+    impl Module for Executor {
         type ApiScanner = Scanner<Self>;
-        fn inc_buf(&self) -> IncBuf {
-            self.inc.clone()
-        }
-
-        fn out_buf(&self) -> OutBuf {
-            self.out.clone()
-        }
 
         fn notify(&mut self) {
             self.state.notify();
@@ -241,9 +238,21 @@ struct Solver {
     queue: Vec<Executor>,
 }
 
-impl Runtime<MAX_FRAMES> for Solver {
+impl Runtime for Solver {
     type Error = !;
     type Module = Executor;
+
+    fn get_module_bufferes(
+        &mut self,
+        _frames: NonZeroU32,
+        from: &mut Self::Module,
+    ) -> Result<(DynIncBuf, DynOutBuf), Self::Error> {
+        unsafe { Ok((from.inc.as_dyn_buf(), from.out.as_dyn_buf())) }
+    }
+
+    fn init_module(&mut self, _: &mut Self::Module) -> Result<(), Self::Error> {
+        Ok(())
+    }
 
     fn tick(&mut self) {}
 
@@ -260,10 +269,7 @@ impl Runtime<MAX_FRAMES> for Solver {
         })
     }
 
-    fn poll_module(
-        &mut self,
-        _: ModuleToken,
-    ) -> Result<PollStatus<Self::Module, MAX_FRAMES>, Self::Error> {
+    fn poll_module(&mut self, _: ModuleToken) -> Result<PollStatus<Self::Module>, Self::Error> {
         Ok(PollStatus::Ok(self.queue.pop().expect(
             "engine guarantees 1:1 call between take_event and take_module",
         )))

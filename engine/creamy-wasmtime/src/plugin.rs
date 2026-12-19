@@ -1,9 +1,6 @@
-use core::ptr::NonNull;
-
 use creamy_binary::{BinaryReader, ReadError};
 use creamy_engine_core::{
     Module,
-    bus::core::buffer::{IncBuf, OutBuf},
     manifest::Package,
     scanner::{Access, ApiScanner, ProtocolApi},
 };
@@ -12,8 +9,6 @@ use wasmtime::{Instance, Store, TypedFunc};
 use crate::error::RuntimeError;
 
 pub struct WasmPlugin {
-    pub(crate) incoming_ptr: NonNull<u8>,
-    pub(crate) outgoing_ptr: NonNull<u8>,
     pub(crate) notify: TypedFunc<(), ()>,
     pub(crate) store: Store<()>,
     pub(crate) instance: Instance,
@@ -113,16 +108,8 @@ impl ApiScanner for MemoryScanner {
     }
 }
 
-impl<const M: usize> Module<M> for WasmPlugin {
+impl Module for WasmPlugin {
     type ApiScanner = MemoryScanner;
-    fn inc_buf(&self) -> IncBuf<M> {
-        unsafe { IncBuf::from_ptr(self.incoming_ptr, false) }
-    }
-
-    fn out_buf(&self) -> OutBuf<M> {
-        unsafe { OutBuf::from_ptr(self.outgoing_ptr, false) }
-    }
-
     fn notify(&mut self) {
         self.notify.call(&mut self.store, ()).unwrap();
     }

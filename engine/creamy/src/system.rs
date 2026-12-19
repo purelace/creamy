@@ -26,13 +26,11 @@ use crate::{
     plugin::{PluginData, PluginType},
 };
 
-impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MS: usize> KeyName<PluginData<R, P, MM, MS>>
-    for System<MS>
-{
+impl<R: Runtime, P: Plugin, const MS: usize> KeyName<PluginData<R, P, MS>> for System<MS> {
     type Output = PluginState<System<MS>>;
     type Value = (Package, Self::Output);
 
-    fn wrap(value: Self::Value) -> PluginData<R, P, MM, MS> {
+    fn wrap(value: Self::Value) -> PluginData<R, P, MS> {
         PluginData {
             manifest: value.0,
             kind: PluginType::System(value.1),
@@ -40,7 +38,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MS: usize> KeyName<Plugin
     }
 
     #[inline]
-    unsafe fn extract(input: PluginData<R, P, MM, MS>) -> Self::Output {
+    unsafe fn extract(input: PluginData<R, P, MS>) -> Self::Output {
         unsafe {
             match input.kind {
                 PluginType::System(system) => system,
@@ -50,7 +48,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MS: usize> KeyName<Plugin
     }
 
     #[inline]
-    unsafe fn extract_ref(input: &PluginData<R, P, MM, MS>) -> &Self::Output {
+    unsafe fn extract_ref(input: &PluginData<R, P, MS>) -> &Self::Output {
         unsafe {
             match &input.kind {
                 PluginType::System(system) => system,
@@ -60,7 +58,7 @@ impl<R: Runtime<MM>, P: Plugin, const MM: usize, const MS: usize> KeyName<Plugin
     }
 
     #[inline]
-    unsafe fn extract_mut(input: &mut PluginData<R, P, MM, MS>) -> &mut Self::Output {
+    unsafe fn extract_mut(input: &mut PluginData<R, P, MS>) -> &mut Self::Output {
         unsafe {
             match &mut input.kind {
                 PluginType::System(system) => system,
