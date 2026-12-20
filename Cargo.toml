@@ -74,6 +74,7 @@ tracing = { version = "0.1.45", default-features = false, features = ["attribute
 log = "0.4.35"
 rustc-hash = { version = "2.1.5", default-features = false}
 hashbrown = { version = "0.17.2", features = ["serde"] }
+smallvec = "1.16.7"
 
 
 anyhow = "1.0.105"
