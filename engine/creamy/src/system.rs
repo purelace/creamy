@@ -204,7 +204,13 @@ impl<const MS: usize> FrameHandler for System<MS> {
     }
 
     fn handle_log(&mut self, frame: Log) {
-        let content = str::from_utf8(frame.content.as_slice()).unwrap();
+        let content = match str::from_utf8(frame.content.as_slice()) {
+            Ok(str) => str,
+            Err(error) => {
+                log::error!("{error}");
+                return;
+            }
+        };
         let target = &self.names[self.metadata.sender.as_usize() - Self::ARRAY_OFFSET];
 
         match frame.kind {
