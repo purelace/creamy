@@ -2,7 +2,9 @@
 
 mod general;
 
-use criterion::{criterion_group, criterion_main};
+use std::time::Duration;
+
+use criterion::{Criterion, criterion_group, criterion_main};
 
 mod single {
     use criterion::{BatchSize, Criterion};
@@ -42,7 +44,7 @@ mod single {
                     bus.tick();
                     bus.tick();
                 },
-                BatchSize::SmallInput,
+                BatchSize::PerIteration,
             );
         });
     }
@@ -65,11 +67,11 @@ mod multiple {
         let total_count: usize = indices.iter().map(|&d| d as usize).sum();
         let iter = indices.iter().flat_map(|&destination| {
             let msg = UntypedFrame {
-                destination,
-                sender: 0,
-                protocol: 1,
-                kind: 0,
                 payload: [0; 28],
+                kind: 0,
+                protocol: 1,
+                sender: 0,
+                destination,
             };
             std::iter::repeat_n(msg, destination as usize)
         });
@@ -95,7 +97,7 @@ mod multiple {
                     bus.tick();
                     bus.tick();
                 },
-                BatchSize::SmallInput,
+                BatchSize::PerIteration,
             );
         });
     }
@@ -117,11 +119,11 @@ mod _4k {
     fn send_single_4k_sender(_indices: &[u8], out: &mut OutBuf) {
         let iter = std::iter::repeat_n(
             UntypedFrame {
-                destination: 2,
-                sender: 0,
-                protocol: 1,
-                kind: 0,
                 payload: [0; 28],
+                kind: 0,
+                protocol: 1,
+                sender: 0,
+                destination: 2,
             },
             4096,
         );
@@ -144,7 +146,7 @@ mod _4k {
                     bus.tick();
                     bus.tick();
                 },
-                BatchSize::LargeInput,
+                BatchSize::PerIteration,
             );
         });
     }
@@ -167,11 +169,11 @@ mod _65k {
         let total_count = indices.len() * 4095;
         let iter = indices.iter().flat_map(|&destination| {
             let msg = UntypedFrame {
-                destination,
-                sender: 0,
-                protocol: 1,
-                kind: 0,
                 payload: [0; 28],
+                kind: 0,
+                protocol: 1,
+                sender: 0,
+                destination,
             };
             std::iter::repeat_n(msg, 4095)
         });
@@ -194,17 +196,26 @@ mod _65k {
                     bus.tick();
                     bus.tick();
                 },
-                BatchSize::SmallInput,
+                BatchSize::PerIteration,
             );
         });
     }
 }
 
-criterion_group!(
-    benches,
-    single::send_single_frame,
-    multiple::send_multiple_ordered,
-    _4k::send_single_4k,
-    _65k::send_multiple_65k,
-);
+criterion_group! {
+    name = benches;
+    config = custom_criterion();
+    targets =
+        single::send_single_frame,
+        multiple::send_multiple_ordered,
+        _4k::send_single_4k,
+        _65k::send_multiple_65k,
+}
 criterion_main!(benches);
+
+fn custom_criterion() -> Criterion {
+    Criterion::default()
+        .warm_up_time(Duration::from_secs(4))
+        .measurement_time(Duration::from_secs(8))
+        .noise_threshold(0.05)
+}
