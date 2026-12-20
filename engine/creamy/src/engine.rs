@@ -154,7 +154,7 @@ impl<R: Runtime, P: Plugin, const MM: usize, const MG: usize, const MS: usize>
                 local_protocol: SYSTEM_PROTOCOL,
                 direction: ProtocolDirection::Both,
             })
-            .unwrap_or_else(|| unreachable!("Maximum protocols cannot be zero"));
+            .unwrap_or_else(|_| unreachable!("Maximum protocols cannot be zero"));
 
         (key, token)
     }
@@ -241,7 +241,7 @@ impl<R: Runtime, P: Plugin, const MM: usize, const MG: usize, const MS: usize>
             .map(|state| core::mem::replace(state, State::None))
         {
             Some(State::None) | None => {
-                let token = self.bus.permissions().create_protocol(request).unwrap();
+                let token = self.bus.permissions().create_protocol(request)?;
                 self.registry.map_name_to_id(&api, &token);
                 ProtocolContext::new(api, token)
             }
@@ -302,7 +302,7 @@ impl<R: Runtime, P: Plugin, const MM: usize, const MG: usize, const MS: usize>
         let state = self.registry.get_state_mut(&api);
         match state {
             Some(State::None) | None => {
-                let token = self.bus.permissions().alloc_protocol().unwrap();
+                let token = self.bus.permissions().alloc_protocol()?;
                 self.registry.map_name_to_alloc_id(&api, &token);
                 let mut access = AccessPolicy::new(&api.access);
                 access.try_add_consumer(plugin_id, protocol_id);
@@ -441,7 +441,9 @@ impl<R: Runtime, P: Plugin, const MM: usize, const MG: usize, const MS: usize>
                 let inc = inc.as_inc_buf().unwrap();
                 let out = out.as_dyn_buf().unwrap();
 
-                self.runtime.init_module(&mut module).unwrap();
+                self.runtime
+                    .init_module(&mut module)
+                    .map_err(|e| Error::Other(Box::new(e)))?;
 
                 self.bus.insert_subscriber_with(
                     inc,
@@ -524,8 +526,6 @@ impl<R: Runtime, P: Plugin, const MM: usize, const MG: usize, const MS: usize>
             }
             self.bus.permissions().remove_protocol(context.take_token());
         }
-
-        //TODO: обнулить слайсы в lookup table
 
         Ok(())
     }
