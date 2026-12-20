@@ -48,9 +48,9 @@ unsafe impl<const N: usize> InitPads for [u8; N] {
 }
 
 pub unsafe trait Frame: Debug + Copy + Clone + InitPads<Output = UntypedFrame> {
-    fn dst(&self) -> u8;
-    fn with_dst(&mut self, dst: SubscriberId) -> &mut Self;
-    fn src(&self) -> u8;
+    fn destination(&self) -> u8;
+    fn with_destination(&mut self, destination: SubscriberId) -> &mut Self;
+    fn sender(&self) -> u8;
     fn protocol(&self) -> u8;
     fn with_protocol(&mut self, protocol: ProtocolId) -> &mut Self;
     fn kind(&self) -> u8;
@@ -67,9 +67,9 @@ macro_rules! impl_typed_frame {
         #[derive(Debug, Clone, Copy)]
         #[repr(C, align(32))]
         pub struct $target {
-            pub dst: $crate::SubscriberId,
+            pub destination: $crate::SubscriberId,
             pub protocol: $crate::ProtocolId,
-            pub src: $crate::SubscriberId,
+            pub sender: $crate::SubscriberId,
             pub kind: u8,
             $(
                 pub $name: $type,
@@ -98,24 +98,24 @@ macro_rules! impl_typed_frame {
                 let mut buf = [0u8; 32];
 
                 unsafe {
-                    let src_ptr = core::ptr::from_ref(self).cast::<u8>();
-                    let dst_ptr = buf.as_mut_ptr();
+                    let sender_ptr = core::ptr::from_ref(self).cast::<u8>();
+                    let destination_ptr = buf.as_mut_ptr();
 
                     macro_rules! copy_field {
                         ($field:ident) => {
                             let offset = core::mem::offset_of!(Self, $field);
                             let size = core::mem::size_of_val(&self.$field);
                             core::ptr::copy_nonoverlapping(
-                                src_ptr.add(offset),
-                                dst_ptr.add(offset),
+                                sender_ptr.add(offset),
+                                destination_ptr.add(offset),
                                 size,
                             );
                         };
                     }
 
-                    copy_field!(dst);
+                    copy_field!(destination);
                     copy_field!(protocol);
-                    copy_field!(src);
+                    copy_field!(sender);
                     copy_field!(kind);
                     $(
                         copy_field!($name);
@@ -127,17 +127,17 @@ macro_rules! impl_typed_frame {
         }
 
         unsafe impl $crate::frame::Frame for $target {
-            fn dst(&self) -> u8 {
-                self.dst.as_u8()
+            fn destination(&self) -> u8 {
+                self.destination.as_u8()
             }
 
-            fn with_dst(&mut self, value: $crate::SubscriberId) -> &mut Self {
-                self.dst = value;
+            fn with_destination(&mut self, value: $crate::SubscriberId) -> &mut Self {
+                self.destination = value;
                 self
             }
 
-            fn src(&self) -> u8 {
-                self.src.as_u8()
+            fn sender(&self) -> u8 {
+                self.sender.as_u8()
             }
 
             fn protocol(&self) -> u8 {

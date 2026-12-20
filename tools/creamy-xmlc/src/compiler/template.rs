@@ -7,13 +7,13 @@ use crate::{
     utils::strpool::StringPoolIntern,
 };
 
-pub fn dst(context: &mut Context) -> FieldSymbol {
+pub fn destination(context: &mut Context) -> FieldSymbol {
     FieldSymbol {
         span: Span::default(),
         docs: Box::new([]),
         ident: IdentifierSymbol {
             span: Span::new(0, 0),
-            value: "dst".intern(&mut context.pool),
+            value: "destination".intern(&mut context.pool),
         },
         kind: FieldType::Special(SpecialType::SubscriberId),
         metadata: FieldMetadata::default(),
@@ -33,13 +33,13 @@ pub fn protocol(context: &mut Context) -> FieldSymbol {
     }
 }
 
-pub fn src(context: &mut Context) -> FieldSymbol {
+pub fn sender(context: &mut Context) -> FieldSymbol {
     FieldSymbol {
         span: Span::default(),
         docs: Box::new([]),
         ident: IdentifierSymbol {
             span: Span::new(0, 0),
-            value: "src".intern(&mut context.pool),
+            value: "sender".intern(&mut context.pool),
         },
         kind: FieldType::Special(SpecialType::SubscriberId),
         metadata: FieldMetadata::default(),
@@ -63,5 +63,10 @@ pub fn kind(context: &mut Context) -> FieldSymbol {
 }
 
 pub fn frame_header(context: &mut Context) -> [FieldSymbol; 4] {
-    [dst(context), protocol(context), src(context), kind(context)]
+    [
+        destination(context),
+        protocol(context),
+        sender(context),
+        kind(context),
+    ]
 }

@@ -1,9 +1,9 @@
 use framebus_core::{UntypedFrame, buffer::IncBuf};
 
 const SAMPLE: UntypedFrame = UntypedFrame {
-    dst: 123,
+    destination: 123,
     protocol: 3,
-    src: 107,
+    sender: 107,
     kind: 9,
     payload: [1; 28],
 };

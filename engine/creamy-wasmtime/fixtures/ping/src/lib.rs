@@ -55,7 +55,7 @@ impl FrameHandler for PingPlugin {
             Pong {
                 serial: frame.serial,
             },
-            &[self.metadata.src],
+            &[self.metadata.sender],
         );
     }
 
@@ -64,7 +64,7 @@ impl FrameHandler for PingPlugin {
             Ping {
                 serial: frame.serial,
             },
-            &[self.metadata.src],
+            &[self.metadata.sender],
         );
     }
 }

@@ -70,20 +70,20 @@ fn init() -> Result<(FrameBus, OutBuf), Box<dyn core::error::Error>> {
 }
 
 #[test]
-fn dst_is_more_than_max_possible() -> Result<(), Box<dyn core::error::Error>> {
+fn destination_is_more_than_max_possible() -> Result<(), Box<dyn core::error::Error>> {
     let (mut bus, mut out) = init()?;
     assert!(out.send_many_iter_exact([
         UntypedFrame {
-            dst: 238,
+            destination: 238,
             protocol: 1,
-            src: 17,
+            sender: 17,
             kind: 0,
             payload: [0; 28],
         },
         UntypedFrame {
-            dst: 128,
+            destination: 128,
             protocol: 1,
-            src: 0,
+            sender: 0,
             kind: 0,
             payload: [0; 28],
         },
@@ -99,9 +99,9 @@ fn inactive_buffer_overflow() -> Result<(), Box<dyn core::error::Error>> {
     for _ in 0..3 {
         let frames = core::iter::repeat_n(
             UntypedFrame {
-                dst: 100, // несуществующий подписчких будет хранить данные без очистки.
+                destination: 100, // несуществующий подписчких будет хранить данные без очистки.
                 protocol: 1,
-                src: 1,
+                sender: 1,
                 kind: 0,
                 payload: [0; 28],
             },
@@ -146,9 +146,9 @@ fn self_send() -> Result<(), Box<dyn core::error::Error>> {
 
     out.send_many_iter_exact(core::iter::repeat_n(
         UntypedFrame {
-            dst: 1,
+            destination: 1,
             protocol: 10,
-            src: 1,
+            sender: 1,
             kind: 111,
             payload: [0; 28],
         },

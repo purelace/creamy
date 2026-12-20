@@ -132,7 +132,7 @@ impl<const MS: usize> System<MS> {
         assert!(
             self.out.send(
                 &ProtocolDeclared::PREPARED
-                    .with_dst(consumer)
+                    .with_destination(consumer)
                     .with_provider(provider.as_u8())
                     .with_protocol_id(protocol.as_u8())
             )
@@ -149,7 +149,7 @@ impl<const MS: usize> System<MS> {
         assert!(
             self.out.send(
                 &ProtocolUndeclared::PREPARED
-                    .with_dst(consumer)
+                    .with_destination(consumer)
                     .with_protocol_id(protocol.as_u8())
                     .with_provider(provider.as_u8())
             )
@@ -170,7 +170,7 @@ impl<const MS: usize> System<MS> {
         assert!(
             self.out.send(
                 &ConsumerAppeared::PREPARED
-                    .with_dst(provider)
+                    .with_destination(provider)
                     .with_protocol_id(protocol.as_u8())
                     .with_consumer_id(consumer.as_u8())
             )
@@ -190,7 +190,7 @@ impl<const MS: usize> System<MS> {
         assert!(
             self.out.send(
                 &ConsumerDisappeared::PREPARED
-                    .with_dst(provider)
+                    .with_destination(provider)
                     .with_protocol_id(protocol.as_u8())
                     .with_consumer_id(consumer.as_u8())
             )
@@ -205,7 +205,7 @@ impl<const MS: usize> FrameHandler for System<MS> {
 
     fn handle_log(&mut self, frame: Log) {
         let content = str::from_utf8(frame.content.as_slice()).unwrap();
-        let target = &self.names[self.metadata.src.as_usize() - Self::ARRAY_OFFSET];
+        let target = &self.names[self.metadata.sender.as_usize() - Self::ARRAY_OFFSET];
 
         match frame.kind {
             LogType::Debug => log::debug!(target: target, "{content}"),

@@ -77,9 +77,9 @@ where
                     match result {
                         Ok(mut c) => {
                             handler.store_metadata($metadata {
-                                dst: frame.dst,
+                                destination: frame.destination,
                                 protocol: frame.protocol,
-                                src: frame.src,
+                                sender: frame.sender,
                                 kind: frame.kind,
                             });
                             handler.handle_$postfix(c);

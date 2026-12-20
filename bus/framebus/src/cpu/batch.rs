@@ -10,35 +10,36 @@ use crate::{
 pub struct Batch<const C: usize>;
 impl<const C: usize> Batch<C> {
     // Вносим правки в сообщение:
-    // * Устанавливаем src, тем самым убираем возможность подмены сообщений
-    // * Проверяем права доступа и корректность dst, если он некорректный, то обнуляется
+    // * Устанавливаем sender, тем самым убираем возможность подмены сообщений
+    // * Проверяем права доступа и корректность destination, если он некорректный, то обнуляется
     #[inline(always)]
     pub fn prepare_single_frame<const MG: usize, const MS: usize>(
         permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
-        src: u8,
+        sender: u8,
         frame: &mut UntypedFrame,
     ) {
-        let dst_in_valid_range = range.contains(frame.dst);
-        let dst_not_equal_src = frame.dst != src;
+        let destination_in_valid_range = range.contains(frame.destination);
+        let destination_not_equal_sender = frame.destination != sender;
 
-        let sender_index = src as usize * MG + frame.protocol as usize;
+        let sender_index = sender as usize * MG + frame.protocol as usize;
         let global_protocol = unsafe { *permissions.send().get_unchecked(sender_index) } as usize;
 
-        let destination_index =
-            (frame.dst as usize * MG + global_protocol) * usize::from(dst_in_valid_range);
+        let destination_index = (frame.destination as usize * MG + global_protocol)
+            * usize::from(destination_in_valid_range);
         let destination_protocol =
             unsafe { *permissions.receive().get_unchecked(destination_index) };
 
         let provider = unsafe { *permissions.provider().get_unchecked(global_protocol) };
-        let can_send = src == provider || frame.dst == provider;
+        let can_send = sender == provider || frame.destination == provider;
 
-        let is_valid = u8::from(destination_protocol != 0 && dst_not_equal_src && can_send);
-        let final_dst = is_valid * frame.dst;
+        let is_valid =
+            u8::from(destination_protocol != 0 && destination_not_equal_sender && can_send);
+        let final_destination = is_valid * frame.destination;
 
         // Устанавливаем актуальное значение
-        frame.src = src;
-        frame.dst = final_dst;
+        frame.sender = sender;
+        frame.destination = final_destination;
         frame.protocol = destination_protocol;
     }
 
@@ -52,14 +53,14 @@ impl<const C: usize> Batch<C> {
     pub fn prepare_and_send_to<const MG: usize, const MS: usize>(
         permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
-        src: u8,
+        sender: u8,
         read: &[UntypedFrame],
         write: &mut [UntypedFrame],
     ) {
         let len = core::cmp::min(read.len(), write.len());
         write[..len].clone_from_slice(&read[..len]);
         for frame in write {
-            Self::prepare_single_frame(permissions, range, src, frame);
+            Self::prepare_single_frame(permissions, range, sender, frame);
         }
     }
 }
@@ -83,22 +84,22 @@ where
     fn prepare_and_send_exactly(
         permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
-        src: u8,
+        sender: u8,
         read: &[UntypedFrame; C],
         write: &mut [UntypedFrame; C],
     ) {
-        Self::prepare_and_send_to(permissions, range, src, read, write);
+        Self::prepare_and_send_to(permissions, range, sender, read, write);
     }
 
     #[inline(always)]
     fn prepare_and_send_remainder(
         permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
-        src: u8,
+        sender: u8,
         read: &[UntypedFrame],
         write: &mut [UntypedFrame],
     ) {
-        Self::prepare_and_send_to(permissions, range, src, read, write);
+        Self::prepare_and_send_to(permissions, range, sender, read, write);
     }
 }
 
@@ -110,19 +111,19 @@ where
     #[inline(always)]
     fn prepare_and_send_chunk_to_unknown(
         data: &mut PipelineData<S, MM, MG, MS>,
-        src: u8,
+        sender: u8,
         chunk: &mut [UntypedFrame; C],
     ) {
         for frame in chunk {
-            Self::prepare_single_frame(data.permissions, data.subscriber_range, src, frame);
-            let mut buffer = data.memory.get_mut_inc_buf(frame.dst as usize);
+            Self::prepare_single_frame(data.permissions, data.subscriber_range, sender, frame);
+            let mut buffer = data.memory.get_mut_inc_buf(frame.destination as usize);
             buffer.write_slice_mut(1)[0] = *frame;
 
             unsafe {
-                // Инкрементируем count если dst не равен 0
-                // Это нужно чтобы все сообщения с dst == 0 отправлялись в мусорку (/dev/null)
-                buffer.add_count(u32::from(frame.dst != 0));
-                //buffer.set_count((buffer.count() + 1) * u32::from(frame.dst != 0));
+                // Инкрементируем count если destination не равен 0
+                // Это нужно чтобы все сообщения с destination == 0 отправлялись в мусорку (/dev/null)
+                buffer.add_count(u32::from(frame.destination != 0));
+                //buffer.set_count((buffer.count() + 1) * u32::from(frame.destination != 0));
             }
         }
     }
@@ -130,25 +131,25 @@ where
     #[inline(always)]
     fn prepare_and_send_direct_slice(
         data: &mut PipelineData<S, MM, MG, MS>,
-        src: u8,
+        sender: u8,
         frames: &mut [UntypedFrame],
     ) {
         let (chunks, remainder) = frames.as_chunks_mut::<C>();
         for chunk in chunks {
-            Self::prepare_and_send_chunk_to_unknown(data, src, chunk);
+            Self::prepare_and_send_chunk_to_unknown(data, sender, chunk);
         }
 
         //TODO: fix
         for frame in remainder {
-            Self::prepare_single_frame(data.permissions, data.subscriber_range, src, frame);
-            let mut buffer = data.memory.get_mut_inc_buf(frame.dst as usize);
+            Self::prepare_single_frame(data.permissions, data.subscriber_range, sender, frame);
+            let mut buffer = data.memory.get_mut_inc_buf(frame.destination as usize);
             buffer.write_slice_mut(1)[0] = *frame;
 
             unsafe {
-                // Инкрементируем count если dst не равен 0
-                // Это нужно чтобы все сообщения с dst == 0 отправлялись в мусорку (/dev/null)
-                buffer.add_count(u32::from(frame.dst != 0));
-                //buffer.set_count((buffer.count() + 1) * u32::from(frame.dst != 0));
+                // Инкрементируем count если destination не равен 0
+                // Это нужно чтобы все сообщения с destination == 0 отправлялись в мусорку (/dev/null)
+                buffer.add_count(u32::from(frame.destination != 0));
+                //buffer.set_count((buffer.count() + 1) * u32::from(frame.destination != 0));
             }
         }
     }

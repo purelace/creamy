@@ -1,7 +1,7 @@
 use framebus_core::{ProtocolId, SubscriberId};
 pub use framebus_core::{
     UntypedFrame,
-    frame::{InitPads, Frame, Zeroed, cast_frame},
+    frame::{Frame, InitPads, Zeroed, cast_frame},
 };
 
 use crate::{Sender, api::OverflowHandler, stream::FrameStream};
@@ -56,17 +56,17 @@ impl<M: FrameStream> FrameType<M> for Stream {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Metadata {
-    pub dst: SubscriberId,
+    pub destination: SubscriberId,
     pub protocol: ProtocolId,
-    pub src: SubscriberId,
+    pub sender: SubscriberId,
     pub kind: u8,
 }
 
 impl Metadata {
     pub const DEFAULT: Self = Self {
-        dst: SubscriberId::new_u8(1).unwrap(),
+        destination: SubscriberId::new_u8(1).unwrap(),
         protocol: ProtocolId::new_u8(1).unwrap(),
-        src: SubscriberId::new_u8(1).unwrap(),
+        sender: SubscriberId::new_u8(1).unwrap(),
         kind: 0,
     };
 }

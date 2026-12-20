@@ -18,9 +18,9 @@ impl_typed_frame!(UntypedStreamFrame {
 
 impl UntypedStreamFrame {
     pub const DEFAULT: Self = UntypedStreamFrame {
-        dst: SubscriberId::new_u8(1).unwrap(),
+        destination: SubscriberId::new_u8(1).unwrap(),
         protocol: ProtocolId::new_u8(1).unwrap(),
-        src: SubscriberId::new_u8(1).unwrap(),
+        sender: SubscriberId::new_u8(1).unwrap(),
         kind: 0,
         meta: 0,
         data: [0; 27],

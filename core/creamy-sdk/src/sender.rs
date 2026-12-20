@@ -45,8 +45,8 @@ impl<H: OverflowHandler> Sender<H> {
 
     pub(crate) fn send_atomic_to<T: AtomicFrame>(&mut self, frame: T, list: &[SubscriberId]) {
         let mut frame = frame.to_raw();
-        for dst in list {
-            frame.with_dst(*dst);
+        for destination in list {
+            frame.with_destination(*destination);
             frame.with_protocol(T::PROTOCOL);
             frame.with_kind(T::KIND);
 
@@ -68,10 +68,10 @@ impl<H: OverflowHandler> Sender<H> {
         frame: &M,
         list: &[SubscriberId],
     ) -> bool {
-        for dst in list {
+        for destination in list {
             let mut writer = StreamWriter::<M>::new(
                 self.buffer.clone(),
-                *dst,
+                *destination,
                 self.pool.alloc_id(M::PROTOCOL, M::KIND),
             );
             writer.send(frame).unwrap();

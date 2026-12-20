@@ -41,9 +41,9 @@ impl Subscriber for Server {
 
             let ping: Ping = cast_frame(frame);
             self.out.send(Pong {
-                dst: ping.src,
+                destination: ping.sender,
                 protocol: PROTOCOL,
-                src: ONE,
+                sender: ONE,
                 kind: PING,
                 serial: ping.serial,
             });
@@ -71,9 +71,9 @@ impl Client {
 
     fn send_ping(&mut self, to: SubscriberId) {
         self.out.send(Ping {
-            dst: to,
+            destination: to,
             protocol: PROTOCOL,
-            src: ONE,
+            sender: ONE,
             kind: PING,
             serial: self.serial,
         });
@@ -84,12 +84,12 @@ impl Client {
 impl Subscriber for Client {
     fn notify(&mut self) {
         while let Some(frame) = self.inc.pop() {
-            assert_eq!(frame.src, 1);
+            assert_eq!(frame.sender, 1);
             assert_eq!(frame.kind, PING);
             assert_eq!(frame.protocol, PROTOCOL.as_u8());
 
             let pong: Pong = cast_frame(frame);
-            println!("[Client {}] Ping-Pong {}", pong.dst, pong.serial);
+            println!("[Client {}] Ping-Pong {}", pong.destination, pong.serial);
             self.last_pong = Some(pong);
         }
     }
@@ -170,7 +170,7 @@ fn isolation() -> Result<(), Box<dyn core::error::Error>> {
 
     send_ping_and_tick(&mut bus, &server, &client0, &client1);
     assert_pong(&bus, &client0, &client1, |p| {
-        p.is_some_and(|p| p.serial == 1 && p.src.as_u8() == 1)
+        p.is_some_and(|p| p.serial == 1 && p.sender.as_u8() == 1)
     });
 
     let client = bus.get_named_subscriber_mut(&client0);
@@ -178,7 +178,7 @@ fn isolation() -> Result<(), Box<dyn core::error::Error>> {
     bus.full_tick();
 
     assert_pong(&bus, &client0, &client1, |p| {
-        p.is_some_and(|p| p.serial == 1 && p.src.as_u8() == 1)
+        p.is_some_and(|p| p.serial == 1 && p.sender.as_u8() == 1)
     });
 
     Ok(())
@@ -221,7 +221,7 @@ fn unset_permission() -> Result<(), Box<dyn core::error::Error>> {
 
     send_ping_and_tick(&mut bus, &server, &client0, &client1);
     assert_pong(&bus, &client0, &client1, |p| {
-        p.is_some_and(|p| p.serial == 1 && p.src.as_u8() == 1)
+        p.is_some_and(|p| p.serial == 1 && p.sender.as_u8() == 1)
     });
 
     bus.permissions().unset_permission(permission_client0);
@@ -229,7 +229,7 @@ fn unset_permission() -> Result<(), Box<dyn core::error::Error>> {
 
     send_ping_and_tick(&mut bus, &server, &client0, &client1);
     assert_pong(&bus, &client0, &client1, |p| {
-        p.is_some_and(|p| p.serial == 1 && p.src.as_u8() == 1)
+        p.is_some_and(|p| p.serial == 1 && p.sender.as_u8() == 1)
     });
 
     Ok(())

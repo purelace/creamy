@@ -42,22 +42,22 @@ impl PipelinePlan {
         self.offsets.reset();
         self.indices = [0; 256];
 
-        for src in data.subscriber_range {
-            let sub_data = &data.memory.subscribers[src.as_usize()];
+        for sender in data.subscriber_range {
+            let sub_data = &data.memory.subscribers[sender.as_usize()];
             let count = sub_data.outgoing_ref().count();
             Batching::add_offset(&mut self.offsets, count as usize);
         }
 
         let mut write_ptr = Batching::get_write_ptr(self.offsets);
 
-        for src in data.subscriber_range {
-            let sub_data = &data.memory.subscribers[src.as_usize()];
+        for sender in data.subscriber_range {
+            let sub_data = &data.memory.subscribers[sender.as_usize()];
             let count = sub_data.outgoing_ref().count();
 
             let bucket_idx = Batching::get_bucket_idx(count as usize);
 
             let pos = write_ptr[bucket_idx];
-            self.indices[pos as usize] = src.as_u8();
+            self.indices[pos as usize] = sender.as_u8();
             write_ptr[bucket_idx] += 1;
         }
     }
@@ -102,7 +102,7 @@ where
         data.memory
             .frames
             .as_mut_slice()
-            .sort_unstable_by_key(|m| m.dst);
+            .sort_unstable_by_key(|m| m.destination);
     }
 
     #[inline(always)]
@@ -111,18 +111,18 @@ where
         let mut ptr_location = 0;
         let pool_slice = data.memory.frames.as_slice();
 
-        // Находим индекс первого элемента, где dst != 0
-        let start_index = pool_slice.partition_point(|x| x.dst == 0);
+        // Находим индекс первого элемента, где destination != 0
+        let start_index = pool_slice.partition_point(|x| x.destination == 0);
         let active_slice = &pool_slice[start_index..];
 
         // Обновляем начальный ptr_location, чтобы он соответствовал пропущенным данным
         ptr_location += start_index;
 
         active_slice
-            .chunk_by(|a, b| a.dst == b.dst)
+            .chunk_by(|a, b| a.destination == b.destination)
             .for_each(|slice| {
-                let dst = slice[0].dst; // slice гарантированно не пустой
-                self.batch[dst as usize] = Slice {
+                let destination = slice[0].destination; // slice гарантированно не пустой
+                self.batch[destination as usize] = Slice {
                     count: slice.len().safe_as(),
                     offset: ptr_location.safe_as(),
                 };

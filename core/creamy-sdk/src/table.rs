@@ -44,8 +44,8 @@ impl Table {
         total: 0,
     };
 
-    //TODO: represent dst and protocol as SubscriberId
-    pub fn add(&mut self, protocol: u8, dst: u8) {
+    //TODO: represent destination and protocol as SubscriberId
+    pub fn add(&mut self, protocol: u8, destination: u8) {
         assert_ne!(self.total, u8::MAX, "Table is full");
 
         let protocol = protocol as usize;
@@ -60,11 +60,11 @@ impl Table {
 
         if insertion_point < self.total {
             let insertion_point = insertion_point as usize;
-            let src = insertion_point..self.total as usize;
-            self.inner.copy_within(src, insertion_point + 1);
+            let sender = insertion_point..self.total as usize;
+            self.inner.copy_within(sender, insertion_point + 1);
         }
 
-        self.inner[insertion_point as usize] = Some(SubscriberId::new_u8(dst).unwrap());
+        self.inner[insertion_point as usize] = Some(SubscriberId::new_u8(destination).unwrap());
 
         for s in &mut self.slices {
             if s.length > 0 && s.offset >= insertion_point {
@@ -76,7 +76,7 @@ impl Table {
         self.total += 1;
     }
 
-    pub fn remove(&mut self, protocol: u8, dst: u8) {
+    pub fn remove(&mut self, protocol: u8, destination: u8) {
         let protocol = protocol as usize;
         let mut s = self.slices[protocol];
         if s.length == 0 {
@@ -90,7 +90,7 @@ impl Table {
         let mut remove_index = None;
         for (i, entry) in slice.iter().enumerate() {
             if let Some(id) = entry
-                && id.as_u8() == dst
+                && id.as_u8() == destination
             {
                 remove_index = Some(i);
                 break;
@@ -103,8 +103,8 @@ impl Table {
         let global_remove_index = start + index_in_slice;
 
         if global_remove_index < (self.total as usize) - 1 {
-            let src = (global_remove_index + 1)..(self.total as usize);
-            self.inner.copy_within(src, global_remove_index);
+            let sender = (global_remove_index + 1)..(self.total as usize);
+            self.inner.copy_within(sender, global_remove_index);
         }
 
         self.inner[(self.total as usize) - 1] = None;
@@ -216,10 +216,10 @@ mod tests {
         let mut table = Table::EMPTY;
 
         for i in 0..=255u8 {
-            let dst = i % 250;
-            let dst = dst + u8::from(dst == 0);
+            let destination = i % 250;
+            let destination = destination + u8::from(destination == 0);
 
-            table.add(0, dst);
+            table.add(0, destination);
         }
 
         table.add(0, 255);

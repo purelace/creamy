@@ -37,7 +37,10 @@ impl Subscriber for Journal {
                 continue;
             }
             let secret: SecretData = cast_frame(frame);
-            println!("Secret password from {} is {}", secret.src, secret.password);
+            println!(
+                "Secret password from {} is {}",
+                secret.sender, secret.password
+            );
         }
     }
 }
@@ -60,9 +63,9 @@ impl Subscriber for Daemon {
     fn notify(&mut self) {
         assert_eq!(self.inc.count(), 0);
         self.out.send(SecretData {
-            dst: SubscriberId::new_u8(2).unwrap(),
+            destination: SubscriberId::new_u8(2).unwrap(),
             protocol: ProtocolId::new_u8(1).unwrap(),
-            src: ONE,
+            sender: ONE,
             kind: 42,
             password: 0xdead_beef,
         });
@@ -88,9 +91,9 @@ impl Malware {
     fn spam(&mut self) {
         self.out.send_many_iter_exact(core::iter::repeat_n(
             UntypedFrame {
-                dst: 1,
+                destination: 1,
                 protocol: 1,
-                src: 0,
+                sender: 0,
                 kind: 42,
                 payload: [0x7e; 28],
             },
@@ -108,7 +111,7 @@ impl Subscriber for Malware {
             let secret: SecretData = cast_frame(frame);
             println!(
                 "Secret password from {} is ox{:x}",
-                secret.src, secret.password
+                secret.sender, secret.password
             );
             self.decrypted_passwords.push(secret.password);
         }

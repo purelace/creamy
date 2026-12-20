@@ -13,10 +13,10 @@
   - 4 байта - заголовок
   - 28 байт - полезная нагрузка
 Структура заголовка:
-  [dst][protocol][src][kind]
-  - dst - получатель (u8)
+  [destination][protocol][sender][kind]
+  - destination - получатель (u8)
   - protocol - протокол сообщения (u8)
-  - src - отправитель (u8)
+  - sender - отправитель (u8)
   - kind - номер сообщения (u8)
 
 

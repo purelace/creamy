@@ -30,9 +30,9 @@ impl<W: FrameStream> ErrorType for StreamWriter<W> {
 
 impl<W: FrameStream> StreamWriter<W> {
     #[must_use]
-    pub const fn new(buffer: DynOutBuf, dst: SubscriberId, stream_id: StreamId) -> Self {
+    pub const fn new(buffer: DynOutBuf, destination: SubscriberId, stream_id: StreamId) -> Self {
         let mut frame = UntypedStreamFrame::DEFAULT;
-        frame.dst = dst;
+        frame.destination = destination;
         frame.protocol = W::PROTOCOL;
         frame.kind = W::KIND;
         frame.with_stream_id(stream_id);
@@ -48,9 +48,9 @@ impl<W: FrameStream> StreamWriter<W> {
     fn send_handshake_frame(&mut self, size: u32) {
         self.frame.with_chunk_type(ChunkType::Handshake);
         let frame = HandshakeStreamFrame {
-            dst: self.frame.dst,
+            destination: self.frame.destination,
             protocol: self.frame.protocol,
-            src: self.frame.src,
+            sender: self.frame.sender,
             kind: self.frame.kind,
             meta: self.frame.meta,
             timeout: 4,

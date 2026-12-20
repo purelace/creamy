@@ -88,10 +88,10 @@ fn generate_frame_meta_trait_impl<'s>(
             type Raw = __Raw$frame;
             fn to_raw(self) -> Self::Raw {
                 __Raw$frame {
-                    dst: $subscriber_id::new_u8(1).unwrap(),
+                    destination: $subscriber_id::new_u8(1).unwrap(),
                     protocol: $protocol_id::new_u8($protocol).unwrap(),
                     kind: $kind,
-                    src: $subscriber_id::new_u8(1).unwrap(),
+                    sender: $subscriber_id::new_u8(1).unwrap(),
                     $fields
                 }
             }
@@ -192,9 +192,9 @@ where
             pub(super) fn into_parts(self) -> ($metadata, $name) {
                 (
                     $metadata {
-                        dst: self.dst,
+                        destination: self.destination,
                         protocol: self.protocol,
-                        src: self.src,
+                        sender: self.sender,
                         kind: self.kind,
                     },
                     $name {

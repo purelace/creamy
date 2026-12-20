@@ -276,12 +276,12 @@ impl DynOutBuf {
 
     #[must_use]
     pub(crate) const fn send_internal_untyped(&mut self, frame: &UntypedFrame) -> bool {
-        let Some(dst_ptr) = self.next_frame_ptr() else {
+        let Some(destination_ptr) = self.next_frame_ptr() else {
             return false;
         };
 
         unsafe {
-            dst_ptr.write(*frame);
+            destination_ptr.write(*frame);
         }
 
         true

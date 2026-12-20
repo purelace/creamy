@@ -51,9 +51,9 @@ impl DnsSubscriber {
 
     fn send_to(&mut self, id: SubscriberId) {
         let mut frame = UntypedFrame {
-            dst: id.as_u8(),
+            destination: id.as_u8(),
             protocol: 1,
-            src: 0,
+            sender: 0,
             kind: 0,
             payload: [0; 28],
         };

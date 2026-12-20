@@ -36,8 +36,8 @@ impl<const A: usize> TestListener<A> {
 impl<const A: usize> Subscriber for TestListener<A> {
     fn notify(&mut self) {
         while let Some(frame) = self.incoming.pop() {
-            assert_eq!(frame.dst, 2);
-            assert_eq!(frame.src, 1);
+            assert_eq!(frame.destination, 2);
+            assert_eq!(frame.sender, 1);
             assert_eq!(frame.protocol, 10);
             assert_eq!(frame.kind, 1);
 
@@ -80,9 +80,9 @@ impl<const A: usize> TestSender<A> {
 impl<const A: usize> Subscriber for TestSender<A> {
     fn notify(&mut self) {
         let iter = (0..A).map(|i| UntypedFrame {
-            dst: 2,
+            destination: 2,
             protocol: 10,
-            src: 0,
+            sender: 0,
             kind: 1,
             payload: {
                 let [a, b, c, d, e, f, g, h] = i.to_le_bytes();

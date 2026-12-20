@@ -16,22 +16,22 @@ pub trait InstructionRunner<
 {
     fn prepare_and_send_chunk_to_unknown(
         data: &mut PipelineData<S, MM, MG, MS>,
-        src: u8,
+        sender: u8,
         chunk: &mut [UntypedFrame; CHUNK_SIZE],
     );
 
     fn prepare_and_send_direct_slice(
         data: &mut PipelineData<S, MM, MG, MS>,
-        src: u8,
+        sender: u8,
         frames: &mut [UntypedFrame],
     );
 
     fn prepare_and_send_direct_all(subscribers: &[u8], data: &mut PipelineData<S, MM, MG, MS>) {
-        for src in subscribers.iter().copied() {
-            let mut buffer = data.memory.get_mut_out_buf(src);
+        for sender in subscribers.iter().copied() {
+            let mut buffer = data.memory.get_mut_out_buf(sender);
             let frames = buffer.read_slice_mut();
 
-            Self::prepare_and_send_direct_slice(data, src, frames);
+            Self::prepare_and_send_direct_slice(data, sender, frames);
 
             buffer.clear();
         }

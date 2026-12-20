@@ -27,7 +27,7 @@ pub trait InstructionSet<
     fn prepare_and_send_exactly(
         permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
-        src: u8,
+        sender: u8,
         read: &[UntypedFrame; CHUNK_SIZE],
         write: &mut [UntypedFrame; CHUNK_SIZE],
     );
@@ -36,7 +36,7 @@ pub trait InstructionSet<
     fn prepare_and_send_remainder(
         permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
-        src: u8,
+        sender: u8,
         read: &[UntypedFrame],
         write: &mut [UntypedFrame],
     );
@@ -48,8 +48,8 @@ pub trait InstructionSet<
     )]
     #[inline(always)]
     fn prepare_batches(subscribers: &[u8], data: &mut PipelineData<S, MM, MG, MS>) {
-        for src in subscribers.iter().copied() {
-            let sub_data = &mut data.memory.subscribers[src as usize];
+        for sender in subscribers.iter().copied() {
+            let sub_data = &mut data.memory.subscribers[sender as usize];
             let mut buffer = sub_data.outgoing_mut();
 
             let write = data.memory.frames.reserve_slice(buffer.count() as usize);
@@ -58,7 +58,7 @@ pub trait InstructionSet<
             Self::slices_prepare_and_send(
                 data.permissions,
                 data.subscriber_range,
-                src,
+                sender,
                 read,
                 write,
             );
@@ -112,7 +112,7 @@ pub trait InstructionSet<
     fn slices_prepare_and_send(
         permissions: &PermissionTable<MG, MS>,
         range: SubscriberRange,
-        src: u8,
+        sender: u8,
         read: &[UntypedFrame],
         write: &mut [UntypedFrame],
     ) {
@@ -120,9 +120,15 @@ pub trait InstructionSet<
         let (write_chunks, write_remainder) = write.as_chunks_mut::<CHUNK_SIZE>();
 
         for (read_chunk, write_chunk) in read_chunks.iter().zip(write_chunks) {
-            Self::prepare_and_send_exactly(permissions, range, src, read_chunk, write_chunk);
+            Self::prepare_and_send_exactly(permissions, range, sender, read_chunk, write_chunk);
         }
 
-        Self::prepare_and_send_remainder(permissions, range, src, read_remainder, write_remainder);
+        Self::prepare_and_send_remainder(
+            permissions,
+            range,
+            sender,
+            read_remainder,
+            write_remainder,
+        );
     }
 }

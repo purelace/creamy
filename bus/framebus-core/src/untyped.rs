@@ -14,9 +14,9 @@ assert_eq_size!(UntypedFrame, [u8; FRAME_SIZE]);
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct UntypedFrame {
-    pub dst: u8,
+    pub destination: u8,
     pub protocol: u8,
-    pub src: u8,
+    pub sender: u8,
     pub kind: u8,
     pub payload: [u8; 28],
 }
@@ -32,17 +32,17 @@ unsafe impl InitPads for UntypedFrame {
 
 #[cfg_attr(coverage_nightly, coverage(off))]
 unsafe impl Frame for UntypedFrame {
-    fn dst(&self) -> u8 {
-        self.dst
+    fn destination(&self) -> u8 {
+        self.destination
     }
 
-    fn with_dst(&mut self, dst: SubscriberId) -> &mut Self {
-        self.dst = dst.as_u8();
+    fn with_destination(&mut self, destination: SubscriberId) -> &mut Self {
+        self.destination = destination.as_u8();
         self
     }
 
-    fn src(&self) -> u8 {
-        self.src
+    fn sender(&self) -> u8 {
+        self.sender
     }
 
     fn protocol(&self) -> u8 {

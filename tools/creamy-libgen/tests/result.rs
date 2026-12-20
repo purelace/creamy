@@ -32,12 +32,18 @@ where
     assert_eq!(
         fields,
         [
-            header_field("dst", EnrichedFieldType::Special(SpecialType::SubscriberId)),
+            header_field(
+                "destination",
+                EnrichedFieldType::Special(SpecialType::SubscriberId)
+            ),
             header_field(
                 "protocol",
                 EnrichedFieldType::Special(SpecialType::ProtocolId)
             ),
-            header_field("src", EnrichedFieldType::Special(SpecialType::SubscriberId)),
+            header_field(
+                "sender",
+                EnrichedFieldType::Special(SpecialType::SubscriberId)
+            ),
             header_field(
                 "kind",
                 EnrichedFieldType::Type {

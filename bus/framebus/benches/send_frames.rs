@@ -19,9 +19,9 @@ mod single {
 
     fn send_single(_indices: &[u8], out: &mut OutBuf) {
         assert!(out.send_many_iter_exact(std::iter::once(UntypedFrame {
-            dst: 2,
+            destination: 2,
             protocol: 1,
-            src: 0,
+            sender: 0,
             kind: 0,
             payload: [0; 28],
         })));
@@ -63,15 +63,15 @@ mod multiple {
 
     fn send_multiple(indices: &[u8], out: &mut OutBuf) {
         let total_count: usize = indices.iter().map(|&d| d as usize).sum();
-        let iter = indices.iter().flat_map(|&dst| {
+        let iter = indices.iter().flat_map(|&destination| {
             let msg = UntypedFrame {
-                dst,
-                src: 0,
+                destination,
+                sender: 0,
                 protocol: 1,
                 kind: 0,
                 payload: [0; 28],
             };
-            std::iter::repeat_n(msg, dst as usize)
+            std::iter::repeat_n(msg, destination as usize)
         });
 
         assert!(
@@ -117,8 +117,8 @@ mod _4k {
     fn send_single_4k_sender(_indices: &[u8], out: &mut OutBuf) {
         let iter = std::iter::repeat_n(
             UntypedFrame {
-                dst: 2,
-                src: 0,
+                destination: 2,
+                sender: 0,
                 protocol: 1,
                 kind: 0,
                 payload: [0; 28],
@@ -165,10 +165,10 @@ mod _65k {
 
     fn send_mutlitple_65k_sender(indices: &[u8], out: &mut OutBuf) {
         let total_count = indices.len() * 4095;
-        let iter = indices.iter().flat_map(|&dst| {
+        let iter = indices.iter().flat_map(|&destination| {
             let msg = UntypedFrame {
-                dst,
-                src: 0,
+                destination,
+                sender: 0,
                 protocol: 1,
                 kind: 0,
                 payload: [0; 28],

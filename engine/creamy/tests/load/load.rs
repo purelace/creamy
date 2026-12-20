@@ -221,7 +221,7 @@ mod provider {
 
         fn handle_select_operation(&mut self, frame: SelectOperation) {
             log::warn!("Operation `{:#?}` registered", frame.operation);
-            self.map.insert(frame.operation, self.metadata.src);
+            self.map.insert(frame.operation, self.metadata.sender);
         }
     }
 }
