@@ -198,14 +198,14 @@ fn register_and_unregister() -> Result<(), Box<dyn std::error::Error>> {
 
     bus.full_tick();
 
-    assert!(bus.remove_subscriber(key0)?.resolver().get_ident);
-    assert!(bus.remove_subscriber(key1)?.resolver().get_ident);
-    assert!(bus.remove_subscriber(key2)?.resolver().get_ident);
-    assert!(bus.remove_subscriber(key3)?.resolver().get_ident);
-    assert!(bus.remove_subscriber(key4)?.resolver().get_ident);
-    assert!(bus.remove_subscriber(key5)?.resolver().get_ident);
-    assert!(bus.remove_subscriber(key6)?.resolver().get_ident);
-    assert!(bus.remove_subscriber(key7)?.resolver().get_ident);
+    assert!(bus.remove_subscriber(key0).resolver().get_ident);
+    assert!(bus.remove_subscriber(key1).resolver().get_ident);
+    assert!(bus.remove_subscriber(key2).resolver().get_ident);
+    assert!(bus.remove_subscriber(key3).resolver().get_ident);
+    assert!(bus.remove_subscriber(key4).resolver().get_ident);
+    assert!(bus.remove_subscriber(key5).resolver().get_ident);
+    assert!(bus.remove_subscriber(key6).resolver().get_ident);
+    assert!(bus.remove_subscriber(key7).resolver().get_ident);
 
     assert_eq!(bus.subscribers(), 1);
 
@@ -243,7 +243,7 @@ fn subscriber_remove() {
     bus.full_tick();
 
     for id in ids {
-        assert!(bus.remove_subscriber(id).is_ok());
+        bus.remove_subscriber(id);
     }
 
     assert_eq!(bus.subscribers(), 0);

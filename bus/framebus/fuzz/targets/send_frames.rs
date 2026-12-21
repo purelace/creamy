@@ -76,8 +76,7 @@ fn init() -> Mutex<Wrapper> {
         .unwrap();
     assert_eq!(reader_key2.id().as_u8(), 3);
 
-    let result = bus.remove_subscriber(reader_key1);
-    assert!(result.is_ok());
+    bus.remove_subscriber(reader_key1);
 
     let protocol = bus
         .permissions()

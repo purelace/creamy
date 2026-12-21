@@ -158,7 +158,7 @@ fn spoof_subscriber_and_spam() -> Result<(), Box<dyn core::error::Error>> {
     bus.tick();
 
     let journal_id = journal_key.id();
-    bus.remove_subscriber(journal_key)?;
+    bus.remove_subscriber(journal_key);
     let malware_key = bus.add_named_subscriber::<Malware>(Malware::new)?;
     assert_eq!(journal_id, malware_key.id());
 

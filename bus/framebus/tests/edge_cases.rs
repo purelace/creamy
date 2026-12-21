@@ -133,16 +133,14 @@ fn self_send() -> Result<(), Box<dyn core::error::Error>> {
     let mut bus = FrameBus::<Box<dyn Subscriber>>::new();
     let inc = IncBuf::default();
     let mut out = OutBuf::default();
-    let key = bus
-        .add_subscriber_with(
-            inc.clone(),
-            out.clone(),
-            Box::new(Sender {
-                inc,
-                _out: out.clone(),
-            }) as Box<dyn Subscriber>,
-        )
-        .unwrap();
+    let key = bus.add_subscriber_with(
+        inc.clone(),
+        out.clone(),
+        Box::new(Sender {
+            inc,
+            _out: out.clone(),
+        }) as Box<dyn Subscriber>,
+    )?;
 
     out.send_many_iter_exact(core::iter::repeat_n(
         UntypedFrame {
@@ -155,6 +153,6 @@ fn self_send() -> Result<(), Box<dyn core::error::Error>> {
         1020,
     ));
     bus.full_tick();
-    bus.remove_subscriber(key)?;
+    bus.remove_subscriber(key);
     Ok(())
 }

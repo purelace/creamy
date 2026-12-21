@@ -466,7 +466,7 @@ impl<R: Runtime, P: Plugin, const MM: usize, const MG: usize, const MS: usize>
 
         let id = key.0.id();
         self.get_system_mut().remove_plugin_name(id);
-        self.bus.remove_subscriber(key.0)?;
+        self.bus.remove_subscriber(key.0);
 
         let PluginProtocolList { protocols } = core::mem::take(&mut self.data[id.as_usize()]);
 

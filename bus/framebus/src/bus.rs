@@ -427,10 +427,7 @@ where
         Ok(Key::new(id))
     }
 
-    /// # Errors
-    ///
-    /// This function will return an error if the subscriber is not registered
-    pub fn remove_subscriber<N: KeyName<S>>(&mut self, key: Key<N>) -> Result<N::Output, BusError> {
+    pub fn remove_subscriber<N: KeyName<S>>(&mut self, key: Key<N>) -> N::Output {
         let id = key.id();
 
         unsafe {
@@ -443,7 +440,7 @@ where
 
             self.permissions.reset_permissions(id);
             self.mint.recycle(id);
-            Ok(N::extract(sub))
+            N::extract(sub)
         }
     }
 
