@@ -33,9 +33,9 @@ impl PipelinePlan {
 
 impl PipelinePlan {
     #[inline(always)]
-    fn prepare<S, const MM: usize, const MG: usize, const MS: usize>(
+    fn prepare<S, const MF: usize, const MP: usize, const MS: usize>(
         &mut self,
-        data: &PipelineData<S, MM, MG, MS>,
+        data: &PipelineData<S, MF, MP, MS>,
     ) where
         S: Subscriber,
     {
@@ -70,13 +70,13 @@ struct Slice {
 }
 
 #[derive(Debug)]
-pub struct Pipeline<S: Subscriber, const MM: usize, const MG: usize, const MS: usize> {
+pub struct Pipeline<S: Subscriber, const MF: usize, const MP: usize, const MS: usize> {
     plan: PipelinePlan,
     batch: [Slice; MS],
     _phantom: PhantomData<S>,
 }
 
-impl<S, const MM: usize, const MG: usize, const MS: usize> Pipeline<S, MM, MG, MS>
+impl<S, const MF: usize, const MP: usize, const MS: usize> Pipeline<S, MF, MP, MS>
 where
     S: Subscriber,
 {
@@ -92,13 +92,13 @@ where
         feature = "tracing",
         tracing::instrument(skip_all, name = "bus::dispatch_frames", level = "trace")
     )]
-    pub(crate) fn dispatch_frames(&mut self, data: &mut PipelineData<S, MM, MG, MS>) {
-        self.plan.prepare::<S, MM, MG, MS>(data);
+    pub(crate) fn dispatch_frames(&mut self, data: &mut PipelineData<S, MF, MP, MS>) {
+        self.plan.prepare::<S, MF, MP, MS>(data);
         Batching::run(self, data);
     }
 
     #[inline(always)]
-    fn sort_frames(data: &mut PipelineData<S, MM, MG, MS>) {
+    fn sort_frames(data: &mut PipelineData<S, MF, MP, MS>) {
         data.memory
             .frames
             .as_mut_slice()
@@ -106,7 +106,7 @@ where
     }
 
     #[inline(always)]
-    pub(crate) fn batch_frames(&mut self, data: &mut PipelineData<S, MM, MG, MS>) {
+    pub(crate) fn batch_frames(&mut self, data: &mut PipelineData<S, MF, MP, MS>) {
         Self::sort_frames(data);
         let mut ptr_location = 0;
         let pool_slice = data.memory.frames.as_slice();
@@ -131,20 +131,20 @@ where
     }
 }
 
-pub struct PipelineData<'a, S: Subscriber, const MM: usize, const MG: usize, const MS: usize> {
-    pub(crate) permissions: &'a PermissionTable<MG, MS>,
-    pub(crate) memory: MemoryPools<'a, S, MM, MS>,
+pub struct PipelineData<'a, S: Subscriber, const MF: usize, const MP: usize, const MS: usize> {
+    pub(crate) permissions: &'a PermissionTable<MP, MS>,
+    pub(crate) memory: MemoryPools<'a, S, MF, MS>,
     pub(crate) subscriber_range: SubscriberRange,
 }
 
-pub struct MemoryPools<'a, S: Subscriber, const MM: usize, const MS: usize> {
-    pub(crate) subscribers: &'a mut [SubscriberData<S, MM>; MS],
-    pub(crate) frames: &'a mut FramePool<MM, MS>,
+pub struct MemoryPools<'a, S: Subscriber, const MF: usize, const MS: usize> {
+    pub(crate) subscribers: &'a mut [SubscriberData<S, MF>; MS],
+    pub(crate) frames: &'a mut FramePool<MF, MS>,
 }
 
-impl<S: Subscriber, const MM: usize, const MS: usize> MemoryPools<'_, S, MM, MS> {
+impl<S: Subscriber, const MF: usize, const MS: usize> MemoryPools<'_, S, MF, MS> {
     /// Write
-    pub const fn get_mut_inc_buf(&mut self, index: usize) -> RefMutBuf<'_, MM> {
+    pub const fn get_mut_inc_buf(&mut self, index: usize) -> RefMutBuf<'_, MF> {
         unsafe {
             let ptr = self.subscribers.as_mut_ptr().add(index);
             (*ptr).incoming_mut()
@@ -152,7 +152,7 @@ impl<S: Subscriber, const MM: usize, const MS: usize> MemoryPools<'_, S, MM, MS>
     }
 
     /// Read
-    pub const fn get_mut_out_buf<'a>(&mut self, index: u8) -> RefMutBuf<'a, MM> {
+    pub const fn get_mut_out_buf<'a>(&mut self, index: u8) -> RefMutBuf<'a, MF> {
         unsafe {
             let ptr = self.subscribers.as_mut_ptr().add(index as usize);
             (*ptr).outgoing_mut()

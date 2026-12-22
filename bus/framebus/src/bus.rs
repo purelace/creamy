@@ -77,24 +77,24 @@ const fn is_valid_subscriber_parameter<const MS: usize>() -> bool {
     MS <= u8::MAX as usize && MS != 0
 }
 
-const fn is_valid_frame_parameter<const MM: usize>() -> bool {
+const fn is_valid_frame_parameter<const MF: usize>() -> bool {
     // 0 < M <= u16::MAX
-    MM <= u16::MAX as usize && MM != 0
+    MF <= u16::MAX as usize && MF != 0
 }
 
 #[derive(Debug)]
-pub struct FrameBus<const MM: usize, const MG: usize, const MS: usize, S = Box<dyn Subscriber>>
+pub struct FrameBus<const MF: usize, const MP: usize, const MS: usize, S = Box<dyn Subscriber>>
 where
     S: Subscriber,
 {
-    pool: FramePool<MM, MS>,
-    subscribers: Box<[SubscriberData<S, MM>; MS]>,
+    pool: FramePool<MF, MS>,
+    subscribers: Box<[SubscriberData<S, MF>; MS]>,
     mint: IdMint<SubscriberId>,
-    permissions: PermissionTable<MG, MS>,
-    pipeline: Pipeline<S, MM, MG, MS>,
+    permissions: PermissionTable<MP, MS>,
+    pipeline: Pipeline<S, MF, MP, MS>,
 }
 
-impl<const MM: usize, const MG: usize, const MS: usize, S> Default for FrameBus<MM, MG, MS, S>
+impl<const MF: usize, const MP: usize, const MS: usize, S> Default for FrameBus<MF, MP, MS, S>
 where
     S: Subscriber,
 {
@@ -103,7 +103,7 @@ where
     }
 }
 
-impl<const MM: usize, const MG: usize, const MS: usize, S> FrameBus<MM, MG, MS, S>
+impl<const MF: usize, const MP: usize, const MS: usize, S> FrameBus<MF, MP, MS, S>
 where
     S: Subscriber,
 {
@@ -111,9 +111,9 @@ where
     #[must_use]
     pub fn new() -> Self {
         const {
-            assert!(is_valid_u8::<MG>());
+            assert!(is_valid_u8::<MP>());
             assert!(is_valid_subscriber_parameter::<MS>());
-            assert!(is_valid_frame_parameter::<MM>());
+            assert!(is_valid_frame_parameter::<MF>());
         };
 
         let array = core::array::from_fn(|_| unsafe { SubscriberData::null() });
@@ -200,8 +200,8 @@ where
     fn add_subscriber_unchecked(
         &mut self,
         id: SubscriberId,
-        inc: IncBuf<MM>,
-        out: OutBuf<MM>,
+        inc: IncBuf<MF>,
+        out: OutBuf<MF>,
         sub: S,
     ) {
         let data = &mut self.subscribers[id.as_usize()];
@@ -233,8 +233,8 @@ where
     /// ```
     pub fn insert_subscriber_with<R: Into<S>>(
         &mut self,
-        inc: IncBuf<MM>,
-        out: OutBuf<MM>,
+        inc: IncBuf<MF>,
+        out: OutBuf<MF>,
         id: AllocatedId,
         sub: R,
     ) -> Key<Unnamed> {
@@ -259,7 +259,7 @@ where
     pub fn insert_subscriber<R: Into<S>>(
         &mut self,
         id: AllocatedId,
-        sub: impl FnOnce(IncBuf<MM>, OutBuf<MM>) -> R,
+        sub: impl FnOnce(IncBuf<MF>, OutBuf<MF>) -> R,
     ) -> Key<Unnamed> {
         let inc = IncBuf::default();
         let out = OutBuf::default();
@@ -274,8 +274,8 @@ where
     /// Returns an error if the pool is exhausted.
     pub fn add_subscriber_with<R: Into<S>>(
         &mut self,
-        inc: IncBuf<MM>,
-        out: OutBuf<MM>,
+        inc: IncBuf<MF>,
+        out: OutBuf<MF>,
         sub: R,
     ) -> Result<Key<Unnamed>, BusError> {
         let id = self.new_id()?;
@@ -289,7 +289,7 @@ where
     /// Returns an error if the pool is exhausted.
     pub fn add_subscriber<R: Into<S>>(
         &mut self,
-        sub: impl FnOnce(IncBuf<MM>, OutBuf<MM>) -> R,
+        sub: impl FnOnce(IncBuf<MF>, OutBuf<MF>) -> R,
     ) -> Result<Key<Unnamed>, BusError> {
         let id = self.new_id()?;
 
@@ -368,14 +368,14 @@ where
 }
 
 // Named
-impl<const MM: usize, const MG: usize, const MS: usize, S> FrameBus<MM, MG, MS, S>
+impl<const MF: usize, const MP: usize, const MS: usize, S> FrameBus<MF, MP, MS, S>
 where
     S: Subscriber,
 {
     pub fn insert_named_subscriber_with<N: KeyName<S>>(
         &mut self,
-        inc: IncBuf<MM>,
-        out: OutBuf<MM>,
+        inc: IncBuf<MF>,
+        out: OutBuf<MF>,
         id: AllocatedId,
         sub: N::Value,
     ) -> Key<N> {
@@ -386,7 +386,7 @@ where
     pub fn insert_named_subscriber<N: KeyName<S>>(
         &mut self,
         id: AllocatedId,
-        sub: impl FnOnce(IncBuf<MM>, OutBuf<MM>) -> N::Value,
+        sub: impl FnOnce(IncBuf<MF>, OutBuf<MF>) -> N::Value,
     ) -> Key<N> {
         let inc = IncBuf::default();
         let out = OutBuf::default();
@@ -401,8 +401,8 @@ where
     /// Returns an error if the pool is exhausted.
     pub fn add_named_subscriber_with<N: KeyName<S>>(
         &mut self,
-        inc: IncBuf<MM>,
-        out: OutBuf<MM>,
+        inc: IncBuf<MF>,
+        out: OutBuf<MF>,
         sub: N::Value,
     ) -> Result<Key<N>, BusError> {
         let key = self.add_subscriber_with(inc, out, N::wrap(sub))?;
@@ -415,7 +415,7 @@ where
     /// Returns an error if the pool is exhausted.
     pub fn add_named_subscriber<N: KeyName<S>>(
         &mut self,
-        sub: impl FnOnce(IncBuf<MM>, OutBuf<MM>) -> N::Value,
+        sub: impl FnOnce(IncBuf<MF>, OutBuf<MF>) -> N::Value,
     ) -> Result<Key<N>, BusError> {
         let id = self.new_id()?;
 
@@ -468,7 +468,7 @@ where
 }
 
 #[cfg_attr(coverage_nightly, coverage(off))]
-impl<const MM: usize, const MG: usize, const MS: usize, S> FrameBus<MM, MG, MS, S>
+impl<const MF: usize, const MP: usize, const MS: usize, S> FrameBus<MF, MP, MS, S>
 where
     S: Subscriber,
 {
@@ -482,7 +482,7 @@ where
         self.mint.used() - 1
     }
 
-    pub const fn permissions(&mut self) -> &mut PermissionTable<MG, MS> {
+    pub const fn permissions(&mut self) -> &mut PermissionTable<MP, MS> {
         &mut self.permissions
     }
 }

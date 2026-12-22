@@ -108,16 +108,16 @@ impl<const M: usize> Drop for SimpleSubscriber<M> {
     }
 }
 
-pub type BenchBus<F, const MM: usize, const MG: usize, const MS: usize> =
-    FrameBus<MM, MG, MS, Subscribers<F, MM>>;
+pub type BenchBus<F, const MF: usize, const MP: usize, const MS: usize> =
+    FrameBus<MF, MP, MS, Subscribers<F, MF>>;
 
 const ONE: ProtocolId = ProtocolId::new_u8(1).unwrap();
 
-pub fn init_bus_custom<F: SenderFn<MM>, const MM: usize, const MG: usize, const MS: usize>(
+pub fn init_bus_custom<F: SenderFn<MF>, const MF: usize, const MP: usize, const MS: usize>(
     indices: Vec<u8>,
     function: F,
     subs: usize,
-) -> Result<BenchBus<F, MM, MG, MS>, Box<dyn std::error::Error>> {
+) -> Result<BenchBus<F, MF, MP, MS>, Box<dyn std::error::Error>> {
     let mut bus = BenchBus::new();
     let sender_key =
         bus.add_subscriber(move |inc, out| BenchmarkSender::new(out, inc, indices, function))?;

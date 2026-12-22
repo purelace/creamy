@@ -10,8 +10,8 @@ use crate::{
 
 pub trait InstructionSet<
     S,
-    const MM: usize,
-    const MG: usize,
+    const MF: usize,
+    const MP: usize,
     const MS: usize,
     const CHUNK_SIZE: usize,
 >: Sized where
@@ -25,7 +25,7 @@ pub trait InstructionSet<
 
     /// Подготавливает сообщения и пишет в слайс с заданным размером
     fn prepare_and_send_exactly(
-        permissions: &PermissionTable<MG, MS>,
+        permissions: &PermissionTable<MP, MS>,
         range: SubscriberRange,
         sender: u8,
         read: &[UntypedFrame; CHUNK_SIZE],
@@ -34,7 +34,7 @@ pub trait InstructionSet<
 
     /// Подготавливает и пишет остаток сообщений в указанный слайс
     fn prepare_and_send_remainder(
-        permissions: &PermissionTable<MG, MS>,
+        permissions: &PermissionTable<MP, MS>,
         range: SubscriberRange,
         sender: u8,
         read: &[UntypedFrame],
@@ -47,7 +47,7 @@ pub trait InstructionSet<
         tracing::instrument(skip_all, name = "bus::prepare_batches", level = "trace")
     )]
     #[inline(always)]
-    fn prepare_batches(subscribers: &[u8], data: &mut PipelineData<S, MM, MG, MS>) {
+    fn prepare_batches(subscribers: &[u8], data: &mut PipelineData<S, MF, MP, MS>) {
         for sender in subscribers.iter().copied() {
             let sub_data = &mut data.memory.subscribers[sender as usize];
             let mut buffer = sub_data.outgoing_mut();
@@ -74,8 +74,8 @@ pub trait InstructionSet<
     )]
     #[inline(always)]
     fn send_batches(
-        pipeline: &mut Pipeline<S, MM, MG, MS>,
-        data: &mut PipelineData<S, MM, MG, MS>,
+        pipeline: &mut Pipeline<S, MF, MP, MS>,
+        data: &mut PipelineData<S, MF, MP, MS>,
     ) {
         for id in data.subscriber_range {
             let Slice { count, offset } = pipeline.batch[id.as_usize()];
@@ -110,7 +110,7 @@ pub trait InstructionSet<
     /// Остаток предается в `InstructionSet::prepare_and_send_remainder`.
     #[inline(always)]
     fn slices_prepare_and_send(
-        permissions: &PermissionTable<MG, MS>,
+        permissions: &PermissionTable<MP, MS>,
         range: SubscriberRange,
         sender: u8,
         read: &[UntypedFrame],

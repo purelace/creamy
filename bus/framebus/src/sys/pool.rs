@@ -3,14 +3,14 @@ use alloc::{boxed::Box, vec};
 use crate::core::UntypedFrame;
 
 #[derive(Debug)]
-pub struct FramePool<const MM: usize, const MS: usize> {
+pub struct FramePool<const MF: usize, const MS: usize> {
     data: Box<[UntypedFrame]>,
     count: usize,
 }
 
-impl<const MM: usize, const MS: usize> FramePool<MM, MS> {
+impl<const MF: usize, const MS: usize> FramePool<MF, MS> {
     pub fn new() -> Self {
-        let capacity = MM * MS;
+        let capacity = MF * MS;
         Self {
             data: vec![UntypedFrame::default(); capacity].into_boxed_slice(),
             count: 0,

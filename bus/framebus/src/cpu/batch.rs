@@ -13,8 +13,8 @@ impl<const C: usize> Batch<C> {
     // * Устанавливаем sender, тем самым убираем возможность подмены сообщений
     // * Проверяем права доступа и корректность destination, если он некорректный, то обнуляется
     #[inline(always)]
-    pub fn prepare_single_frame<const MG: usize, const MS: usize>(
-        permissions: &PermissionTable<MG, MS>,
+    pub fn prepare_single_frame<const MP: usize, const MS: usize>(
+        permissions: &PermissionTable<MP, MS>,
         range: SubscriberRange,
         sender: u8,
         frame: &mut UntypedFrame,
@@ -22,10 +22,10 @@ impl<const C: usize> Batch<C> {
         let destination_in_valid_range = range.contains(frame.destination);
         let destination_not_equal_sender = frame.destination != sender;
 
-        let sender_index = sender as usize * MG + frame.protocol as usize;
+        let sender_index = sender as usize * MP + frame.protocol as usize;
         let global_protocol = unsafe { *permissions.send().get_unchecked(sender_index) } as usize;
 
-        let destination_index = (frame.destination as usize * MG + global_protocol)
+        let destination_index = (frame.destination as usize * MP + global_protocol)
             * usize::from(destination_in_valid_range);
         let destination_protocol =
             unsafe { *permissions.receive().get_unchecked(destination_index) };
@@ -50,8 +50,8 @@ impl<const C: usize> Batch<C> {
     }
 
     #[inline(always)]
-    pub fn prepare_and_send_to<const MG: usize, const MS: usize>(
-        permissions: &PermissionTable<MG, MS>,
+    pub fn prepare_and_send_to<const MP: usize, const MS: usize>(
+        permissions: &PermissionTable<MP, MS>,
         range: SubscriberRange,
         sender: u8,
         read: &[UntypedFrame],
@@ -65,8 +65,8 @@ impl<const C: usize> Batch<C> {
     }
 }
 
-impl<S, const MM: usize, const MG: usize, const MS: usize, const C: usize>
-    InstructionSet<S, MM, MG, MS, C> for Batch<C>
+impl<S, const MF: usize, const MP: usize, const MS: usize, const C: usize>
+    InstructionSet<S, MF, MP, MS, C> for Batch<C>
 where
     S: Subscriber,
 {
@@ -82,7 +82,7 @@ where
 
     #[inline(always)]
     fn prepare_and_send_exactly(
-        permissions: &PermissionTable<MG, MS>,
+        permissions: &PermissionTable<MP, MS>,
         range: SubscriberRange,
         sender: u8,
         read: &[UntypedFrame; C],
@@ -93,7 +93,7 @@ where
 
     #[inline(always)]
     fn prepare_and_send_remainder(
-        permissions: &PermissionTable<MG, MS>,
+        permissions: &PermissionTable<MP, MS>,
         range: SubscriberRange,
         sender: u8,
         read: &[UntypedFrame],
@@ -103,14 +103,14 @@ where
     }
 }
 
-impl<S, const MM: usize, const MG: usize, const MS: usize, const C: usize>
-    InstructionRunner<S, MM, MG, MS, C> for Batch<C>
+impl<S, const MF: usize, const MP: usize, const MS: usize, const C: usize>
+    InstructionRunner<S, MF, MP, MS, C> for Batch<C>
 where
     S: Subscriber,
 {
     #[inline(always)]
     fn prepare_and_send_chunk_to_unknown(
-        data: &mut PipelineData<S, MM, MG, MS>,
+        data: &mut PipelineData<S, MF, MP, MS>,
         sender: u8,
         chunk: &mut [UntypedFrame; C],
     ) {
@@ -130,7 +130,7 @@ where
 
     #[inline(always)]
     fn prepare_and_send_direct_slice(
-        data: &mut PipelineData<S, MM, MG, MS>,
+        data: &mut PipelineData<S, MF, MP, MS>,
         sender: u8,
         frames: &mut [UntypedFrame],
     ) {

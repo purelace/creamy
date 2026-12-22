@@ -7,26 +7,26 @@ use crate::{
 
 pub trait InstructionRunner<
     S,
-    const MM: usize,
-    const MG: usize,
+    const MF: usize,
+    const MP: usize,
     const MS: usize,
     const CHUNK_SIZE: usize,
->: InstructionSet<S, MM, MG, MS, CHUNK_SIZE> where
+>: InstructionSet<S, MF, MP, MS, CHUNK_SIZE> where
     S: Subscriber,
 {
     fn prepare_and_send_chunk_to_unknown(
-        data: &mut PipelineData<S, MM, MG, MS>,
+        data: &mut PipelineData<S, MF, MP, MS>,
         sender: u8,
         chunk: &mut [UntypedFrame; CHUNK_SIZE],
     );
 
     fn prepare_and_send_direct_slice(
-        data: &mut PipelineData<S, MM, MG, MS>,
+        data: &mut PipelineData<S, MF, MP, MS>,
         sender: u8,
         frames: &mut [UntypedFrame],
     );
 
-    fn prepare_and_send_direct_all(subscribers: &[u8], data: &mut PipelineData<S, MM, MG, MS>) {
+    fn prepare_and_send_direct_all(subscribers: &[u8], data: &mut PipelineData<S, MF, MP, MS>) {
         for sender in subscribers.iter().copied() {
             let mut buffer = data.memory.get_mut_out_buf(sender);
             let frames = buffer.read_slice_mut();

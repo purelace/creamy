@@ -78,19 +78,19 @@ pub struct PermissionToken {
 }
 
 #[derive(Debug)]
-pub struct PermissionTable<const MG: usize, const MS: usize> {
+pub struct PermissionTable<const MP: usize, const MS: usize> {
     send: Box<[u8]>,
     receive: Box<[u8]>,
-    providers: Box<[u8; MG]>,
+    providers: Box<[u8; MP]>,
     mint: IdMint<ProtocolId>,
 }
 
-impl<const MG: usize, const MS: usize> PermissionTable<MG, MS> {
+impl<const MP: usize, const MS: usize> PermissionTable<MP, MS> {
     pub(crate) fn new() -> Self {
         Self {
-            send: vec![0u8; MG * MS].into(),
-            receive: vec![0u8; MG * MS].into(),
-            providers: Box::new([0; MG]),
+            send: vec![0u8; MP * MS].into(),
+            receive: vec![0u8; MP * MS].into(),
+            providers: Box::new([0; MP]),
             mint: IdMint::default(),
         }
     }
@@ -165,7 +165,7 @@ impl<const MG: usize, const MS: usize> PermissionTable<MG, MS> {
         sender_protocol: ProtocolId,
         global_protocol: ProtocolId,
     ) {
-        let index = sender.as_usize() * MG + sender_protocol.as_usize();
+        let index = sender.as_usize() * MP + sender_protocol.as_usize();
         self.send[index] = global_protocol.as_u8();
     }
 
@@ -175,7 +175,7 @@ impl<const MG: usize, const MS: usize> PermissionTable<MG, MS> {
         receiver_protocol: ProtocolId,
         global_protocol: ProtocolId,
     ) {
-        let index = receiver.as_usize() * MG + global_protocol.as_usize();
+        let index = receiver.as_usize() * MP + global_protocol.as_usize();
         self.receive[index] = receiver_protocol.as_u8();
     }
 
@@ -220,12 +220,12 @@ impl<const MG: usize, const MS: usize> PermissionTable<MG, MS> {
         sender: SubscriberId,
         sender_protocol: ProtocolId,
     ) -> u8 {
-        let index = sender.as_usize() * MG + sender_protocol.as_usize();
+        let index = sender.as_usize() * MP + sender_protocol.as_usize();
         core::mem::replace(&mut self.send[index], 0)
     }
 
     const fn unset_receive_permission(&mut self, receiver: SubscriberId, global_protocol: u8) {
-        let index = receiver.as_usize() * MG + global_protocol as usize;
+        let index = receiver.as_usize() * MP + global_protocol as usize;
         self.receive[index] = 0;
     }
 
@@ -252,8 +252,8 @@ impl<const MG: usize, const MS: usize> PermissionTable<MG, MS> {
     pub(crate) fn reset_permissions(&mut self, id: SubscriberId) {
         let id = id.as_usize();
 
-        let start = id * MG;
-        let end = start + MG;
+        let start = id * MP;
+        let end = start + MP;
 
         self.send[start..end].fill(0);
         self.receive[start..end].fill(0);
@@ -267,7 +267,7 @@ impl<const MG: usize, const MS: usize> PermissionTable<MG, MS> {
         &self.receive
     }
 
-    pub(crate) const fn provider(&self) -> &[u8; MG] {
+    pub(crate) const fn provider(&self) -> &[u8; MP] {
         &self.providers
     }
 }

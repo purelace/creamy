@@ -51,9 +51,9 @@ impl Batching {
         tracing::instrument(skip_all, name = "bus::run", level = "trace")
     )]
     #[inline(always)]
-    pub fn run<S: Subscriber, const MM: usize, const MG: usize, const MS: usize>(
-        pipeline: &mut Pipeline<S, MM, MG, MS>,
-        data: &mut PipelineData<S, MM, MG, MS>,
+    pub fn run<S: Subscriber, const MF: usize, const MP: usize, const MS: usize>(
+        pipeline: &mut Pipeline<S, MF, MP, MS>,
+        data: &mut PipelineData<S, MF, MP, MS>,
     ) {
         let mut total_offset = 0;
         macro_rules! slice {
