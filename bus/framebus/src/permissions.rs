@@ -1,7 +1,11 @@
+#![allow(clippy::cast_possible_truncation)]
+
 use alloc::{boxed::Box, vec};
 
 use framebus_core::{ProtocolId, SubscriberId};
 use idmint::IdMint;
+
+use crate::BusError;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum ProtocolDirection {
@@ -91,10 +95,20 @@ impl<const MG: usize, const MS: usize> PermissionTable<MG, MS> {
         }
     }
 
-    pub fn alloc_protocol(&mut self) -> Option<AllocatedProtocolToken> {
-        Some(AllocatedProtocolToken {
-            global_id: self.mint.issue()?,
-        })
+    /// Reserves a [`ProtocolId`].
+    /// You should pass this ID to [`Self::insert_protocol`],
+    /// or deallocate it using [`Self::dealloc_protocol`].
+    ///
+    /// # Node
+    /// [`AllocatedProtocolToken`] does not return the underlying [`ProtocolId`] to the ID pool when dropped.
+    ///
+    /// # Errors
+    /// This function will return an [`error`](BusError::ProtocolPoolExhausted) if the [`ProtocolId`] pool exhausted.
+    pub fn alloc_protocol(&mut self) -> Result<AllocatedProtocolToken, BusError> {
+        match self.mint.issue() {
+            Some(global_id) => Ok(AllocatedProtocolToken { global_id }),
+            None => Err(BusError::ProtocolPoolExhausted { max: MP as u8 }),
+        }
     }
 
     pub fn insert_protocol(
@@ -115,15 +129,29 @@ impl<const MG: usize, const MS: usize> PermissionTable<MG, MS> {
         self.mint.recycle(token.global_id);
     }
 
-    pub fn create_protocol(&mut self, protocol: ProvidedProtocol) -> Option<ProtocolToken> {
-        let global_id = self.mint.issue()?;
-        self.providers[global_id.as_usize()] = protocol.provider.as_u8();
-        Some(ProtocolToken {
-            global_id,
-            local_id: protocol.local_protocol,
-            provider: protocol.provider,
-            direction: protocol.direction,
-        })
+    /// Adds a new global protocol and bind it to provider.
+    ///
+    /// # Note
+    /// [`ProtocolToken`] does not unbind the global protocol from the provider when dropped.
+    ///
+    /// # Errors
+    /// This function will return an [`error`](BusError::ProtocolPoolExhausted) if the [`ProtocolId`] pool exhausted.
+    pub fn create_protocol(
+        &mut self,
+        protocol: ProvidedProtocol,
+    ) -> Result<ProtocolToken, BusError> {
+        match self.mint.issue() {
+            Some(global_id) => {
+                self.providers[global_id.as_usize()] = protocol.provider.as_u8();
+                Ok(ProtocolToken {
+                    global_id,
+                    local_id: protocol.local_protocol,
+                    provider: protocol.provider,
+                    direction: protocol.direction,
+                })
+            }
+            None => Err(BusError::ProtocolPoolExhausted { max: MP as u8 }),
+        }
     }
 
     pub fn remove_protocol(&mut self, protocol: ProtocolToken) {

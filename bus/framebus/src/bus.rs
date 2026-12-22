@@ -130,12 +130,12 @@ where
     #[allow(clippy::cast_possible_truncation)]
     fn new_id(&mut self) -> Result<SubscriberId, BusError> {
         let Some(id) = self.mint.issue() else {
-            return Err(BusError::PoolExhausted { max: MS as u8 });
+            return Err(BusError::SubscriberPoolExhausted { max: MS as u8 });
         };
 
         if id.as_u8() >= MS as u8 {
             self.mint.recycle(id);
-            return Err(BusError::PoolExhausted { max: MS as u8 });
+            return Err(BusError::SubscriberPoolExhausted { max: MS as u8 });
         }
 
         Ok(id)

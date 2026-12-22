@@ -224,7 +224,7 @@ fn bus_exceed_error() -> Result<(), Box<dyn std::error::Error>> {
 
     assert_eq!(
         bus.add_subscriber(EmptySubscriber::new).map(|key| key.id()),
-        Err(BusError::PoolExhausted {
+        Err(BusError::SubscriberPoolExhausted {
             max: MAX_SUBSCRIBERS as u8
         })
     );
